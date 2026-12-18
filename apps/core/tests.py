@@ -41,6 +41,11 @@ from apps.galleries.models import Gallery, GalleryImage
 from apps.galleries.storage import PrivateGalleryStorage
 
 
+def _close_response_resources(response):
+    for close_resource in getattr(response, "_resource_closers", ()):
+        close_resource()
+
+
 @override_settings(
     SEASON_MULTIPLIER=1.0,
     EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
@@ -1018,7 +1023,7 @@ class BookingApiTests(TestCase):
             self.assertEqual(delivered_photo.status_code, 200)
             self.assertEqual(b"".join(delivered_photo.streaming_content), b"private-photo-bytes")
             self.assertEqual(delivered_photo["Cache-Control"], "private, no-store")
-            delivered_photo.close()
+            _close_response_resources(delivered_photo)
 
             other_user = get_user_model().objects.create_user(
                 username="other-client", email=another_client.email, password=None
@@ -1036,7 +1041,7 @@ class BookingApiTests(TestCase):
             self.assertEqual(pin_response.status_code, 200)
             pin_photo = pin_session.get(photo_url)
             self.assertEqual(pin_photo.status_code, 200)
-            pin_photo.close()
+            _close_response_resources(pin_photo)
 
     def test_client_can_delete_only_its_demo_appointments_and_gallery_files(self):
         client_record = Client.objects.create(name="Dueña", email="owner@example.com")
@@ -1178,7 +1183,7 @@ class BookingApiTests(TestCase):
         self.assertTrue(photos[0]["downloadUrl"].endswith("?download=1"))
         downloaded = self.client.get(photos[0]["downloadUrl"])
         self.assertEqual(downloaded.status_code, 200)
-        downloaded.close()
+        _close_response_resources(downloaded)
 
     def test_client_can_register_without_a_reservation_using_email_otp(self):
         email = "new-client@example.com"
@@ -1554,7 +1559,7 @@ class BookingApiTests(TestCase):
         public = self.client.get(f"/instagram/media/{media[0].pk}/0/")
         self.assertEqual(public.status_code, 200)
         self.assertEqual(b"".join(public.streaming_content), image_bytes[0])
-        public.close()
+        _close_response_resources(public)
 
     def test_public_and_admin_portfolios_can_browse_more_than_24_instagram_posts(self):
         published_at = timezone.now()
@@ -2608,7 +2613,7 @@ class BookingApiTests(TestCase):
         private_evidence = self.client.get(f"/api/v1/admin/payments/{payment.id}/evidence", **self.admin_headers)
         self.assertEqual(private_evidence.status_code, 200)
         self.assertEqual(private_evidence["Content-Type"], "image/png")
-        private_evidence.close()
+        _close_response_resources(private_evidence)
 
         approved = self.post_json(f"/api/v1/admin/payments/{payment.id}/review", {"decision": "approve"},
                                   **self.admin_headers)
@@ -2771,18 +2776,18 @@ class BookingApiTests(TestCase):
         self.assertEqual(thumbnail.status_code, 200)
         self.assertEqual(thumbnail["Content-Type"], "image/jpeg")
         self.assertIn("inline", thumbnail["Content-Disposition"])
-        thumbnail.close()
+        _close_response_resources(thumbnail)
 
         owner_http = HttpClient()
         owner_http.force_login(owner_user)
         owner_thumbnail = owner_http.get(f"{photo_url}?variant=thumbnail")
         self.assertEqual(owner_thumbnail.status_code, 200)
-        owner_thumbnail.close()
+        _close_response_resources(owner_thumbnail)
         original = owner_http.get(f"{photo_url}?download=1")
         self.assertEqual(original.status_code, 200)
         self.assertIn("attachment", original["Content-Disposition"])
         self.assertEqual(original["Cache-Control"], "private, no-store")
-        original.close()
+        _close_response_resources(original)
 
         other_user = get_user_model().objects.create_user(username="not-gallery-owner", password=None)
         other_http = HttpClient()
@@ -2793,7 +2798,7 @@ class BookingApiTests(TestCase):
         GalleryImage.objects.filter(pk=images[0].pk).update(thumbnail_key="")
         owner_thumbnail = owner_http.get(f"{photo_url}?variant=thumbnail")
         self.assertEqual(owner_thumbnail.status_code, 200)
-        owner_thumbnail.close()
+        _close_response_resources(owner_thumbnail)
         images[0].refresh_from_db()
         self.assertTrue(images[0].thumbnail_key)
 
@@ -2847,7 +2852,7 @@ class BookingApiTests(TestCase):
         delivered = self.client.get(f"{photo['url']}?download=1")
         self.assertEqual(delivered.status_code, 200)
         self.assertEqual(b"".join(delivered.streaming_content), original_bytes)
-        delivered.close()
+        _close_response_resources(delivered)
 
     def test_manual_gallery_without_appointment_is_permanent_and_visible_to_client(self):
         original_bytes_buffer = BytesIO()
@@ -2888,7 +2893,7 @@ class BookingApiTests(TestCase):
         delivered = self.client.get(f"{manual_album['photos'][0]['url']}?download=1")
         self.assertEqual(delivered.status_code, 200)
         self.assertEqual(b"".join(delivered.streaming_content), original_bytes)
-        delivered.close()
+        _close_response_resources(delivered)
 
     def test_admin_can_append_replace_and_delete_photos_visible_to_client(self):
         client_record = Client.objects.create(
@@ -2963,7 +2968,6 @@ class BookingApiTests(TestCase):
         delivered = owner_http.get(f"{current_photo_url}?download=1")
         self.assertEqual(delivered.status_code, 200)
         self.assertEqual(b"".join(delivered.streaming_content), replacement_bytes)
-        delivered.close()
 
         removed = self.client.delete(f"/api/v1/admin/galleries/{gallery.id}/images/{second_image.id}")
         self.assertEqual(removed.status_code, 200, removed.content)

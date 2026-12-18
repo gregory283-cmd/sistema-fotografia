@@ -158,7 +158,7 @@ python manage.py check
 python manage.py makemigrations --check --dry-run
 ```
 
-La configuración de pruebas usa SQLite en memoria; la aplicación normal siempre configura PostgreSQL.
+La configuración de pruebas hereda PostgreSQL desde `config.settings`; Django crea una base temporal `test_<nombre>` y la elimina al terminar. El usuario configurado debe tener permisos para crear y eliminar esa base. No se usa SQLite para las pruebas.
 
 ## Aceptación antes de producción
 
