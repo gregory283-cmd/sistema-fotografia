@@ -108,7 +108,7 @@ La web queda en `http://127.0.0.1:4174`; PostgreSQL se publica en `POSTGRES_PUBL
 
 ## Seguridad, retención y respaldo
 
-Con `DJANGO_DEBUG=false`, el servicio se niega a arrancar con la clave Django de ejemplo o una clave menor a 50 caracteres. Mantén `DJANGO_ALLOWED_HOSTS` limitado a los dominios servidos por el sitio y usa HTTPS en el proxy; activa `DJANGO_SECURE_HSTS_SECONDS` solo después de comprobar HTTPS en todo el dominio. No expongas PostgreSQL ni el bucket privado a Internet.
+Con `DJANGO_DEBUG=false`, el servicio se niega a arrancar con la clave Django de ejemplo o una clave menor a 44 caracteres. Este mínimo acepta el valor aleatorio Base64 de 256 bits que Render genera con `generateValue: true`. Mantén `DJANGO_ALLOWED_HOSTS` limitado a los dominios servidos por el sitio y usa HTTPS en el proxy; activa `DJANGO_SECURE_HSTS_SECONDS` solo después de comprobar HTTPS en todo el dominio. No expongas PostgreSQL ni el bucket privado a Internet.
 
 La política operativa predeterminada conserva archivos de galería hasta 90 días después de su vencimiento y verificaciones OTP hasta 7 días después de expirar. La limpieza primero simula y no borra nada:
 

@@ -36,8 +36,8 @@ CSRF_TRUSTED_ORIGINS = [
 ]
 if "https://*.onrender.com" not in CSRF_TRUSTED_ORIGINS:
     CSRF_TRUSTED_ORIGINS.append("https://*.onrender.com")
-if not DEBUG and (SECRET_KEY.startswith("unsafe-") or len(SECRET_KEY) < 50):
-    raise ImproperlyConfigured("En producción define DJANGO_SECRET_KEY con al menos 50 caracteres aleatorios.")
+if not DEBUG and (SECRET_KEY.startswith("unsafe-") or len(SECRET_KEY) < 44):
+    raise ImproperlyConfigured("En producción define DJANGO_SECRET_KEY con al menos 44 caracteres aleatorios.")
 SEASON_MULTIPLIER = float(os.getenv("SEASON_MULTIPLIER", "1.0"))
 WA_PHONE = os.getenv("WA_PHONE", "584164338030")
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "").strip()
