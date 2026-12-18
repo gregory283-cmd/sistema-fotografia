@@ -1,0 +1,52 @@
+{% extends 'dashboard/admin_base.html' %}
+{% load static %}
+{% block title %}Ajustes{% endblock %}
+{% block page_heading %}Ajustes{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/admin-settings.css' %}?v=20261202-4"><link rel="stylesheet" href="{% static 'css/admin-currency-rate.css' %}"><link rel="stylesheet" href="{% static 'css/admin-portfolio.css' %}?v=20261202-5">{% endblock %}
+{% block module_content %}
+  {% include 'dashboard/admin_site_controls.html' %}
+  <section id="admin-category-section" class="admin-module-section admin-category-section">
+    <header class="admin-section-heading"><div><p class="admin-eyebrow">Biblioteca del portafolio</p><h2>Categorías</h2><p>Añade medios, actualiza su nombre y orden, o elimina una categoría completa.</p></div></header>
+    {% if category_saved == 'created' %}<p class="admin-module-message" role="status">Categoría añadida.</p>{% elif category_saved == 'updated' %}<p class="admin-module-message" role="status">Categoría actualizada.</p>{% elif category_saved == 'deleted' %}<p class="admin-module-message" role="status">Categoría eliminada. Sus publicaciones quedaron sin asignar.</p>{% elif category_saved %}<p class="admin-module-message" role="status">Se añadieron {{ category_saved }} medios a la categoría.</p>{% endif %}
+    {% if category_error == 'upload' %}<p class="admin-form-error" role="alert">No se pudo cargar el lote. Usa imágenes válidas JPG, PNG o WEBP (máximo 10 MB) y videos MP4 o WEBM (máximo 100 MB).</p>{% elif category_error == 'name' %}<p class="admin-form-error" role="alert">El nombre debe ser único y contener letras o números.</p>{% elif category_error %}<p class="admin-form-error" role="alert">La categoría ya no está disponible. Actualiza la página e inténtalo otra vez.</p>{% endif %}
+    <div class="admin-category-grid">
+      {% for form in category_forms %}
+        <article class="admin-category-card">
+          <header class="admin-category-card-heading"><div><h3>{{ form.instance.name }}</h3><span>{{ form.instance.media_count }} medios</span></div><i data-lucide="folder-open" aria-hidden="true"></i></header>
+          <form method="post" class="admin-category-edit-form">
+            {% csrf_token %}<input type="hidden" name="category_action" value="save"><input type="hidden" name="category_id" value="{{ form.instance.pk }}">
+            <div class="admin-category-edit-fields"><label>Nombre{{ form.name }}</label><label>Orden{{ form.sort_order }}</label><label class="admin-category-active">{{ form.active }}Visible en el portafolio</label></div>
+            <button class="today-button" type="submit"><i data-lucide="save"></i><span>Guardar categoría</span></button>
+          </form>
+          <form method="post" enctype="multipart/form-data" class="admin-category-upload-form">
+            {% csrf_token %}<input type="hidden" name="category_action" value="upload"><input type="hidden" name="category_id" value="{{ form.instance.pk }}">
+            <label class="admin-category-file-label"><i data-lucide="images" aria-hidden="true"></i><span data-category-file-count>Selecciona varios archivos</span><small>JPG, PNG, WEBP, MP4 o WEBM</small><input class="admin-category-media-input" type="file" name="media_files" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" multiple required></label>
+            <button class="primary-button" type="submit"><i data-lucide="upload"></i><span>Añadir medios</span></button>
+          </form>
+          <form method="post" class="admin-category-delete-form">
+            {% csrf_token %}<input type="hidden" name="category_action" value="delete"><input type="hidden" name="category_id" value="{{ form.instance.pk }}">
+            <button class="admin-category-delete" type="submit" data-delete-category data-category-name="{{ form.instance.name }}"><i data-lucide="trash-2"></i><span>Eliminar categoría</span></button>
+          </form>
+        </article>
+      {% endfor %}
+      <article class="admin-category-card admin-category-new-card">
+        <header class="admin-category-card-heading"><div><h3>Nueva categoría</h3><span>Orden automático</span></div><i data-lucide="folder-plus" aria-hidden="true"></i></header>
+        <form method="post" class="admin-category-create-form">
+          {% csrf_token %}<input type="hidden" name="category_action" value="create">{{ category_create_form.sort_order.as_hidden }}
+          <label>Nombre{{ category_create_form.name }}</label><p class="admin-category-auto-order"><i data-lucide="list-ordered" aria-hidden="true"></i>Se agregará automáticamente al final</p><label class="admin-category-active">{{ category_create_form.active }}Visible en el portafolio</label>
+          <button class="primary-button" type="submit"><i data-lucide="plus"></i><span>Crear categoría</span></button>
+        </form>
+      </article>
+    </div>
+  </section>
+  <section class="admin-module-section admin-settings-module">
+    <header class="admin-section-heading"><div><p class="admin-eyebrow">Seguridad de la cuenta</p><h2>Inicio con passkey en el teléfono</h2><p>Primero inicia sesión con usuario y contraseña; después registra el autenticador de tu dispositivo.</p></div></header>
+    <p class="admin-settings-note"><i data-lucide="shield-check"></i> Tu huella, Face ID o PIN de desbloqueo se valida en el dispositivo. El sitio no recibe ni guarda datos biométricos.</p>
+    <div class="admin-passkey-actions"><button id="admin-passkey-enable" class="today-button" type="button"><i data-lucide="fingerprint"></i> Activar passkey en este teléfono</button><span id="admin-passkey-status" role="status" aria-live="polite">{% if admin_passkeys %}{{ admin_passkeys|length }} passkey registrada{% if admin_passkeys|length != 1 %}s{% endif %}{% else %}Aún no hay passkeys registradas.{% endif %}</span></div>
+    <div id="admin-passkey-list" class="admin-passkey-list">
+      {% for passkey in admin_passkeys %}<article class="admin-passkey-item"><div><b>{{ passkey.device_name }}</b><span>Registrada {{ passkey.created_at|date:"d/m/Y" }}</span></div><button type="button" class="icon-button" data-delete-passkey="{{ passkey.pk }}" aria-label="Eliminar passkey" title="Eliminar passkey"><i data-lucide="trash-2"></i></button></article>{% endfor %}
+    </div>
+    <p id="admin-passkey-error" class="admin-module-error" role="alert" aria-live="polite"></p>
+  </section>
+{% endblock %}
+{% block extra_scripts %}<script src="{% static 'js/admin-settings.js' %}?v=20261206-2" defer></script><script src="{% static 'js/admin-portfolio.js' %}?v=20261202-3" defer></script>{% endblock %}

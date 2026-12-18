@@ -1,0 +1,82 @@
+{% extends 'dashboard/admin_base.html' %}
+{% load static %}
+{% block title %}Álbumes privados{% endblock %}
+{% block page_heading %}Álbumes privados{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/admin-albums.css' %}?v=20261202-1">{% endblock %}
+{% block module_content %}
+  <section class="admin-module-section admin-albums-module">
+    <header class="admin-section-heading">
+      <div><p class="admin-eyebrow">Entregas de sesiones</p><h2>Publicar en el espacio del cliente</h2><p>Elige una reserva para asignar sus fotografías privadas.</p></div>
+      <span id="admin-albums-reservation-count" class="admin-post-count">Cargando reservas…</span>
+    </header>
+    <p id="admin-albums-message" class="admin-module-message" role="status" aria-live="polite">Cargando reservas…</p>
+    <div class="admin-albums-layout">
+      <section class="admin-albums-compose" aria-labelledby="admin-albums-booking-title">
+        <h2 id="admin-albums-booking-title">Asignar una entrega</h2>
+        <fieldset class="admin-albums-mode-picker">
+          <legend>Vincular el álbum</legend>
+          <label><input type="radio" name="albumDestination" value="appointment" checked> Reserva</label>
+          <label><input type="radio" name="albumDestination" value="manual"> Entrega manual</label>
+        </fieldset>
+        <form id="admin-albums-upload-form" class="admin-albums-upload-form">
+          {% csrf_token %}
+          <div id="admin-albums-booking-fields">
+            <div class="admin-albums-field-row">
+              <label for="admin-albums-search">Buscar reserva<input id="admin-albums-search" class="client-field" type="search" placeholder="Nombre, correo o sesión" autocomplete="off"></label>
+              <label for="admin-albums-appointment">Cliente y sesión<select id="admin-albums-appointment" class="client-field"><option value="">Cargando…</option></select></label>
+            </div>
+            <div id="admin-albums-appointment-summary" class="admin-albums-summary" aria-live="polite"><p>Selecciona una reserva para ver sus datos.</p></div>
+            <div class="admin-albums-field-row">
+              <label for="admin-albums-email">Correo de acceso<input id="admin-albums-email" class="client-field" name="recipientEmail" type="email" autocomplete="email" maxlength="254"></label>
+              <label for="admin-albums-phone">Teléfono con código de país<input id="admin-albums-phone" class="client-field" name="recipientPhone" type="tel" autocomplete="tel" maxlength="30" placeholder="+58412…"></label>
+            </div>
+          </div>
+          <div id="admin-albums-manual-fields" hidden>
+            <div class="admin-albums-field-row">
+              <label for="admin-albums-manual-name">Nombre del cliente<input id="admin-albums-manual-name" class="client-field" name="recipientName" type="text" autocomplete="name" minlength="2" maxlength="120"></label>
+              <label for="admin-albums-manual-title">Nombre del álbum<input id="admin-albums-manual-title" class="client-field" name="albumTitle" type="text" maxlength="120" placeholder="Retratos de otoño"></label>
+            </div>
+            <div class="admin-albums-field-row">
+              <label for="admin-albums-manual-email">Correo para acceder al panel<input id="admin-albums-manual-email" class="client-field" name="recipientEmail" type="email" autocomplete="email" maxlength="254"></label>
+              <label for="admin-albums-manual-phone">Teléfono con código de país<input id="admin-albums-manual-phone" class="client-field" name="recipientPhone" type="tel" autocomplete="tel" maxlength="30" placeholder="+58412…"></label>
+            </div>
+            <p class="admin-albums-summary">El cliente podrá iniciar sesión en Mi cuenta usando este correo; las fotos aparecerán en Mis álbumes.</p>
+          </div>
+          <label for="admin-albums-title">Nombre del álbum<input id="admin-albums-title" class="client-field" name="albumTitle" type="text" maxlength="120" placeholder="Nombre del álbum"></label>
+          <label class="admin-albums-file-label" for="admin-albums-images">Fotografías de la sesión<input id="admin-albums-images" name="images" type="file" accept="image/jpeg,image/png,image/webp" multiple required></label>
+          <div class="admin-albums-upload-footer">
+            <span class="admin-albums-permanent"><i data-lucide="infinity"></i> Acceso permanente</span>
+            <button id="admin-albums-submit" class="primary-button" type="submit"><i data-lucide="upload"></i> Publicar álbum</button>
+          </div>
+          <p class="admin-albums-quality-note"><i data-lucide="badge-check"></i> Los archivos originales se conservan sin recomprimir; solo las vistas previas usan miniaturas.</p>
+        </form>
+      </section>
+      <section class="admin-albums-existing" aria-labelledby="admin-albums-existing-title">
+        <header><div><p class="admin-eyebrow">Biblioteca privada</p><h2 id="admin-albums-existing-title">Álbumes publicados</h2></div><span id="admin-albums-gallery-count" class="admin-post-count">Cargando…</span></header>
+        <label class="admin-gallery-search" for="admin-gallery-search">Buscar álbum<input id="admin-gallery-search" class="client-field" type="search" placeholder="Álbum, cliente o sesión" autocomplete="off"></label>
+        <div id="admin-albums-gallery-list" class="admin-albums-gallery-list"><p class="admin-payment-empty">Cargando álbumes…</p></div>
+      </section>
+    </div>
+  </section>
+  <div id="admin-gallery-detail" class="admin-gallery-detail-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="admin-gallery-detail-title">
+    <section class="admin-gallery-detail-dialog">
+      <header class="admin-gallery-detail-heading"><div><p class="admin-eyebrow">ÁLBUM PRIVADO · ACCESO PERMANENTE</p><h2 id="admin-gallery-detail-title"></h2><p id="admin-gallery-detail-client"></p></div><button id="admin-gallery-detail-close" class="icon-button" type="button" aria-label="Cerrar álbum"><i data-lucide="x"></i></button></header>
+      <div id="admin-gallery-detail-cover" class="admin-gallery-detail-cover"></div>
+      <form id="admin-gallery-add-form" class="admin-gallery-add-form">
+        {% csrf_token %}
+        <label class="admin-gallery-add-files">Agregar fotografías<input id="admin-gallery-add-input" name="images" type="file" accept="image/jpeg,image/png,image/webp" multiple required></label>
+        <button id="admin-gallery-add-submit" class="today-button" type="submit"><i data-lucide="plus"></i> Agregar</button>
+      </form>
+      <p id="admin-gallery-detail-message" class="admin-module-message" role="status" aria-live="polite"></p>
+      <div id="admin-gallery-detail-images" class="admin-gallery-detail-images"></div>
+    </section>
+  </div>
+  <div id="admin-photo-preview" class="admin-photo-preview-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="admin-photo-preview-title">
+    <section class="admin-photo-preview-dialog">
+      <header><div><p class="admin-eyebrow">ORIGINAL</p><h2 id="admin-photo-preview-title">Vista previa</h2></div><button id="admin-photo-preview-close" class="icon-button" type="button" aria-label="Cerrar vista previa"><i data-lucide="x"></i></button></header>
+      <div class="admin-photo-preview-stage"><img id="admin-photo-preview-image" alt="Fotografía original"></div>
+      <footer><a id="admin-photo-preview-download" class="today-button" href="#" download><i data-lucide="download"></i> Descargar original</a><button id="admin-photo-preview-print" class="today-button" type="button"><i data-lucide="printer"></i> Imprimir</button></footer>
+    </section>
+  </div>
+{% endblock %}
+{% block extra_scripts %}<script src="{% static 'js/admin-albums.js' %}?v=20261202-1" defer></script>{% endblock %}

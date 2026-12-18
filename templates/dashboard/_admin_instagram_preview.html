@@ -1,0 +1,17 @@
+<div id="admin-instagram-preview" class="admin-instagram-preview-backdrop" hidden role="dialog" aria-modal="true" aria-label="Vista previa de publicación">
+  <section class="admin-instagram-preview-dialog">
+    <div class="admin-instagram-preview-media-column">
+      <div class="admin-instagram-preview-viewer">
+        <button id="admin-instagram-preview-prev" class="admin-instagram-preview-arrow" type="button" aria-label="Medio anterior" hidden><i data-lucide="chevron-left"></i></button>
+        <div class="admin-instagram-preview-stage"><div id="admin-instagram-preview-loading" class="admin-instagram-preview-loading" role="status" aria-live="polite" hidden><span></span><b>Cargando medio…</b></div><img id="admin-instagram-preview-image" alt="" draggable="false"><video id="admin-instagram-preview-video" controls controlsList="nodownload" playsinline preload="metadata" hidden></video></div>
+        <button id="admin-instagram-preview-next" class="admin-instagram-preview-arrow" type="button" aria-label="Medio siguiente" hidden><i data-lucide="chevron-right"></i></button>
+      </div>
+      <footer><span id="admin-instagram-preview-counter" aria-live="polite" hidden></span></footer>
+    </div>
+    <aside class="admin-instagram-preview-details">
+      <header><div><p class="admin-eyebrow">PUBLICACIÓN DE INSTAGRAM</p><time id="admin-instagram-preview-date"></time></div><button id="admin-instagram-preview-close" class="icon-button" type="button" aria-label="Cerrar vista previa"><i data-lucide="x"></i></button></header>
+      <div id="admin-instagram-preview-title" class="admin-instagram-preview-caption"></div>
+      {% if hero_picker_enabled %}<button id="admin-instagram-preview-select-hero" class="today-button admin-preview-select-hero" type="button"><i data-lucide="image-plus"></i><span>Usar este medio en el hero</span></button>{% endif %}
+    </aside>
+  </section>
+</div>

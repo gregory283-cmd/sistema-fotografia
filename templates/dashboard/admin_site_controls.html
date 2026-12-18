@@ -1,0 +1,49 @@
+{% load static %}
+<form id="admin-settings-form" method="post" enctype="multipart/form-data" class="admin-settings-editor" data-current-season="{{ season_mode }}" data-configured-season="{{ configured_season_mode }}">
+  {% csrf_token %}
+  {{ portfolio_settings_form.season_mode.as_hidden }}
+  <div class="admin-field-hidden" aria-hidden="true">{{ portfolio_settings_form.hero_media }}{{ portfolio_settings_form.hero_media_index }}</div>
+  {% if saved %}<p class="admin-module-message" role="status">Los ajustes del sitio se guardaron correctamente.</p>{% endif %}
+  <section class="admin-module-section admin-currency-rate-section">
+    <header class="admin-section-heading"><div><p class="admin-eyebrow">Precios internacionales</p><h2>Tasa de cambio</h2><p>El cotizador muestra los precios en USD y su equivalente en pesos colombianos.</p></div></header>
+    <label for="id_settings-cop_per_usd">{{ portfolio_settings_form.cop_per_usd.label }}<span>1 USD =</span>{{ portfolio_settings_form.cop_per_usd }}<span>COP</span></label>
+    {% for error in portfolio_settings_form.cop_per_usd.errors %}<p class="admin-form-error">{{ error }}</p>{% endfor %}
+  </section>
+  <section class="admin-module-section admin-season-section">
+    <header class="admin-section-heading"><div><p class="admin-eyebrow">Apariencia del sitio</p><h2>Temporadas</h2><p>Elige una ambientación para el sitio y el panel administrativo.</p></div></header>
+    <label class="admin-season-auto"><input type="checkbox" data-season-auto {% if configured_season_mode == 'auto' %}checked{% endif %}><span><b>Activar automáticamente</b><small>Amor y Amistad del 1 al 14 de febrero, Halloween del 25 al 31 de octubre, Navidad en diciembre y Semana Santa antes del Domingo de Pascua.</small></span></label>
+    <div class="admin-season-grid" role="group" aria-label="Modos de temporada">
+      <button class="admin-season-card season-classic{% if season_mode == 'classic' %} is-current{% endif %}" type="button" data-season-card="classic" aria-pressed="false" style="--season-image:url('https://images.unsplash.com/photo-1494438639946-1ebd1d20bf85?auto=format&amp;fit=crop&amp;w=700&amp;q=80')"><span class="admin-season-card-icon"><i data-lucide="aperture"></i></span><b>Temporada habitual</b><small>La identidad de Eusnolia</small></button>
+      <button class="admin-season-card season-halloween{% if season_mode == 'halloween' %} is-current{% endif %}" type="button" data-season-card="halloween" aria-pressed="false" style="--season-image:url('https://images.unsplash.com/photo-1509557965875-b88c97052f0e?auto=format&amp;fit=crop&amp;w=700&amp;q=80')"><span class="admin-season-card-icon"><i data-lucide="moon-star"></i></span><b>Halloween</b><small>Sombras, cobre y retratos</small></button>
+      <button class="admin-season-card season-christmas{% if season_mode == 'christmas' %} is-current{% endif %}" type="button" data-season-card="christmas" aria-pressed="false" style="--season-image:url('https://images.unsplash.com/photo-1512389142860-9c449e58a543?auto=format&amp;fit=crop&amp;w=700&amp;q=80')"><span class="admin-season-card-icon"><i data-lucide="tree-pine"></i></span><b>Navidad</b><small>Luz, verde y dorado</small></button>
+      <button class="admin-season-card season-easter{% if season_mode == 'easter' %} is-current{% endif %}" type="button" data-season-card="easter" aria-pressed="false" style="--season-image:url('https://images.unsplash.com/photo-1490750967868-88aa4486c946?auto=format&amp;fit=crop&amp;w=700&amp;q=80')"><span class="admin-season-card-icon"><i data-lucide="church"></i></span><b>Semana Santa</b><small>Serenidad y recogimiento</small></button>
+      <button class="admin-season-card season-valentines{% if season_mode == 'amor-amistad' %} is-current{% endif %}" type="button" data-season-card="amor-amistad" aria-pressed="false" style="--season-image:url('{% static 'images/amor-amistad-background.webp' %}')"><span class="admin-season-card-icon"><i data-lucide="heart-handshake"></i></span><b>Amor y Amistad</b><small>Corazones, cariño y conexión</small></button>
+    </div>
+    <div class="admin-season-actions" data-season-actions hidden><span data-season-pending-label></span><div><button class="today-button" type="button" data-season-cancel><i data-lucide="x"></i><span>Cancelar</span></button><button class="today-button" type="button" data-season-apply><i data-lucide="check"></i><span>Aplicar</span></button></div></div>
+    <div class="admin-season-progress" data-season-progress hidden role="status" aria-live="polite"><div><span>Aplicando ambientación</span><b data-season-progress-label>0%</b></div><span class="admin-season-progress-track"><i data-season-progress-bar></i></span></div>
+    {% for error in portfolio_settings_form.season_mode.errors %}<p class="admin-form-error">{{ error }}</p>{% endfor %}
+  </section>
+
+  <section class="admin-module-section admin-site-hero-section">
+    <header class="admin-section-heading"><div><p class="admin-eyebrow">Imagen destacada</p><h2>Hero del sitio</h2><p>Elige una foto o un video de Instagram, o carga un archivo del equipo.</p></div><button class="today-button" type="button" data-open-hero-picker><i data-lucide="images"></i><span>Explorar publicaciones</span></button></header>
+    <div class="admin-site-hero-layout">
+      <div class="admin-site-hero-preview-wrap">
+        {% if hero_preview.type == 'VIDEO' %}<video class="admin-hero-preview" data-admin-hero-preview controls muted playsinline preload="metadata" poster="{{ hero_preview.poster_url }}"><source src="{{ hero_preview.url }}"></video>{% elif hero_preview %}<img class="admin-hero-preview" data-admin-hero-preview src="{{ hero_preview.url }}" alt="{{ portfolio_settings_form.instance.hero_alt }}" loading="lazy">{% else %}<div class="admin-hero-preview admin-hero-preview-empty" data-admin-hero-preview><i data-lucide="image"></i><span>Aún no hay un medio seleccionado</span></div>{% endif %}
+        <p data-hero-selection-status>{% if portfolio_settings_form.instance.hero_media %}Publicación seleccionada{% else %}Vista previa del hero{% endif %}</p>
+      </div>
+      <div class="admin-portfolio-settings-fields admin-settings-hero-fields">
+        <label class="admin-hero-video-sequence">{{ portfolio_settings_form.hero_video_sequence }}<span>{{ portfolio_settings_form.hero_video_sequence.label }}<small>Reproduce hasta 12 videos recientes, uno tras otro.</small></span></label>
+        <label>{{ portfolio_settings_form.hero_image.label }}{{ portfolio_settings_form.hero_image }}</label>
+        <label>{{ portfolio_settings_form.hero_video.label }}{{ portfolio_settings_form.hero_video }}</label>
+        <label>{{ portfolio_settings_form.hero_alt.label }}{{ portfolio_settings_form.hero_alt }}</label>
+      </div>
+    </div>
+    {% for error in portfolio_settings_form.non_field_errors %}<p class="admin-form-error">{{ error }}</p>{% endfor %}
+    {% for field in portfolio_settings_form %}{% for error in field.errors %}<p class="admin-form-error">{{ error }}</p>{% endfor %}{% endfor %}
+  </section>
+
+  {% if hero_page %}<section class="admin-hero-picker" id="admin-hero-picker" hidden role="dialog" aria-modal="true" aria-label="Elegir publicación para el hero"><div class="admin-hero-picker-panel"><header><div><p class="admin-eyebrow">SELECCIÓN DEL HERO</p><h2>Publicaciones de Instagram</h2><p>Abre una publicación y elige una foto o video de su carrusel.</p></div><button class="icon-button" type="button" data-close-hero-picker aria-label="Cerrar selector"><i data-lucide="x"></i></button></header><div class="admin-hero-picker-grid">{% for media in hero_page.object_list %}<button class="admin-hero-picker-item" type="button" data-preview-instagram data-media-json="{{ media.pk }}" data-title="{{ media.caption|default:'Publicación de Instagram' }}" data-published="{{ media.published_at|date:'d/m/Y' }}" data-hero-media-id="{{ media.pk }}">{% if media.local_file and media.media_type == 'VIDEO' %}<video muted playsinline preload="metadata"><source src="{{ media.admin_preview_image_url }}"></video>{% else %}<img src="{{ media.admin_preview_image_url }}" alt="{{ media.caption|default:'Publicación de Instagram'|truncatechars:80 }}" loading="lazy">{% endif %}{% if media.media_items|length > 1 %}<span>{{ media.media_items|length }} medios</span>{% endif %}{% if media.media_type == 'VIDEO' %}<i data-lucide="play" aria-label="Video"></i>{% endif %}</button>{{ media.admin_media_items|json_script:media.pk }}{% endfor %}</div><footer><span>{{ hero_page.number }} / {{ hero_page.paginator.num_pages }} · {{ hero_page.paginator.count }} publicaciones</span><nav>{% if hero_page.has_previous %}<a href="?hero_page={{ hero_page.previous_page_number }}">Anterior</a>{% endif %}{% if hero_page.has_next %}<a href="?hero_page={{ hero_page.next_page_number }}">Siguiente</a>{% endif %}</nav></footer></div></section>{% endif %}
+
+  <div class="admin-settings-save-bar"><span>La tasa, temporada y portada se guardan juntas.</span><button class="today-button" type="submit"><i data-lucide="save"></i><span>Guardar ajustes</span></button></div>
+</form>
+{% include 'dashboard/_admin_instagram_preview.html' with hero_picker_enabled=True %}

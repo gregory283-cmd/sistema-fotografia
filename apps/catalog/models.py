@@ -1,0 +1,119 @@
+from django.core.validators import MaxValueValidator, MinValueValidator
+from django.db import models
+from django.utils import timezone
+
+
+class Service(models.Model):
+    id = models.SlugField(primary_key=True, max_length=40)
+    title = models.CharField(max_length=120)
+    base_price = models.PositiveIntegerField()
+    base_hours = models.PositiveSmallIntegerField(default=1, validators=[MinValueValidator(1), MaxValueValidator(8)])
+    hourly_rate = models.PositiveIntegerField()
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["title"]
+
+    def __str__(self):
+        return self.title
+
+
+class AddOn(models.Model):
+    id = models.SlugField(primary_key=True, max_length=40)
+    name = models.CharField(max_length=120)
+    price = models.PositiveIntegerField()
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+class PortfolioCategory(models.Model):
+    name = models.CharField(max_length=80, unique=True)
+    slug = models.SlugField(max_length=40, unique=True)
+    sort_order = models.PositiveSmallIntegerField(default=0)
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["sort_order", "name"]
+        verbose_name = "categoría del portafolio"
+        verbose_name_plural = "categorías del portafolio"
+
+    def __str__(self):
+        return self.name
+
+
+class PortfolioSettings(models.Model):
+    class SeasonMode(models.TextChoices):
+        AUTOMATIC = "auto", "Automático según calendario"
+        CLASSIC = "classic", "Temporada habitual"
+        HALLOWEEN = "halloween", "Halloween"
+        CHRISTMAS = "christmas", "Navidad"
+        EASTER = "easter", "Semana Santa"
+        VALENTINES = "amor-amistad", "Amor y Amistad"
+
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    season_mode = models.CharField(max_length=16, choices=SeasonMode.choices, default=SeasonMode.AUTOMATIC)
+    cop_per_usd = models.PositiveIntegerField(
+        default=3500,
+        validators=[MinValueValidator(1), MaxValueValidator(10000000)],
+    )
+    hero_image = models.ImageField(upload_to="website/", blank=True)
+    hero_video = models.FileField(upload_to="website/", blank=True)
+    hero_media = models.ForeignKey(
+        "InstagramMedia", blank=True, null=True, on_delete=models.SET_NULL, related_name="hero_settings"
+    )
+    hero_media_index = models.PositiveSmallIntegerField(default=0)
+    hero_video_sequence = models.BooleanField(default=False)
+    hero_alt = models.CharField(max_length=180, default="Retrato seleccionado del portafolio")
+
+    class Meta:
+        verbose_name = "ajustes del portafolio"
+        verbose_name_plural = "ajustes del portafolio"
+
+    def __str__(self):
+        return "Ajustes del portafolio"
+
+
+class InstagramMedia(models.Model):
+    instagram_id = models.CharField(max_length=128, unique=True)
+    media_type = models.CharField(max_length=24)
+    media_items = models.JSONField(blank=True, default=list)
+    caption = models.TextField(blank=True, default="")
+    image_url = models.URLField(max_length=2048, blank=True, default="")
+    local_file = models.FileField(upload_to="portfolio/%Y/%m/", blank=True)
+    permalink = models.URLField(max_length=2048, blank=True, default="")
+    published_at = models.DateTimeField(db_index=True)
+    category = models.ForeignKey(
+        PortfolioCategory, blank=True, null=True, on_delete=models.SET_NULL, related_name="media"
+    )
+    is_visible = models.BooleanField(default=True, db_index=True)
+    synced_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-published_at", "instagram_id"]
+        verbose_name = "publicación de Instagram"
+        verbose_name_plural = "publicaciones de Instagram"
+
+    def __str__(self):
+        return f"Instagram {self.instagram_id} · {self.published_at:%Y-%m-%d}"
+
+
+class InstagramAccessToken(models.Model):
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    encrypted_access_token = models.TextField()
+    instagram_account_id = models.CharField(max_length=128, blank=True, default="", db_index=True)
+    client_business_id = models.CharField(max_length=128, blank=True, default="")
+    expires_at = models.DateTimeField(null=True, blank=True)
+    refreshed_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "token de Instagram"
+        verbose_name_plural = "token de Instagram"
+
+    def __str__(self):
+        return "Token de Instagram"

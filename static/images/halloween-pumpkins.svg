@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="170" viewBox="0 0 300 170" fill="none">
+  <defs>
+    <linearGradient id="pumpkin-main" x1="142" y1="47" x2="211" y2="151" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFAB45"/>
+      <stop offset=".48" stop-color="#E96816"/>
+      <stop offset="1" stop-color="#762B25"/>
+    </linearGradient>
+    <linearGradient id="pumpkin-side" x1="40" y1="80" x2="117" y2="153" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#E98A34"/>
+      <stop offset="1" stop-color="#672D2A"/>
+    </linearGradient>
+    <linearGradient id="pumpkin-small" x1="226" y1="96" x2="277" y2="156" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F39B3E"/>
+      <stop offset="1" stop-color="#6A3028"/>
+    </linearGradient>
+    <linearGradient id="stem" x1="150" y1="24" x2="166" y2="58" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#9F794A"/>
+      <stop offset="1" stop-color="#374631"/>
+    </linearGradient>
+    <radialGradient id="carve" cx="0" cy="0" r="1" gradientTransform="matrix(0 26 -18 0 0 0)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFE3A0"/>
+      <stop offset=".4" stop-color="#FF9D35"/>
+      <stop offset="1" stop-color="#E45C18" stop-opacity=".2"/>
+    </radialGradient>
+    <filter id="glow" x="-80%" y="-80%" width="260%" height="260%" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="6"/>
+    </filter>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="180%" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="5"/>
+      <feOffset dy="5"/>
+      <feComponentTransfer><feFuncA type="linear" slope=".38"/></feComponentTransfer>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <ellipse cx="156" cy="158" rx="136" ry="8" fill="#090A0A" fill-opacity=".38"/>
+  <g filter="url(#shadow)">
+    <path d="M38 116C37 94 52 76 74 75C84 59 109 62 119 80C136 94 135 126 116 143C98 159 56 154 43 135C39 130 37 123 38 116Z" fill="url(#pumpkin-side)" stroke="#F4B36A" stroke-opacity=".45" stroke-width="1.5"/>
+    <path d="M76 78C61 94 63 132 77 151M94 76C86 94 87 133 96 154M111 81C120 100 117 132 108 148" stroke="#FFBD70" stroke-opacity=".34" stroke-width="2"/>
+    <path d="M78 77C80 70 84 66 90 64L95 76" fill="url(#stem)"/>
+    <path d="M47 111c12-8 22-8 31-4-10 4-16 9-22 17-5 5-11-7-9-13Z" fill="#F7C47A" fill-opacity=".84"/>
+    <path d="M91 111c8-6 15-6 22-2-7 3-12 8-16 14-4 4-8-7-6-12Z" fill="#F7C47A" fill-opacity=".82"/>
+    <path d="M57 132c13 10 30 12 43 4" stroke="#F4C17F" stroke-opacity=".8" stroke-width="3" stroke-linecap="round"/>
+  </g>
+  <g filter="url(#shadow)">
+    <path d="M104 108C101 81 116 60 139 57C149 41 172 43 184 58C205 69 210 105 196 132C181 160 131 166 112 139C107 132 104 120 104 108Z" fill="url(#pumpkin-main)" stroke="#FFC477" stroke-opacity=".66" stroke-width="1.7"/>
+    <path d="M139 59C126 82 128 131 139 151M158 56C151 80 152 132 159 158M179 59C191 83 190 130 177 151M194 71C204 94 201 122 191 139" stroke="#FFCA7D" stroke-opacity=".42" stroke-width="2.3"/>
+    <path d="M149 57C147 46 151 35 159 27C165 23 172 27 171 34C170 42 165 49 166 59" fill="url(#stem)" stroke="#B59562" stroke-opacity=".75" stroke-width="1.5"/>
+    <path d="M126 98C135 87 146 89 152 101C147 107 138 110 128 107L126 98Z" fill="url(#carve)" filter="url(#glow)"/>
+    <path d="M126 98C135 87 146 89 152 101C147 107 138 110 128 107L126 98Z" fill="#FFD27F"/>
+    <path d="M169 101C177 88 189 89 194 98L192 108C183 112 175 108 169 101Z" fill="url(#carve)" filter="url(#glow)"/>
+    <path d="M169 101C177 88 189 89 194 98L192 108C183 112 175 108 169 101Z" fill="#FFD27F"/>
+    <path d="M139 124C151 129 169 130 183 122C178 140 166 148 153 145C145 142 140 135 139 124Z" fill="url(#carve)" filter="url(#glow)"/>
+    <path d="M139 124C151 129 169 130 183 122C178 140 166 148 153 145C145 142 140 135 139 124Z" fill="#FFD27F"/>
+    <path d="M147 128c5 4 9 5 14 5 5 0 10-2 15-5" stroke="#8A3B22" stroke-width="2" stroke-linecap="round"/>
+  </g>
+  <g filter="url(#shadow)">
+    <path d="M207 127C206 107 219 93 237 92C246 81 264 83 272 95C288 105 288 130 278 145C265 162 231 164 215 147C209 142 207 135 207 127Z" fill="url(#pumpkin-small)" stroke="#F2B26A" stroke-opacity=".5" stroke-width="1.4"/>
+    <path d="M237 94C228 107 229 140 238 154M253 93C249 109 250 140 254 157M269 98C277 113 275 139 267 151" stroke="#FFC77A" stroke-opacity=".4" stroke-width="1.8"/>
+    <path d="M242 93C241 84 245 78 250 73C256 71 260 75 258 81L254 94" fill="url(#stem)"/>
+    <path d="M224 121C231 113 238 114 242 123 237 128 230 130 225 127L224 121Z" fill="#FFD27F"/>
+    <path d="M254 123C260 113 268 115 272 121L271 128C265 131 259 129 254 123Z" fill="#FFD27F"/>
+    <path d="M233 139c9 5 18 5 27 0-3 10-10 14-17 12-5-2-8-6-10-12Z" fill="#FFD27F"/>
+  </g>
+  <path d="M87 73C77 56 62 54 48 59 58 45 77 45 91 61 98 50 112 48 124 54 112 58 104 64 101 77" stroke="#78905A" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M91 62C79 49 69 43 58 43 72 35 88 42 96 55 103 43 115 39 126 41 114 48 106 57 101 70" fill="#344A36" stroke="#8AA06A" stroke-width="1.2"/>
+  <circle cx="43" cy="81" r="2" fill="#FFC36C"/><circle cx="287" cy="100" r="1.7" fill="#FFC36C"/><circle cx="28" cy="140" r="1.5" fill="#D6816C"/>
+</svg>

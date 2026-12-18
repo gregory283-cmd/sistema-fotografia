@@ -1,0 +1,201 @@
+{% load static %}
+<!doctype html>
+<html lang="es" data-season="{{ season_mode|default:'classic' }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#09090b">
+  {% include 'catalog/favicon.html' %}
+  <script>try { document.documentElement.dataset.theme = localStorage.getItem("eusnolia-theme") || "dark"; } catch { document.documentElement.dataset.theme = "dark"; }</script>
+  <title>Panel administrativo · Eusnolia Fotografía</title>
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&family=Playfair+Display:wght@500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+  <link rel="stylesheet" href="{% static 'css/field-requirements.css' %}">
+  <link rel="stylesheet" href="{% static 'css/private.css' %}">
+  <link rel="stylesheet" href="{% static 'css/admin-agenda-detail.css' %}">
+  <link rel="stylesheet" href="{% static 'css/interactions.css' %}">
+  <link rel="stylesheet" href="{% static 'css/admin-experience.css' %}?v=20261130-4">
+  <link rel="stylesheet" href="{% static 'css/admin-navigation.css' %}?v=20261206-4">
+  <link rel="stylesheet" href="{% static 'css/site-switch.css' %}?v=20261208-6">
+  <link rel="stylesheet" href="{% static 'css/admin-albums.css' %}?v=20261130-5">
+  <style>
+    .modal-backdrop { display: flex; align-items: center; justify-content: center; padding: 20px; overflow-y: auto; }
+    .form-error { min-height: 16px; margin: 0 0 8px; color: #e69da5; font-size: 11px; line-height: 1.4; }
+    .chart-range-label { color: #96929a; font-size: 9px; }
+    .payment-board-notice { margin: 0 0 12px; padding: 10px 12px; border-radius: 5px; background: rgba(120,197,155,.1); color: #c4e7d2; font-size: 12px; }
+    .payment-board-notice a { margin-left: 8px; color: #f0d7ae; text-decoration: underline; }
+    .admin-login-form { display: grid; gap: 12px; margin-top: 18px; text-align: left; }
+    .admin-login-form label { display: grid; gap: 6px; color: rgba(244,241,236,.72); font-size: 11px; }
+    .admin-login-form input { width: 100%; }
+    .admin-header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .admin-sidebar nav a { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 12px; border-radius: 3px; color: rgba(242,246,240,.62); font-size: 12px; text-decoration: none; }
+    .admin-sidebar nav a:hover, .admin-sidebar nav a.active { background: rgba(132,185,166,.12); color: #d9e8df; }
+    .admin-instagram-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-top: 16px; }
+    .admin-instagram-post { display: grid; gap: 7px; min-width: 0; color: inherit; text-decoration: none; }
+    .admin-instagram-post img { display: block; width: 100%; aspect-ratio: 1; border-radius: 4px; background: rgba(255,255,255,.05); object-fit: cover; }
+    .admin-instagram-post span, .admin-instagram-empty { color: rgba(244,241,236,.58); font-size: 11px; line-height: 1.45; }
+    .admin-instagram-empty { padding: 18px 0; }
+    .assisted-booking-modal { width: min(680px, 100%); }
+    .assisted-booking-form { display: grid; gap: 12px; }
+    .assisted-booking-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .assisted-booking-form label { display: grid; min-width: 0; gap: 5px; color: rgba(244,241,236,.7); font-size: 11px; }
+    .assisted-booking-form input, .assisted-booking-form select, .assisted-booking-form textarea { width: 100%; }
+    .assisted-booking-form select option { background: #17171a; color: #f4f1ec; }
+    .assisted-booking-form textarea { min-height: 76px; resize: vertical; }
+    .assisted-booking-full { grid-column: 1 / -1; }
+    .assisted-addon-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; }
+    .assisted-addon-list label { display: flex; align-items: center; gap: 7px; color: rgba(244,241,236,.72); font-size: 11px; }
+    .assisted-addon-list input { width: auto; }
+    .assisted-quote { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 10px; border: 1px solid rgba(255,255,255,.09); border-radius: 5px; color: rgba(244,241,236,.7); font-size: 11px; }
+    .assisted-quote b { color: #f4f1ec; }
+    .assisted-booking-actions { display: flex; justify-content: flex-end; gap: 8px; }
+    .admin-appointment-filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, 250px); gap: 10px; margin: 14px 0; }
+    .admin-appointment-filters label { display: grid; min-width: 0; gap: 5px; color: rgba(244,241,236,.56); font-size: 10px; }
+    .admin-appointment-filters input, .admin-appointment-filters select { width: 100%; }
+    @media (max-width: 520px) { .admin-appointment-filters { grid-template-columns: 1fr; } }
+    .appointment-operations, .appointment-history { margin-top: 18px; padding-top: 16px; border-top: 1px solid rgba(255,255,255,.1); }
+    .appointment-operations h3, .appointment-history h3 { margin: 0 0 12px; font-size: 13px; }
+    .appointment-operation-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+    .appointment-operation-grid label, .appointment-notes label { display: grid; min-width: 0; gap: 5px; color: rgba(244,241,236,.58); font-size: 10px; }
+    .appointment-operation-grid input, .appointment-notes textarea { width: 100%; }
+    .appointment-operation-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 9px; }
+    .appointment-operation-actions .form-error { flex: 1 1 100%; }
+    .appointment-notes { display: grid; gap: 8px; margin-top: 16px; }
+    .appointment-notes textarea { min-height: 72px; resize: vertical; }
+    .appointment-history-list { display: grid; gap: 10px; }
+    .appointment-history-item { display: grid; grid-template-columns: 12px minmax(0, 1fr); gap: 8px; color: rgba(244,241,236,.72); font-size: 11px; }
+    .appointment-history-item::before { width: 6px; height: 6px; margin-top: 4px; border-radius: 50%; background: #d1b58d; content: ""; }
+    .appointment-history-item p { margin: 0; line-height: 1.45; }
+    .appointment-history-item small { color: rgba(244,241,236,.45); }
+    .appointment-galleries { margin-top: 18px; padding-top: 16px; border-top: 1px solid rgba(255,255,255,.1); }
+    .appointment-galleries h3 { margin: 0 0 8px; font-size: 13px; }
+    .gallery-upload-form { display: grid; grid-template-columns: minmax(0, 1fr) 150px auto; align-items: end; gap: 9px; }
+    .gallery-upload-form label { display: grid; min-width: 0; gap: 5px; color: rgba(244,241,236,.58); font-size: 10px; }
+    .gallery-upload-form input, .gallery-upload-form select { width: 100%; }
+    .gallery-list { display: grid; gap: 12px; margin-top: 12px; }
+    .gallery-admin-item { padding-top: 10px; border-top: 1px solid rgba(255,255,255,.08); }
+    .gallery-admin-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; color: rgba(244,241,236,.72); font-size: 10px; }
+    .gallery-admin-images { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .gallery-admin-photo { display: grid; gap: 4px; width: 84px; color: #e2c397; font-size: 9px; text-decoration: none; }
+    .gallery-admin-photo img { width: 84px; height: 64px; border-radius: 3px; object-fit: cover; background: rgba(255,255,255,.05); }
+    .gallery-admin-empty { color: rgba(244,241,236,.48); font-size: 10px; }
+    @media (max-width: 560px) { .gallery-upload-form { grid-template-columns: 1fr; } }
+    .availability-block-form { display: grid; gap: 12px; }
+    .availability-block-form label { display: grid; gap: 5px; color: rgba(244,241,236,.7); font-size: 11px; }
+    .availability-block-form input, .availability-block-form select { width: 100%; }
+    .availability-block-form select { color-scheme: dark; }
+    .availability-block-form select option { color: #f4f1ec; background-color: #17171a; }
+    .availability-block-form select option:disabled { color: #77746f; }
+    .availability-block-list { display: grid; gap: 8px; max-height: 240px; overflow-y: auto; margin-top: 16px; }
+    .availability-block-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px; border: 1px solid rgba(255,255,255,.08); border-radius: 5px; }
+    .availability-block-item strong { display: block; font-size: 11px; }
+    .availability-block-item span { display: block; margin-top: 3px; color: rgba(244,241,236,.5); font-size: 10px; }
+    .availability-block-empty { color: rgba(244,241,236,.5); font-size: 11px; }
+    @media (max-width: 520px) { .appointment-operation-grid { grid-template-columns: 1fr; } }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+  </style>
+  <link rel="stylesheet" href="{% static 'css/themes.css' %}?v=20261214-2">
+</head>
+<body class="admin-agenda-page">
+  {% include 'catalog/site_switch.html' with switch_to_admin=False %}
+  <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
+  <main id="admin-view" class="{% if not admin_authenticated %}hidden{% endif %}">
+    <header class="admin-mobile-header">
+      <a class="brand admin-mobile-brand" href="{% url 'home' %}" aria-label="Volver al sitio público"><img class="brand-logo" src="{% static 'images/logo dorado.png' %}" data-light-src="{% static 'images/negro.png' %}" data-dark-src="{% static 'images/logo dorado.png' %}" alt="Eusnolia Fotografía"></a>
+      <button id="admin-menu-toggle" class="admin-menu-toggle" type="button" aria-label="Abrir menú de administración" title="Abrir menú de administración" aria-controls="admin-module-nav" aria-expanded="false"><i data-lucide="menu"></i><span>Menú</span></button>
+    </header>
+    <button id="admin-menu-backdrop" class="admin-menu-backdrop" type="button" aria-label="Cerrar menú de administración" hidden></button>
+    <aside class="admin-sidebar">
+      <a class="brand admin-brand" href="{% url 'home' %}" aria-label="Volver al sitio público"><img class="brand-logo" src="{% static 'images/logo dorado.png' %}" data-light-src="{% static 'images/negro.png' %}" data-dark-src="{% static 'images/logo dorado.png' %}" alt="Eusnolia Fotografía"></a>
+      <div class="admin-drawer-heading"><div><p>Centro de control</p><strong>Administración</strong></div><span class="admin-drawer-season-mark" aria-hidden="true"><img data-drawer-season-art="classic" src="{% static 'images/classic-camera.svg' %}" alt=""><img data-drawer-season-art="halloween" src="{% static 'images/halloween-pumpkins.svg' %}" alt=""><img data-drawer-season-art="christmas" src="{% static 'images/christmas-tree.svg' %}" alt=""><img data-drawer-season-art="easter" src="{% static 'images/easter-calvary.svg' %}" alt=""><img data-drawer-season-art="amor-amistad" src="{% static 'images/valentines-hearts.svg' %}" alt=""></span></div>
+      <nav id="admin-module-nav" aria-label="Navegación administrativa"><a href="{% url 'admin-summary' %}"><i data-lucide="layout-dashboard"></i>Resumen</a><a href="{% url 'admin-payments' %}"><i data-lucide="wallet-cards"></i>Pagos</a><a class="active" href="{% url 'admin-agenda' %}"><i data-lucide="calendar-days"></i>Agenda</a><a href="{% url 'admin-albums' %}"><i data-lucide="images"></i>Álbumes privados</a><a href="{% url 'admin-settings' %}"><i data-lucide="settings-2"></i>Ajustes</a><a href="{% url 'admin-portfolio' %}"><i data-lucide="instagram"></i>Portafolio</a><a href="{% url 'admin-pricing' %}"><i data-lucide="circle-dollar-sign"></i>Presupuesto</a></nav>
+      <div class="admin-profile"><img src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=100&q=80" alt=""><div><b>Elena R.</b><span>Administrador</span></div><i data-lucide="chevrons-up-down"></i></div>
+    </aside>
+    <section class="admin-content">
+      <div class="admin-header" id="admin-overview"><div><p>Centro de control</p><h1><i class="season-ornament" data-site-season-icon aria-hidden="true"></i>Agenda de sesiones</h1></div><div class="admin-header-actions"><button id="admin-logout" class="today-button" type="button"><i data-lucide="log-out"></i><span>Cerrar sesión</span></button><button class="theme-toggle" type="button" data-theme-toggle aria-label="Cambiar tema" title="Cambiar tema"><i data-lucide="sun"></i></button><button id="open-assisted-booking" class="primary-button" type="button"><i data-lucide="user-round-plus"></i> Agendar para un cliente</button><button id="open-availability-block" class="today-button" type="button"><i data-lucide="calendar-x"></i> Bloquear horario</button></div></div>
+      <div id="admin-agenda-notice" class="payment-board-notice" role="status" hidden></div>
+      <section class="glass master-calendar-panel" id="master-calendar-panel">
+        <div class="calendar-toolbar"><div><p class="calendar-kicker">Agenda privada</p><h2 id="calendar-title">Calendario de sesiones</h2></div><div class="calendar-controls"><button class="icon-button" id="calendar-prev" aria-label="Mes anterior"><i data-lucide="chevron-left"></i></button><button class="today-button" id="calendar-today">Hoy</button><button class="icon-button" id="calendar-next" aria-label="Mes siguiente"><i data-lucide="chevron-right"></i></button></div></div>
+        <div class="admin-appointment-filters"><label for="appointment-search">Buscar cita<input id="appointment-search" class="client-field" type="search" placeholder="Cliente, correo, cédula o WhatsApp" autocomplete="off"></label><label for="calendar-status-filter">Estado<select id="calendar-status-filter" class="client-field"><option value="">Todos los estados</option><option value="PENDIENTE_APROBACION">En revisión</option><option value="PENDIENTE_PAGO">Pendiente de pago</option><option value="CONFIRMADO">Confirmado</option><option value="EN_SESION">En sesión</option><option value="EN_EDICION">En edición</option><option value="ENTREGADO">Entregado</option><option value="RECHAZADA">Rechazada</option><option value="EXPIRADA">Expirada</option><option value="NO_SHOW">No-Show</option><option value="CANCELADO">Cancelado</option><option value="LIBERADO">Liberado</option></select></label></div>
+        <div class="calendar-filters" id="calendar-filters"><button class="active" data-filter="ALL">Todas</button><button data-filter="EXPIRING">Por vencer 24h</button><button data-filter="48H">Siguientes 48h</button><button data-filter="WEEK">Esta semana</button><button data-filter="NEXT_WEEK">Siguiente semana</button><button data-filter="ARCHIVE">Completadas</button></div>
+        <div class="calendar-weekdays"><span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span></div>
+        <div class="master-calendar" id="master-calendar"></div>
+      </section>
+    </section>
+  </main>
+  <div class="modal-backdrop hidden" id="assisted-booking-modal" aria-modal="true" role="dialog" aria-labelledby="assisted-booking-title">
+    <section class="modal glass assisted-booking-modal">
+      <div class="modal-heading"><div><p>Agenda del estudio</p><h2 id="assisted-booking-title">Agendar para un cliente</h2></div><button class="icon-button" id="close-assisted-booking" type="button" aria-label="Cerrar"><i data-lucide="x"></i></button></div>
+      <p class="calendar-day-message">Registra la cita desde el estudio. El cliente podrá consultar sus datos desde Mi cuenta.</p>
+      <form id="assisted-booking-form" class="assisted-booking-form">
+        {% csrf_token %}
+        <div class="assisted-booking-grid">
+          <label>Nombre del cliente<input id="assisted-name" class="client-field" name="name" type="text" autocomplete="name" minlength="2" maxlength="120" required></label>
+          <label>Correo electrónico<input class="client-field" name="email" type="email" autocomplete="email" maxlength="254" required></label>
+          <label>WhatsApp con código de país<input class="client-field" name="phone" type="tel" autocomplete="tel" maxlength="30" required></label>
+          <div class="notification-consents assisted-booking-full">
+            <label><input name="emailConsent" type="checkbox"> El cliente autorizó actualizaciones por correo.</label>
+            <label><input name="whatsappConsent" type="checkbox"> El cliente autorizó actualizaciones por WhatsApp.</label>
+          </div>
+          <label>Servicio<select class="client-field" id="assisted-service" name="serviceId" required></select></label>
+          <label>Fecha<input class="client-field" id="assisted-date" name="date" type="date" required></label>
+          <label>Horario disponible<select class="client-field" id="assisted-time" name="timeSlot" required disabled><option value="">Elige primero fecha y duración</option></select></label>
+          <label>Duración<select class="client-field" id="assisted-hours" name="selectedHours" required><option value="1">1 hora</option><option value="2" selected>2 horas</option><option value="3">3 horas</option><option value="4">4 horas</option><option value="5">5 horas</option><option value="6">6 horas</option><option value="7">7 horas</option><option value="8">8 horas</option></select></label>
+          <label>Ubicación<select class="client-field" id="assisted-location" name="location"><option value="studio">Estudio Eusnolia</option><option value="exterior">Exterior / locación privada</option></select></label>
+          <div class="assisted-booking-full"><span class="field-label">Adicionales</span><div class="assisted-addon-list" id="assisted-addon-list"></div></div>
+          <div class="assisted-quote assisted-booking-full" aria-live="polite"><span>Total <b id="assisted-total">Calculando…</b></span><span>Abono de referencia <b id="assisted-deposit">—</b></span><span>Saldo <b id="assisted-balance">—</b></span></div>
+          <label class="assisted-booking-full">Nota interna<textarea class="client-field" name="internalNotes" maxlength="2000" placeholder="Contexto del contacto, detalles acordados... "></textarea></label>
+        </div>
+        <p id="assisted-booking-error" class="form-error" role="alert" aria-live="polite"></p>
+        <div class="assisted-booking-actions"><button id="cancel-assisted-booking" class="today-button" type="button">Cancelar</button><button id="submit-assisted-booking" class="primary-button" type="submit">Confirmar cita</button></div>
+      </form>
+    </section>
+  </div>
+  <div class="modal-backdrop hidden" id="availability-block-modal" aria-modal="true" role="dialog" aria-labelledby="availability-block-title">
+    <section class="modal glass assisted-booking-modal">
+      <div class="modal-heading"><div><p>Disponibilidad del estudio</p><h2 id="availability-block-title">Bloquear horario</h2></div><button class="icon-button" id="close-availability-block" type="button" aria-label="Cerrar"><i data-lucide="x"></i></button></div>
+      <form id="availability-block-form" class="availability-block-form">
+        {% csrf_token %}
+        <div class="assisted-booking-grid"><label>Fecha<input id="availability-block-date" class="client-field" name="date" type="date" required></label><label>Desde<select id="availability-block-time" class="client-field" name="timeSlot" required></select></label><label>Duración<select id="availability-block-hours" class="client-field" name="durationHours" required><option value="1">1 hora</option><option value="2" selected>2 horas</option><option value="3">3 horas</option><option value="4">4 horas</option><option value="5">5 horas</option><option value="6">6 horas</option><option value="7">7 horas</option><option value="8">8 horas</option><option value="all_day">Todo el día</option></select></label><label>Motivo<input class="client-field" name="reason" type="text" maxlength="240" placeholder="No disponible"></label></div>
+        <p id="availability-block-error" class="form-error" role="alert" aria-live="polite"></p>
+        <div class="assisted-booking-actions"><button id="cancel-availability-block" class="today-button" type="button">Cerrar</button><button id="submit-availability-block" class="primary-button" type="submit">Bloquear franja</button></div>
+      </form>
+      <section aria-labelledby="availability-block-list-title"><h3 id="availability-block-list-title">Bloqueos de este mes</h3><div id="availability-block-list" class="availability-block-list"></div></section>
+    </section>
+  </div>
+  <div class="modal-backdrop {% if admin_authenticated %}hidden{% else %}flex{% endif %}" id="admin-pin-modal" aria-modal="true" role="dialog" aria-labelledby="admin-login-title">
+    <div class="modal pin-modal glass"><div class="pin-lock"><i data-lucide="lock-keyhole"></i></div><p class="calendar-kicker">Acceso privado</p><h2 id="admin-login-title">Panel de Eusnolia</h2><p>Ingresa con tu cuenta de personal.</p><form id="admin-login-form" class="admin-login-form">{% csrf_token %}<label for="admin-username">Usuario<input id="admin-username" class="client-field" name="username" type="text" autocomplete="username" required autofocus></label><label for="admin-password">Contraseña<input id="admin-password" class="client-field" name="password" type="password" autocomplete="current-password" required></label><p id="admin-pin-error" class="pin-error" role="alert" aria-live="polite"></p><button id="admin-pin-submit" class="primary-button full" type="submit">Ingresar</button></form><a id="admin-pin-close" class="pin-cancel" href="{% url 'home' %}">Volver al sitio</a></div>
+  </div>
+  <div class="modal-backdrop hidden" id="payment-reject-modal" aria-modal="true" role="dialog" aria-labelledby="payment-reject-title"><section class="modal glass payment-reject-dialog"><div class="modal-heading"><div><p>Revisión de Pago Móvil</p><h2 id="payment-reject-title">Justificar rechazo</h2></div><button class="icon-button" id="close-payment-reject" aria-label="Cerrar"><i data-lucide="x"></i></button></div><p>La justificación se guardará en la reserva y se incluirá en el mensaje de WhatsApp a la clienta.</p><label for="payment-reject-note">Motivo del rechazo</label><textarea id="payment-reject-note" class="client-field" maxlength="240" required placeholder="Ej.: El pago no aparece reflejado en la cuenta."></textarea><p id="payment-reject-error" class="form-error" role="alert" aria-live="polite"></p><div class="payment-review-actions"><button class="today-button" id="cancel-payment-reject" type="button">Cancelar</button><button class="primary-button" id="confirm-payment-reject" type="button">Confirmar rechazo</button></div></section></div>
+  <div class="modal-backdrop hidden" id="appointment-detail-modal" aria-modal="true" role="dialog" aria-labelledby="detail-title">
+    <div class="modal appointment-detail glass"><div class="modal-heading"><div><p>Ficha privada de cita</p><h2 id="detail-title">Detalle de reserva</h2></div><button class="icon-button" id="close-appointment-detail" aria-label="Cerrar"><i data-lucide="x"></i></button></div>
+      <div class="appointment-detail-grid"><section class="detail-contact"><div class="detail-avatar" id="detail-avatar"><span id="detail-avatar-initial">E</span><img id="detail-avatar-image" alt="" referrerpolicy="no-referrer" hidden></div><h3 id="detail-name"></h3><p id="detail-email"></p><p id="detail-phone"></p><a id="detail-whatsapp" class="primary-button detail-whatsapp" href="#" target="_blank" rel="noopener"><i data-lucide="message-circle"></i> WhatsApp</a></section>
+        <section class="detail-info"><div class="detail-row"><span>Servicio</span><b id="detail-service"></b></div><div class="detail-row"><span>Ubicación</span><b id="detail-location"></b></div><div class="detail-row"><span>Fecha y hora</span><b id="detail-datetime"></b></div><div class="detail-row"><span>Duración</span><b id="detail-hours"></b></div><div class="detail-row"><span>Adicionales</span><b id="detail-addons"></b></div><div class="detail-row"><span>Origen</span><b id="detail-source"></b></div><div class="detail-row"><span>Agendado por</span><b id="detail-created-by"></b></div><div class="detail-finance"><div><span>Monto total</span><b id="detail-total"></b></div><div><span id="detail-deposit-label">Abono 30%</span><b id="detail-deposit"></b></div><div><span id="detail-balance-label">Saldo pendiente</span><b id="detail-balance"></b></div></div><label class="status-label" for="detail-status">Estado de la reserva</label><select id="detail-status" class="detail-status"><option>PENDIENTE</option><option>CONFIRMADO</option><option>EN_SESION</option><option>EN_EDICION</option><option>ENTREGADO</option><option>CANCELADO</option></select><p id="detail-status-error" class="form-error" role="alert" aria-live="polite"></p></section></div>
+      <section class="appointment-identity-strip" aria-label="Identidad y reputación del cliente"><div><span>Cédula</span><strong id="detail-cedula">Sin registrar</strong></div><span id="detail-whatsapp-status" class="identity-status"></span><div><span>Inasistencias</span><strong id="detail-strikes">0</strong></div></section>
+      <div id="detail-quick-actions" class="appointment-operation-actions appointment-quick-actions" hidden><button class="primary-button" type="button" data-quick-status="CONFIRMADO">Aprobar cita</button><button class="today-button" type="button" data-quick-status="RECHAZADA">Rechazar y liberar</button><button class="today-button" type="button" data-quick-status="NO_SHOW">Marcar No-Show</button><p id="quick-action-error" class="form-error" role="alert" aria-live="polite"></p></div>
+      <section class="appointment-operations" aria-labelledby="appointment-team-title"><h3 id="appointment-team-title">Equipo asignado</h3><div class="appointment-operation-grid"><label for="detail-photographer">Fotógrafo<input id="detail-photographer" class="client-field" maxlength="120"></label><label for="detail-assistant">Asistente<input id="detail-assistant" class="client-field" maxlength="120"></label><label for="detail-editor">Editor<input id="detail-editor" class="client-field" maxlength="120"></label></div><div class="appointment-operation-actions"><button id="save-team-assignment" class="today-button" type="button">Guardar equipo</button><p id="team-assignment-error" class="form-error" role="alert" aria-live="polite"></p></div></section>
+      <section class="appointment-notes"><label for="detail-internal-notes">Nota interna</label><textarea id="detail-internal-notes" class="client-field" maxlength="2000"></textarea><div class="appointment-operation-actions"><button id="save-internal-notes" class="today-button" type="button">Guardar nota</button><p id="internal-notes-error" class="form-error" role="alert" aria-live="polite"></p></div></section>
+      <section class="appointment-galleries" aria-labelledby="detail-gallery-title"><h3 id="detail-gallery-title">Galerías privadas</h3>
+        <form id="detail-gallery-upload-form" class="gallery-upload-form">
+          <label>Imágenes JPG, PNG o WEBP<input name="images" type="file" accept="image/jpeg,image/png,image/webp" multiple required></label>
+          <label>Nombre del álbum<input class="client-field" name="albumTitle" type="text" maxlength="120" placeholder="Sesión de retrato"></label>
+          <button id="detail-gallery-upload-submit" class="today-button" type="submit"><i data-lucide="upload"></i> Publicar galería</button>
+        </form>
+        <p>Acceso permanente desde Mis álbumes del cliente.</p>
+        <p id="detail-gallery-message" class="form-error" role="status" aria-live="polite"></p>
+        <div id="detail-gallery-list" class="gallery-list"></div>
+      </section>
+      <section class="appointment-history" aria-labelledby="appointment-history-title"><h3 id="appointment-history-title">Historial de cambios</h3><div class="appointment-history-list" id="appointment-history-list"></div></section>
+      <section id="detail-payment-review" class="payment-review-panel" hidden><h3>Comprobantes de Pago Móvil</h3><div id="detail-payment-items"></div><p id="detail-payment-error" class="form-error" role="alert" aria-live="polite"></p></section>
+    </div>
+  </div>
+  <script>window.apiUrl = path => `${window.API_BASE_URL || ""}${path}`; window.ADMIN_AUTHENTICATED = {{ admin_authenticated|yesno:"true,false" }}; lucide.createIcons();</script>
+  <script src="{% static 'js/field-requirements.js' %}"></script>
+  <script src="{% static 'js/themes.js' %}?v=20261206-3"></script>
+  <script src="{% static 'js/private.js' %}?v=20261209-1"></script>
+  <script src="{% static 'js/admin-navigation.js' %}?v=20261206-2"></script>
+</body>
+</html>

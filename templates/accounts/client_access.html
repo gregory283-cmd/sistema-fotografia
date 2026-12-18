@@ -1,0 +1,289 @@
+{% load static %}
+<!doctype html>
+<html lang="es" data-theme="dark" data-season="{{ season_mode|default:'classic' }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#09090b">
+  {% include 'catalog/favicon.html' %}
+  <script>try { document.documentElement.dataset.theme = localStorage.getItem("eusnolia-theme") || "dark"; } catch { document.documentElement.dataset.theme = "dark"; }</script>
+  <title>Mi cuenta · Eusnolia Fotografía</title>
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&family=Playfair+Display:wght@500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+  <link rel="stylesheet" href="{% static 'css/field-requirements.css' %}">
+  <style>
+    body.account-page { min-height: 100vh; background: #09090b; }
+    .account-shell { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(440px, .95fr); min-height: 100vh; }
+    body.account-page:not(.client-dashboard-page) main.account-shell { width: 100%; max-width: none; min-height: 100svh; margin: 0; padding: 0; }
+    .account-image { position: relative; display: flex; min-height: 100vh; align-items: end; padding: clamp(28px, 6vw, 88px); background: linear-gradient(180deg, rgba(7,24,24,.02) 12%, rgba(7,24,24,.76) 100%), url("{% static 'images/eusnolia.jpg' %}") center 24% / cover; }
+    .account-image > div { max-width: 560px; padding: 8px 0 8px 22px; border-left: 2px solid #d1b58d; }
+    .account-image h1 { max-width: 560px; margin: 0; font-family: "Cormorant Garamond", Georgia, serif; font-size: clamp(42px, 6vw, 76px); font-weight: 500; line-height: .98; }
+    .account-image p { max-width: 440px; margin: 14px 0 0; color: rgba(244,241,236,.72); line-height: 1.6; }
+    .account-panel { display: flex; min-height: 100vh; flex-direction: column; align-items: center; justify-content: center; padding: clamp(32px, 6vw, 82px); background: var(--panel); color: var(--text); }
+    .account-brand { position: absolute; top: 24px; left: 28px; z-index: 1; }
+    .account-brand .brand-logo { display: block; width: min(100%, 184px); max-height: 44px; height: auto; object-fit: contain; }
+    .account-panel .eyebrow { margin: 0 0 12px; color: #d1b58d; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; }
+    .account-panel h2 { margin: 0; font-family: "Cormorant Garamond", Georgia, serif; font-size: clamp(46px, 4vw, 58px); font-weight: 500; line-height: 1; }
+    .account-description { max-width: 430px; margin: 12px 0 28px; color: var(--muted); font-size: 14px; line-height: 1.65; }
+    .account-form { display: grid; gap: 14px; width: min(100%, 400px); }
+    .account-form label { display: grid; gap: 8px; color: var(--text); font-size: 12px; font-weight: 600; }
+    .account-form input { width: 100%; min-height: 50px; padding: 0 14px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--text); font: 14px "DM Sans", sans-serif; transition: border-color .2s, box-shadow .2s; }
+    .account-form input:focus { border-color: #527b6b; outline: 0; box-shadow: 0 0 0 3px rgba(82,123,107,.14); }
+    #client-login-state { width: min(100%, 460px); }
+    #client-login-state .eyebrow { margin-bottom: 12px; color: #527b6b; font-size: 10px; font-weight: 700; letter-spacing: .14em; }
+    #client-login-send { min-height: 50px; border-radius: 4px; font-size: 12px; }
+    .account-mode-switch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; width: min(100%, 400px); margin: 0 0 20px; padding: 3px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); }
+    .account-mode-switch button { min-height: 38px; border: 0; border-radius: 2px; background: transparent; color: var(--muted); font: 600 11px "DM Sans", sans-serif; cursor: pointer; }
+    .account-mode-switch button[aria-pressed="true"] { background: var(--panel); color: var(--text); box-shadow: 0 1px 5px rgba(0,0,0,.1); }
+    .account-register-note { width: min(100%, 400px); margin: -14px 0 20px; color: var(--muted); font-size: 12px; line-height: 1.55; }
+    .account-register-note[hidden], .google-signin-section[hidden] { display: none; }
+    .account-inline-button { justify-self: center; padding: 7px; border: 0; background: transparent; color: #527b6b; font: 600 11px "DM Sans", sans-serif; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+    .account-form[hidden], .account-state[hidden] { display: none; }
+    .account-page .today-button { min-height: 42px; padding: 0 14px; border: 1px solid rgba(209,181,141,.32); border-radius: 5px; background: rgba(209,181,141,.08); color: #ead8b8; font: inherit; font-size: 11px; cursor: pointer; transition: background .18s ease, border-color .18s ease, transform .18s ease; }
+    .account-page .today-button:hover { border-color: rgba(209,181,141,.7); background: rgba(209,181,141,.15); transform: translateY(-1px); }
+    .account-page .today-button:disabled { opacity: .55; cursor: wait; transform: none; }
+    .account-page .primary-button { display: inline-flex; min-height: 46px; align-items: center; justify-content: center; gap: 9px; border-radius: 5px; font-size: 12px; }
+    .account-page .primary-button.full { width: 100%; }
+    .account-message { min-height: 20px; margin: 12px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .account-message.is-error { color: #e69da5; }
+    .account-profile { display: flex; align-items: center; gap: 12px; margin: 18px 0; padding: 14px 0; border-top: 1px solid rgba(255,255,255,.1); border-bottom: 1px solid rgba(255,255,255,.1); }
+    .account-profile i { color: #d1b58d; }
+    .account-profile span { display: block; color: rgba(244,241,236,.52); font-size: 11px; }
+    .account-profile b { display: block; margin-top: 3px; font-size: 13px; overflow-wrap: anywhere; }
+    .notification-preferences-form { display: grid; gap: 10px; max-width: 420px; margin: 18px 0; }
+    .notification-preferences-form p { margin: 0; color: rgba(244,241,236,.58); font-size: 12px; line-height: 1.5; }
+    .notification-preferences-form label { display: flex; align-items: flex-start; gap: 9px; color: rgba(244,241,236,.76); font-size: 12px; line-height: 1.5; }
+    .notification-preferences-form input { width: 16px; flex: 0 0 16px; margin: 1px 0 0; accent-color: #d1b58d; }
+    .notification-preferences-form label.settings-phone { display: grid; gap: 6px; }
+    .notification-preferences-form input.settings-phone-input { width: 100%; }
+    .google-signin { display: grid; gap: 12px; width: min(100%, 400px); margin: 18px 0; }
+    .google-signin:empty { min-height: 44px; }
+    .google-signin-divider { display: flex; align-items: center; gap: 12px; width: min(100%, 400px); margin-top: 20px; color: var(--muted); font-size: 11px; }
+    .google-signin-divider::before, .google-signin-divider::after { height: 1px; flex: 1; background: var(--line); content: ""; }
+    .phone-modal-backdrop { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 18px; background: rgba(5,5,7,.84); backdrop-filter: blur(8px); }
+    .phone-modal { width: min(460px, 100%); padding: 24px; border: 1px solid rgba(255,255,255,.12); border-radius: 8px; background: #141416; box-shadow: 0 24px 80px rgba(0,0,0,.5); }
+    .phone-modal h2 { margin: 0; font-family: "Cormorant Garamond", Georgia, serif; font-size: 30px; font-weight: 500; }
+    .phone-modal p { color: rgba(244,241,236,.62); font-size: 12px; line-height: 1.55; }
+    .phone-setup-form { display: grid; gap: 12px; margin-top: 16px; }
+    .phone-setup-form label { display: grid; gap: 6px; color: rgba(244,241,236,.72); font-size: 11px; }
+    .phone-setup-form .phone-consent { display: flex; align-items: flex-start; gap: 8px; line-height: 1.5; }
+    .phone-setup-form .phone-consent input { width: 15px; flex: 0 0 15px; margin: 2px 0 0; accent-color: #d1b58d; }
+    .client-portal-layout { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 22px; max-width: 720px; margin-top: 24px; }
+    .client-sidebar { display: grid; align-content: start; gap: 4px; padding-right: 12px; border-right: 1px solid rgba(255,255,255,.1); }
+    .client-sidebar button { display: flex; min-height: 38px; align-items: center; gap: 8px; padding: 0 9px; border: 0; border-left: 2px solid transparent; background: transparent; color: rgba(244,241,236,.52); text-align: left; font: inherit; font-size: 11px; cursor: pointer; }
+    .client-sidebar button:hover, .client-sidebar button.active { border-left-color: #d1b58d; background: rgba(209,181,141,.07); color: #f4f1ec; }
+    .client-sidebar button i { width: 15px; height: 15px; }
+    .client-account-content { min-width: 0; }
+    .client-account-section[hidden] { display: none; }
+    .client-account-section > h3 { margin: 0 0 10px; font-size: 14px; }
+    .client-sessions { max-width: 620px; }
+    .client-sessions h3 { margin: 0 0 10px; font-size: 14px; }
+    .client-dashboard-message { margin: 0 0 12px; color: rgba(244,241,236,.58); font-size: 12px; line-height: 1.5; }
+    .session-list { display: grid; }
+    .session-card { padding: 18px 0; border-top: 1px solid rgba(255,255,255,.1); }
+    .session-card:last-child { border-bottom: 1px solid rgba(255,255,255,.1); }
+    .session-heading { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 8px; }
+    .session-heading h4 { margin: 0; font-size: 15px; }
+    .session-date { margin: 4px 0 0; color: rgba(244,241,236,.58); font-size: 11px; }
+    .session-status { flex: 0 0 auto; padding: 5px 8px; border: 1px solid rgba(209,181,141,.28); border-radius: 5px; color: #e2c397; font-size: 10px; }
+    .session-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 18px; margin: 16px 0; }
+    .session-details div { min-width: 0; }
+    .session-details span { display: block; color: rgba(244,241,236,.48); font-size: 10px; }
+    .session-details b { display: block; margin-top: 3px; font-size: 12px; overflow-wrap: anywhere; }
+    .session-payments, .session-galleries { margin-top: 14px; }
+    .session-payments h5, .session-galleries h5 { margin: 0 0 8px; font-size: 11px; }
+    .session-payment { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px 14px; padding: 7px 0; border-top: 1px solid rgba(255,255,255,.07); color: rgba(244,241,236,.68); font-size: 11px; }
+    .session-payment small { color: rgba(244,241,236,.48); }
+    .session-gallery { padding-top: 10px; border-top: 1px solid rgba(255,255,255,.07); }
+    .session-gallery-heading { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 8px; color: rgba(244,241,236,.7); font-size: 11px; }
+    .session-photos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .session-photo-item { display: grid; gap: 4px; min-width: 0; }
+    .session-photos a { display: block; aspect-ratio: 1; overflow: hidden; background: rgba(255,255,255,.04); }
+    .session-photos img { width: 100%; height: 100%; object-fit: cover; }
+    .session-photo-download { color: #e2c397; font-size: 10px; text-decoration: none; }
+    .session-photo-download:hover { text-decoration: underline; }
+    .session-photos a:focus-visible { outline: 2px solid #d1b58d; outline-offset: 2px; }
+    .account-back { display: inline-flex; align-items: center; gap: 7px; margin-top: 30px; color: var(--muted); font-size: 11px; text-decoration: none; }
+    .account-back:hover { color: #f4f1ec; }
+    @media (max-width: 760px) { .account-shell { grid-template-columns: 1fr; } .account-page:not(.client-dashboard-page) .account-image { display: flex; min-height: 34svh; height: 34svh; padding: 20px 24px; background-position: center 27%; } .account-image > div { padding-left: 15px; } .account-page:not(.client-dashboard-page) .account-image h1 { max-width: 420px; font-size: clamp(34px, 9vw, 48px); } .account-page:not(.client-dashboard-page) .account-image p { margin-top: 8px; font-size: 12px; } .account-panel { min-height: 66svh; padding: 38px 24px 44px; } .account-brand { top: 18px; left: 22px; } .client-portal-layout { grid-template-columns: 1fr; gap: 14px; } .client-sidebar { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 0 8px; border-right: 0; border-bottom: 1px solid rgba(255,255,255,.1); } .client-sidebar button { justify-content: center; border-left: 0; border-bottom: 2px solid transparent; } .client-sidebar button:hover, .client-sidebar button.active { border-bottom-color: #d1b58d; } }
+  </style>
+  <link rel="stylesheet" href="{% static 'css/client-dashboard.css' %}?v=20261130-2">
+  <link rel="stylesheet" href="{% static 'css/client-account-menu.css' %}?v=20261209-1">
+  <link rel="stylesheet" href="{% static 'css/themes.css' %}?v=20261214-2">
+  <link rel="stylesheet" href="{% static 'css/admin-mobile-entry.css' %}?v=20261130-1">
+  <link rel="stylesheet" href="{% static 'css/access-transition.css' %}?v=20261202-2">
+  <link rel="stylesheet" href="{% static 'css/social-links.css' %}?v=20261204-3">
+</head>
+<body class="account-page{% if client_account %} client-dashboard-page{% endif %}">
+  <div class="seasonal-snowfall" aria-hidden="true"></div>
+  <a class="brand account-brand" href="{% url 'home' %}" aria-label="Eusnolia Fotografía, inicio"><img class="brand-logo" src="{% static 'images/logo dorado.png' %}" data-light-src="{% static 'images/negro.png' %}" data-dark-src="{% static 'images/logo dorado.png' %}" alt="Eusnolia Fotografía"></a>
+  <button class="theme-toggle account-theme-toggle" type="button" data-theme-toggle aria-label="Cambiar tema" title="Cambiar tema"><i data-lucide="sun"></i></button>
+  {% include 'catalog/access_transition.html' %}
+  {% include 'catalog/social_links.html' %}
+  <main class="account-shell{% if client_account %} client-dashboard-shell{% endif %}">
+    <section class="account-image" aria-label="Retrato fotográfico"><div><h1>Tu historia, en buenas manos.</h1><p>Un espacio privado para acompañar cada sesión.</p></div></section>
+    <section class="account-panel" aria-labelledby="account-title">
+      {% if client_account %}
+        <div class="account-state client-dashboard" id="client-account-state">
+          <header class="client-dashboard-header">
+            <div class="client-dashboard-welcome">
+              <p class="eyebrow"><i class="season-ornament" data-site-season-icon aria-hidden="true"></i>Tu espacio privado</p>
+              <h2 id="account-title">Hola, {{ client_account.name }}</h2>
+              <p class="account-description">Tus sesiones, recuerdos y entregas, en un solo lugar.</p>
+            </div>
+            <div class="client-dashboard-actions">
+              <div class="client-account-identity"><span class="client-account-identity-avatar">{% if client_account.google_picture_url %}<img src="{{ client_account.google_picture_url }}" alt="" referrerpolicy="no-referrer">{% else %}<i data-lucide="circle-user-round" aria-hidden="true"></i>{% endif %}</span><div><span>Cuenta verificada</span><b>{{ client_account.email }}</b></div></div>
+              <a class="client-site-link" href="{% url 'home' %}"><i data-lucide="arrow-up-right"></i> Volver al sitio</a>
+              {% include 'catalog/client_account_menu.html' %}
+            </div>
+          </header>
+          {% if not client_account.phone %}
+            <div class="phone-modal-backdrop" id="client-phone-modal" role="dialog" aria-modal="true" aria-labelledby="client-phone-title">
+              <section class="phone-modal">
+                <p class="eyebrow">Completa tu perfil</p><h2 id="client-phone-title">Tu WhatsApp vigente</h2>
+                <p>Lo usaremos para coordinar los detalles de tus sesiones. Puedes desmarcar los canales en los que no quieras recibir avisos.</p>
+                <form id="client-phone-setup-form" class="phone-setup-form">
+                  {% csrf_token %}
+                  <label for="client-whatsapp-phone">Número con código de país<input id="client-whatsapp-phone" class="client-field" name="phone" type="tel" autocomplete="tel" placeholder="+58412…" maxlength="30" required></label>
+                  <label class="phone-consent"><input id="client-email-consent" name="emailConsent" type="checkbox" {% if client_account.email_notifications_consented_at or not client_account.notification_preferences_updated_at %}checked{% endif %}> Acepto recibir por correo actualizaciones de mi reserva.</label>
+                  <label class="phone-consent"><input id="client-whatsapp-consent" name="whatsappConsent" type="checkbox" {% if client_account.whatsapp_notifications_consented_at or not client_account.notification_preferences_updated_at %}checked{% endif %}> Acepto recibir por WhatsApp actualizaciones de mi reserva.</label>
+                  <p id="client-phone-setup-error" class="account-message" role="alert" aria-live="polite"></p>
+                  <button id="client-phone-setup-submit" class="primary-button full" type="submit">Guardar y continuar</button>
+                </form>
+              </section>
+            </div>
+          {% endif %}
+          <div class="client-portal-layout">
+            <nav class="client-sidebar" aria-label="Menú de cuenta">
+              <span class="client-sidebar-label">MI CUENTA</span>
+              <button class="active" type="button" data-client-section="overview"><i data-lucide="layout-dashboard"></i> Resumen</button>
+              <button type="button" data-client-section="sessions"><i data-lucide="calendar-days"></i> Sesiones</button>
+              <button type="button" data-client-section="albums"><i data-lucide="images"></i> Mis álbumes</button>
+              <button type="button" data-client-section="settings"><i data-lucide="settings-2"></i> Ajustes</button>
+            </nav>
+            <div class="client-account-content">
+              <section id="client-overview-section" class="client-account-section client-overview" aria-labelledby="client-overview-title">
+                <div class="client-section-heading"><div><p class="client-section-kicker">PANEL DEL CLIENTE</p><h3 id="client-overview-title">Tu historia, en un solo lugar</h3><p>Todo lo que necesitas para disfrutar cada momento.</p></div><button id="client-demo-delete-open" class="client-demo-delete-button" type="button" hidden><i data-lucide="trash-2"></i> Eliminar datos de prueba</button></div>
+                <div class="client-metrics" aria-label="Resumen de tu cuenta">
+                  <article class="client-metric"><span>Sesiones</span><b id="client-metric-sessions">—</b><i data-lucide="calendar-check-2"></i></article>
+                  <article class="client-metric"><span>Álbumes</span><b id="client-metric-albums">—</b><i data-lucide="images"></i></article>
+                  <article class="client-metric client-metric-featured"><span>Fotos listas</span><b id="client-metric-photos">—</b><i data-lucide="sparkles"></i></article>
+                </div>
+                <div class="client-overview-lower">
+                  <section class="client-overview-feature" aria-labelledby="client-overview-feature-title">
+                    <div class="client-subsection-heading"><div><p class="client-section-kicker">A CONTINUACIÓN</p><h4 id="client-overview-feature-title">Tu próxima sesión</h4></div><button class="client-text-button" type="button" data-client-section="sessions">Ver sesiones <i data-lucide="arrow-right"></i></button></div>
+                    <div id="client-overview-appointment" class="client-overview-appointment"><p class="client-dashboard-message">Cargando tu actividad…</p></div>
+                  </section>
+                  <section class="client-overview-albums" aria-labelledby="client-overview-albums-title">
+                    <div class="client-subsection-heading"><div><p class="client-section-kicker">TUS RECUERDOS</p><h4 id="client-overview-albums-title">Álbumes recientes</h4></div><button class="client-text-button" type="button" data-client-section="albums">Ver álbumes <i data-lucide="arrow-right"></i></button></div>
+                    <div id="client-overview-albums-list" class="client-overview-albums-list"><p class="client-dashboard-message">Tus álbumes aparecerán aquí.</p></div>
+                  </section>
+                </div>
+              </section>
+              <section id="client-sessions-section" class="client-account-section client-sessions" aria-labelledby="client-sessions-title">
+                <div class="client-section-heading"><div><p class="client-section-kicker">TU RECORRIDO</p><h3 id="client-sessions-title">Mis sesiones</h3><p>Consulta fechas, detalles y estado de cada reserva.</p></div><span id="client-session-count" class="client-section-count"></span></div>
+                <p class="client-dashboard-message" id="client-dashboard-message" role="status" aria-live="polite">Cargando tus sesiones…</p>
+                <div class="session-list" id="client-appointment-list"></div>
+              </section>
+              <section id="client-albums-section" class="client-account-section client-albums" aria-labelledby="client-albums-title" hidden>
+                <div class="client-section-heading"><div><p class="client-section-kicker">ENTREGAS PRIVADAS</p><h3 id="client-albums-title">Mis álbumes</h3><p>Fotografías en alta calidad, listas para ver y descargar.</p></div><span id="client-album-count" class="client-section-count"></span></div>
+                <div id="client-album-browser">
+                  <p class="client-dashboard-message" id="client-albums-message" role="status" aria-live="polite">Cargando tus álbumes…</p>
+                  <div class="client-album-grid" id="client-gallery-list"></div>
+                </div>
+                <section id="client-album-detail" class="client-album-detail" aria-labelledby="client-album-detail-title" hidden>
+                  <button id="client-album-back" class="client-album-back" type="button"><i data-lucide="arrow-left"></i> Todos mis álbumes</button>
+                  <header id="client-album-detail-header" class="client-album-detail-header"></header>
+                  <div id="client-album-detail-photos" class="client-album-detail-photos"></div>
+                </section>
+                <div id="client-photo-preview" class="client-photo-preview" hidden role="dialog" aria-modal="true" aria-labelledby="client-photo-preview-title">
+                  <section class="client-photo-preview-dialog">
+                    <header><div><p class="client-section-kicker">FOTOGRAFÍA ORIGINAL</p><h3 id="client-photo-preview-title">Vista previa</h3></div><button id="client-photo-preview-close" class="client-icon-button" type="button" aria-label="Cerrar vista previa"><i data-lucide="x"></i></button></header>
+                    <div class="client-photo-preview-stage"><img id="client-photo-preview-image" alt="Fotografía original"></div>
+                    <footer><span id="client-photo-preview-count"></span><div><a id="client-photo-preview-download" class="client-photo-action" href="#" download><i data-lucide="download"></i> Descargar</a><button id="client-photo-preview-print" class="client-photo-action" type="button"><i data-lucide="printer"></i> Imprimir</button></div></footer>
+                  </section>
+                </div>
+              </section>
+              <section id="client-settings-section" class="client-account-section" aria-labelledby="client-settings-title" hidden>
+                <div class="client-section-heading"><div><p class="client-section-kicker">PREFERENCIAS</p><h3 id="client-settings-title">Ajustes de cuenta</h3><p>Elige cómo quieres recibir noticias del estudio.</p></div></div>
+                <form id="client-notification-preferences-form" class="notification-preferences-form">
+                  <p>Elige dónde recibir actualizaciones de reservas, pagos y galerías.</p>
+                  <label class="settings-phone" for="client-settings-phone">Número de WhatsApp<input id="client-settings-phone" class="client-field settings-phone-input" type="tel" autocomplete="tel" value="{{ client_account.phone }}" placeholder="+58412…" maxlength="30" required></label>
+                  <label><input id="client-email-notifications" type="checkbox" {% if client_account.email_notifications_consented_at or not client_account.notification_preferences_updated_at %}checked{% endif %}> Correo electrónico</label>
+                  <label><input id="client-whatsapp-notifications" type="checkbox" {% if client_account.whatsapp_notifications_consented_at or not client_account.notification_preferences_updated_at %}checked{% endif %}> WhatsApp</label>
+                  <button id="client-notification-preferences-save" class="today-button" type="submit">Guardar preferencias</button>
+                  <p id="client-notification-preferences-message" role="status" aria-live="polite"></p>
+                </form>
+              </section>
+            </div>
+          </div>
+          <div id="client-demo-delete-dialog" class="client-confirm-backdrop" hidden>
+            <section class="client-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="client-demo-delete-title" aria-describedby="client-demo-delete-summary">
+              <div class="client-confirm-icon"><i data-lucide="archive-x"></i></div>
+              <p class="client-section-kicker">LIMPIEZA DE MUESTRAS</p>
+              <h3 id="client-demo-delete-title">¿Eliminar los datos de prueba?</h3>
+              <p id="client-demo-delete-summary" class="client-confirm-summary"></p>
+              <p id="client-demo-delete-status" class="client-confirm-status" role="alert" aria-live="polite"></p>
+              <div class="client-confirm-actions">
+                <button id="client-demo-delete-cancel" class="client-confirm-cancel" type="button">Conservar datos</button>
+                <button id="client-demo-delete-confirm" class="client-confirm-delete" type="button"><i data-lucide="trash-2"></i> Eliminar muestras</button>
+              </div>
+            </section>
+          </div>
+        </div>
+      {% else %}
+        <div class="account-state" id="client-login-state">
+          <p class="eyebrow"><i class="season-ornament" data-site-season-icon aria-hidden="true"></i>Acceso de clientes</p><h2 id="account-title">Mi cuenta</h2>
+          <p class="account-description">Entra con Google o recibe un código seguro en tu correo.</p>
+          <div class="account-mode-switch" role="group" aria-label="Acceso de clientes">
+            <button id="client-login-mode" type="button" aria-pressed="true">Iniciar sesión</button>
+            <button id="client-register-mode" type="button" aria-pressed="false">Crear cuenta</button>
+          </div>
+          <p class="account-register-note" id="client-register-note" hidden>No necesitas una reserva previa. Crea tu cuenta con nombre y correo verificado.</p>
+          <div id="client-auth-options">
+            <form class="account-form" id="client-login-email-form">
+              {% csrf_token %}
+              <input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px">
+              <label for="client-login-email">Correo electrónico<input id="client-login-email" class="client-field" name="email" type="email" autocomplete="email" maxlength="254" required></label>
+              <button id="client-login-send" class="primary-button full" type="submit">Enviar código</button>
+            </form>
+            {% if google_client_id %}
+              <div id="client-google-signin-section" class="google-signin-section">
+                <div class="google-signin-divider"><span>o continúa con</span></div>
+                <div id="google-signin-button" class="google-signin"></div>
+              </div>
+            {% endif %}
+            <form class="account-form" id="client-register-form" hidden>
+              {% csrf_token %}
+              <input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px">
+              <label for="client-register-name">Nombre<input id="client-register-name" class="client-field" name="name" type="text" autocomplete="name" minlength="2" maxlength="120" required></label>
+              <label for="client-register-email">Correo electrónico<input id="client-register-email" class="client-field" name="email" type="email" autocomplete="email" maxlength="254" required></label>
+              <button id="client-register-send" class="primary-button full" type="submit">Crear cuenta y enviar código</button>
+            </form>
+          </div>
+          <form class="account-form" id="client-login-code-form" hidden>
+            <label for="client-login-code">Código de 6 dígitos<input id="client-login-code" class="client-field" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required></label>
+            <button id="client-login-verify" class="primary-button full" type="submit">Verificar e ingresar</button>
+            <button id="client-login-change-email" class="account-inline-button" type="button">Usar otro correo</button>
+          </form>
+          <p class="account-message" id="client-login-message" role="status" aria-live="polite"></p>
+        </div>
+      {% endif %}
+      <a class="account-back" href="{% url 'home' %}"><i data-lucide="arrow-left"></i> Volver al sitio</a>
+    </section>
+  </main>
+  <form id="google-auth-csrf" hidden>{% csrf_token %}</form>
+  <div id="google-auth-config" data-client-id="{{ google_client_id }}" hidden></div>
+  <script>window.apiUrl = path => `${window.API_BASE_URL || ""}${path}`; lucide.createIcons();</script>
+  <script src="{% static 'js/themes.js' %}?v=20261206-3"></script>
+  <script src="{% static 'js/field-requirements.js' %}"></script>
+  <script src="{% static 'js/account.js' %}?v=20261130-1"></script>
+  <script src="{% static 'js/client-account-menu.js' %}?v=20261209-1"></script>
+  <script src="{% static 'js/google-auth.js' %}?v=20261129-6"></script>
+  <script src="{% static 'js/admin-mobile-entry.js' %}?v=20261206-4"></script>
+  <script src="{% static 'js/access-transition.js' %}?v=20261202-1" defer></script>
+</body>
+</html>

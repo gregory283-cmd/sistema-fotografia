@@ -1,0 +1,62 @@
+{% load static %}
+<!doctype html>
+<html lang="es" data-theme="dark" data-season="{{ season_mode|default:'classic' }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#071b1c">
+  {% include 'catalog/favicon.html' %}
+  <title>Acceso privado · Eusnolia Fotografía</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&family=Playfair+Display:wght@500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'css/admin-experience.css' %}?v=20261130-4">
+  <link rel="stylesheet" href="{% static 'css/field-requirements.css' %}">
+  <link rel="stylesheet" href="{% static 'css/site-switch.css' %}?v=20261208-6">
+  <link rel="stylesheet" href="{% static 'css/themes.css' %}?v=20261214-2">
+</head>
+<body class="admin-entry-page">
+  <main class="admin-login-stage is-visible" id="admin-login-stage">
+    <section class="admin-brand-panel" aria-label="Eusnolia Fotografía">
+      <img src="{% static 'images/eusnolia.jpg' %}" alt="Eusnolia, fotógrafa, detrás de su cámara" class="admin-brand-photo">
+      <div class="admin-brand-overlay"></div>
+      <div class="admin-brand-glass">
+        <img src="{% static 'images/logo blanco.png' %}" alt="Eusnolia Fotografía" class="admin-brand-logo">
+        <p class="admin-eyebrow"><i class="season-ornament" data-site-season-icon aria-hidden="true"></i>Espacio privado</p>
+        <h1>Detrás de cada historia,<br>hay un equipo.</h1>
+        <p>Un lugar para cuidar cada detalle, desde la primera cita hasta la entrega final.</p>
+      </div>
+      <span class="admin-brand-caption">EUSNOLIA · FOTOGRAFÍA</span>
+    </section>
+    <section class="admin-login-panel">
+      <div class="admin-login-card">
+        <p class="admin-eyebrow">Acceso de administración</p>
+        <h2>Qué bueno tenerte de vuelta.</h2>
+        <p class="admin-login-intro">Inicia sesión con tu cuenta de personal para continuar.</p>
+        <form id="admin-login-form" class="admin-login-form">
+          {% csrf_token %}
+          <div class="admin-login-fields">
+            <label for="admin-username">Usuario<input id="admin-username" name="username" type="text" autocomplete="username" placeholder="Tu usuario" required autofocus></label>
+            <label for="admin-password">Contraseña<input id="admin-password" name="password" type="password" autocomplete="current-password" placeholder="Tu contraseña" required></label>
+          </div>
+          <p id="admin-login-error" class="admin-login-error" role="alert" aria-live="polite"></p>
+          <div class="admin-login-submit-row{% if passkey_available %} has-passkey{% endif %}">
+            <button id="admin-login-submit" class="admin-login-submit" type="submit">Entrar al estudio <span aria-hidden="true">→</span></button>
+            {% if passkey_available %}<button id="admin-passkey-login" class="admin-passkey-login" type="button" aria-label="Ingresar con huella o desbloqueo del teléfono" title="Ingresar con huella o desbloqueo del teléfono"><i data-lucide="fingerprint"></i></button>{% endif %}
+          </div>
+        </form>
+        <a class="admin-login-back" href="{% url 'home' %}">Volver al sitio público</a>
+      </div>
+      <span class="admin-login-footnote">Acceso seguro · Eusnolia Fotografía</span>
+    </section>
+  </main>
+  <div id="admin-validation-modal" class="admin-validation-backdrop" hidden role="status" aria-live="assertive" aria-modal="true" aria-labelledby="admin-validation-title">
+    <section class="admin-validation-dialog"><span class="admin-validation-spinner" aria-hidden="true"></span><p class="admin-eyebrow">Acceso seguro</p><h2 id="admin-validation-title">Validando tu ingreso</h2><p id="admin-validation-detail">Estamos verificando tus credenciales para abrir el panel administrativo.</p></section>
+  </div>
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
+  <script src="{% static 'js/themes.js' %}?v=20261206-3" defer></script>
+  <script>window.ADMIN_AUTHENTICATED = {{ admin_authenticated|yesno:"true,false" }}; window.ADMIN_SUMMARY_URL = "{% url 'admin-summary' %}"; window.ADMIN_PASSKEY_AVAILABLE = {{ passkey_available|yesno:"true,false" }};</script>
+  <script src="{% static 'js/admin-entry.js' %}?v=20261206-1" defer></script>
+  <script src="{% static 'js/field-requirements.js' %}"></script>
+</body>
+</html>

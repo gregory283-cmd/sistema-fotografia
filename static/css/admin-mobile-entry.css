@@ -1,0 +1,6 @@
+.admin-mobile-entry { display: none; }
+@media (max-width: 760px) {
+  .admin-mobile-entry { position: static; z-index: 20; display: grid; width: 42px; min-width: 42px; flex: 0 0 42px; aspect-ratio: 1; place-items: center; border: 1px solid rgba(187,207,192,.35); border-radius: 50%; background: rgba(13,31,29,.92); color: #d7e5d9; }
+  .admin-mobile-entry-floating { position: fixed; right: 15px; bottom: calc(15px + env(safe-area-inset-bottom)); box-shadow: 0 6px 24px rgba(0,0,0,.2); }
+  .admin-mobile-entry svg { width: 17px; height: 17px; }
+}

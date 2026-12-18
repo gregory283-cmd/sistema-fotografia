@@ -1,0 +1,44 @@
+{% load static %}
+<!doctype html>
+<html lang="es" data-theme="dark" data-season="{{ season_mode|default:'classic' }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#09090b">
+  {% include 'catalog/favicon.html' %}
+  <script>try { document.documentElement.dataset.theme = localStorage.getItem("eusnolia-theme") || "dark"; } catch { document.documentElement.dataset.theme = "dark"; }</script>
+  <title>Reservar sesión · Eusnolia Fotografía</title>
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&family=Playfair+Display:wght@500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+  <link rel="stylesheet" href="{% static 'css/field-requirements.css' %}">
+  <link rel="stylesheet" href="{% static 'css/wizard.css' %}?v=20261129-8">
+  <link rel="stylesheet" href="{% static 'css/themes.css' %}?v=20261214-2">
+  <link rel="stylesheet" href="{% static 'css/wizard-mobile.css' %}?v=20261206-3">
+  <link rel="stylesheet" href="{% static 'css/admin-mobile-entry.css' %}?v=20261130-1">
+  <link rel="stylesheet" href="{% static 'css/access-transition.css' %}?v=20261202-2">
+  <link rel="stylesheet" href="{% static 'css/social-links.css' %}?v=20261204-3">
+  <link rel="stylesheet" href="{% static 'css/site-pages.css' %}?v=20261214-1">
+  <link rel="stylesheet" href="{% static 'css/client-account-menu.css' %}?v=20261209-1">
+  <link rel="stylesheet" href="{% static 'css/portfolio.css' %}?v=20261206-5">
+  <link rel="stylesheet" href="{% static 'css/site-switch.css' %}?v=20261208-6">
+</head>
+<body class="booking-page">
+  <div class="seasonal-snowfall" aria-hidden="true"></div>
+  {% include 'catalog/site_header.html' %}
+  {% include 'catalog/social_links.html' %}
+  {% include 'catalog/booking_flow.html' %}
+  {% include 'catalog/portfolio_lightbox.html' %}
+    {% include 'catalog/cash_booking_success_modal.html' %}
+  <script>window.apiUrl = path => `${window.API_BASE_URL || ""}${path}`;</script>
+  <script src="{% static 'js/themes.js' %}?v=20261206-3"></script>
+  <script src="{% static 'js/field-requirements.js' %}"></script>
+  <script src="{% static 'js/app.js' %}?v=20261209-10"></script>
+  <script src="{% static 'js/wizard.js' %}?v=20261209-1"></script>
+  <script src="{% static 'js/client-account-menu.js' %}?v=20261209-1" defer></script>
+  <script src="{% static 'js/admin-mobile-entry.js' %}?v=20261206-4"></script>
+  <script src="{% static 'js/access-transition.js' %}?v=20261202-1" defer></script>
+</body>
+</html>

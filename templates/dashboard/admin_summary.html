@@ -1,0 +1,16 @@
+{% extends 'dashboard/admin_base.html' %}
+{% block title %}Resumen{% endblock %}
+{% block page_heading %}Resumen del estudio{% endblock %}
+{% block module_content %}
+  <section class="admin-kpis" aria-label="Indicadores del estudio">
+    <article class="admin-stat"><span>Ingresos del mes · USD</span><strong data-kpi="monthlyIncome">—</strong><small>Pagos aprobados</small></article>
+    <article class="admin-stat"><span>Citas activas</span><strong data-kpi="activeAppointments">—</strong><small>Reservas vigentes</small></article>
+    <article class="admin-stat"><span>Pendientes</span><strong data-kpi="pendingAppointments">—</strong><small>Esperan confirmación</small></article>
+    <article class="admin-stat"><span>Conversión</span><strong data-kpi="conversion">—</strong><small>Reservas confirmadas</small></article>
+  </section>
+  <section class="admin-chart-grid" aria-label="Rendimiento de los últimos seis meses">
+    <article class="admin-module-section admin-chart-card"><header><div><p class="admin-eyebrow">Finanzas</p><h2>Ingresos recibidos</h2></div><span>Últimos 6 meses</span></header><svg id="admin-income-chart" viewBox="0 0 640 250" role="img" aria-label="Ingresos recibidos por mes"></svg></article>
+    <article class="admin-module-section admin-chart-card"><header><div><p class="admin-eyebrow">Reservas</p><h2>Sesiones agendadas</h2></div><span>Últimos 6 meses</span></header><svg id="admin-booking-chart" viewBox="0 0 640 250" role="img" aria-label="Citas agendadas por mes"></svg></article>
+  </section>
+  <p id="admin-summary-error" class="admin-module-error" role="alert" aria-live="polite"></p>
+{% endblock %}

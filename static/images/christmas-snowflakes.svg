@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="320" viewBox="0 0 240 320" fill="none">
+  <defs>
+    <g id="flake" stroke="#fff" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M0-17V17M-14.72-8.5 14.72 8.5M14.72-8.5-14.72 8.5" stroke-width="1.25"/>
+      <path d="M0-10.5-4-14.5M0-10.5 4-14.5M0 10.5-4 14.5M0 10.5 4 14.5" stroke-width="1.05"/>
+      <path d="M-9.1-5.25-14.5-5.8M-9.1-5.25-10.7-.2M9.1 5.25 14.5 5.8M9.1 5.25 10.7.2M9.1-5.25 14.5-5.8M9.1-5.25 10.7-.2M-9.1 5.25-14.5 5.8M-9.1 5.25-10.7.2" stroke-width=".95"/>
+      <circle r="1.6" fill="#f7fbff" stroke="none"/>
+    </g>
+  </defs>
+  <use href="#flake" transform="translate(38 42) scale(1)" opacity=".8"/>
+  <use href="#flake" transform="translate(168 104) scale(.66) rotate(12)" opacity=".58"/>
+  <use href="#flake" transform="translate(76 222) scale(.82) rotate(-8)" opacity=".72"/>
+  <use href="#flake" transform="translate(204 270) scale(.48) rotate(18)" opacity=".48"/>
+  <g fill="#f3d37e">
+    <path d="m112 35 1.4 4.6L118 41l-4.6 1.4L112 47l-1.4-4.6L106 41l4.6-1.4L112 35Z" opacity=".7"/>
+    <path d="m199 177 1 3.2 3.2 1-3.2 1-1 3.2-1-3.2-3.2-1 3.2-1 1-3.2Z" opacity=".52"/>
+    <circle cx="28" cy="163" r="1.4" opacity=".55"/>
+    <circle cx="142" cy="286" r="1.2" opacity=".46"/>
+  </g>
+</svg>

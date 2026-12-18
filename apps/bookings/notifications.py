@@ -1,0 +1,597 @@
+import json
+import logging
+import re
+from datetime import datetime, time, timedelta
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+
+from django.conf import settings
+from django.core.mail import send_mail
+from django.db import transaction
+from django.db.models import Q
+from django.utils import timezone
+
+from apps.catalog.services import get_cop_per_usd
+
+from .models import Appointment, NotificationDelivery
+
+logger = logging.getLogger(__name__)
+
+EVENT_LABELS = {
+    "studio_booking_received": "Nueva reserva recibida",
+    "booking_received": "Recibimos tu comprobante de pago",
+    "booking_confirmed": "Tu sesión está confirmada",
+    "payment_approved": "Tu abono fue aprobado",
+    "payment_rejected": "Necesitamos revisar nuevamente tu comprobante",
+    "appointment_status_changed": "Actualizamos el estado de tu sesión",
+    "booking_cancelled": "Tu sesión fue cancelada",
+    "gallery_ready": "Tu galería está lista",
+    "deposit_due": "Recuerda registrar el abono de tu sesión",
+    "reminder_7d": "Tu sesión es en 7 días",
+    "reminder_48h": "Tu sesión es en 48 horas",
+    "reminder_24h": "Tu sesión es mañana",
+    "reminder_same_day": "Tu sesión es hoy",
+    "gallery_expiring": "Tu galería está por vencer",
+}
+APPOINTMENT_REMINDER_TYPES = ["reminder_7d", "reminder_48h", "reminder_24h", "reminder_same_day"]
+
+
+class PermanentDeliveryError(Exception):
+    pass
+
+
+def _snapshot(appointment, event_type, extra):
+    return {
+        "eventType": event_type,
+        "clientName": appointment.client.name,
+        "service": appointment.service.title,
+        "date": appointment.date.isoformat(),
+        "time": appointment.time_slot,
+        "location": appointment.get_location_display(),
+        "status": appointment.get_status_display(),
+        "totalAmount": appointment.total_amount,
+        "depositAmount": appointment.deposit_amount,
+        "balanceDue": appointment.balance_due,
+        "cashDueAtSession": appointment.cash_due_at_session,
+        "copPerUsd": get_cop_per_usd(),
+        **extra,
+    }
+
+
+def enqueue_notification(appointment, event_type, idempotency_key, extra=None, scheduled_for=None):
+    client = appointment.client
+    payload = _snapshot(appointment, event_type, extra or {})
+    recipients = (
+        (
+            NotificationDelivery.Channel.EMAIL,
+            client.email,
+            client.email_notifications_consented_at,
+        ),
+        (
+            NotificationDelivery.Channel.WHATSAPP,
+            client.phone,
+            client.whatsapp_notifications_consented_at,
+        ),
+    )
+    deliveries = []
+    new_deliveries = []
+    for channel, recipient, consent_at in recipients:
+        if not consent_at or not recipient:
+            continue
+        delivery, created = NotificationDelivery.objects.get_or_create(
+            idempotency_key=f"{idempotency_key}:{channel}",
+            channel=channel,
+            defaults={
+                "appointment": appointment,
+                "event_type": event_type,
+                "recipient": recipient,
+                "payload": payload,
+                "consent_recorded_at": consent_at,
+                "next_attempt_at": scheduled_for or timezone.now(),
+            },
+        )
+        deliveries.append(delivery)
+        if created:
+            new_deliveries.append(delivery)
+    _schedule_synchronous_delivery(new_deliveries)
+    return deliveries
+
+
+def enqueue_studio_booking_alert(appointment, payment):
+    recipients = (
+        (NotificationDelivery.Channel.EMAIL, settings.BOOKING_ALERT_EMAIL),
+        (NotificationDelivery.Channel.WHATSAPP, settings.BOOKING_ALERT_WHATSAPP),
+    )
+    payload = _snapshot(appointment, "studio_booking_received", {
+        "paymentId": str(payment.pk),
+        "paymentReference": payment.transaction_ref,
+        "reportedAmount": str(payment.reported_amount),
+        "clientEmail": appointment.client.email,
+        "clientPhone": appointment.client.phone,
+    })
+    deliveries = []
+    new_deliveries = []
+    for channel, recipient in recipients:
+        if not recipient:
+            continue
+        delivery, created = NotificationDelivery.objects.get_or_create(
+            idempotency_key=f"studio-booking:{payment.pk}:{channel}",
+            channel=channel,
+            defaults={
+                "appointment": appointment,
+                "event_type": "studio_booking_received",
+                "recipient": recipient,
+                "payload": payload,
+                "next_attempt_at": timezone.now(),
+            },
+        )
+        deliveries.append(delivery)
+        if created:
+            new_deliveries.append(delivery)
+    _schedule_synchronous_delivery(new_deliveries)
+    return deliveries
+
+
+def _schedule_synchronous_delivery(deliveries):
+    if not settings.NOTIFICATIONS_SYNC:
+        return
+    now = timezone.now()
+    delivery_ids = tuple(
+        delivery.pk for delivery in deliveries
+        if delivery.status == NotificationDelivery.Status.QUEUED and delivery.next_attempt_at <= now
+    )
+    if not delivery_ids:
+        return
+
+    def dispatch():
+        try:
+            process_due_notifications(limit=len(delivery_ids), delivery_ids=delivery_ids, reconcile=False)
+        except Exception:
+            logger.exception("Error al entregar notificaciones síncronas %s", delivery_ids)
+
+    transaction.on_commit(dispatch)
+
+
+def _message(delivery):
+    payload = delivery.payload
+    event_type = delivery.event_type
+    label = EVENT_LABELS.get(event_type, "Hay una actualización sobre tu sesión")
+    if event_type == "studio_booking_received":
+        lines = [
+            "Se recibió una nueva reserva con comprobante pendiente de revisión.",
+            f"Cliente: {payload['clientName']}",
+            f"Correo: {payload.get('clientEmail', '')}",
+            f"Teléfono: {payload.get('clientPhone', '')}",
+            f"Servicio: {payload['service']}",
+            f"Fecha y hora: {payload['date']} a las {payload['time']}",
+            f"Abono declarado: {payload.get('reportedAmount', '')} VES",
+            f"Referencia: {payload.get('paymentReference', '')}",
+        ]
+        return label, "\n".join(lines)
+    detail = payload.get("detail", "")
+    if event_type == "payment_rejected":
+        detail = f"Motivo: {payload.get('reviewNote') or 'Contacta al estudio para coordinar.'}"
+    elif event_type == "appointment_status_changed":
+        detail = f"Nuevo estado: {payload.get('status', 'actualizado')}"
+    elif event_type == "booking_received":
+        detail = "Recibimos tu comprobante y está pendiente de revisión. Te avisaremos cuando sea revisado."
+    elif event_type == "booking_confirmed":
+        detail = (
+            "Tu reserva está confirmada. El pago completo se realiza en efectivo el día de la sesión."
+            if payload.get("cashDueAtSession")
+            else "El estudio registró tu cita."
+        )
+    elif event_type == "payment_approved":
+        detail = "El abono quedó registrado y tu sesión está confirmada."
+    elif event_type == "gallery_ready":
+        detail = "Tus fotos están listas. Inicia sesión en Mi cuenta para ver y descargar tu galería."
+    elif event_type.startswith("reminder_"):
+        detail = f"Recuerda tu sesión de {payload['service']} el {payload['date']} a las {payload['time']}."
+    elif event_type == "deposit_due":
+        detail = "Todavía no registramos el abono. Completa el pago antes de que venza la reserva del horario."
+    elif event_type == "gallery_expiring":
+        detail = f"Tu galería vence el {payload.get('galleryExpiresAt', '')}. Descarga tus fotografías antes de esa fecha."
+
+    lines = [
+        f"Hola {payload['clientName']},",
+        "",
+        label + ".",
+        detail,
+        f"Servicio: {payload['service']}",
+        f"Fecha y hora: {payload['date']} a las {payload['time']}",
+        f"Ubicación: {payload['location']}",
+        f"Total pendiente: {payload['balanceDue']} USD" if payload.get("cashDueAtSession") else f"Saldo pendiente: {payload['balanceDue']} USD",
+    ]
+    if payload.get("cashDueAtSession"):
+        cop_amount = round(payload["balanceDue"] * payload.get("copPerUsd", 3500))
+        lines.append(f"Equivalente referencial: COP {format(cop_amount, ',').replace(',', '.')}")
+    if event_type in {"gallery_ready", "gallery_expiring"} and payload.get("galleryUrl"):
+        lines.extend(["", f"Accede a tu galería: {payload['galleryUrl']}"])
+    return label, "\n".join(line for line in lines if line is not None)
+
+
+def _send_email(delivery):
+    subject, body = _message(delivery)
+    sent = send_mail(
+        f"{subject} · Eusnolia Fotografía",
+        body,
+        settings.DEFAULT_FROM_EMAIL,
+        [delivery.recipient],
+        fail_silently=False,
+    )
+    if not sent:
+        raise RuntimeError("El servidor de correo no aceptó el mensaje.")
+
+
+def _send_whatsapp(delivery):
+    token = settings.WHATSAPP_ACCESS_TOKEN
+    phone_number_id = settings.WHATSAPP_PHONE_NUMBER_ID
+    template_name = settings.WHATSAPP_TEMPLATE_NAME
+    if not token or not phone_number_id or not template_name:
+        raise PermanentDeliveryError("WhatsApp Cloud API no está configurado.")
+
+    recipient = re.sub(r"\D", "", delivery.recipient)
+    if len(recipient) < 8:
+        raise PermanentDeliveryError("El número de WhatsApp no es válido.")
+
+    payload = delivery.payload
+    title, _body = _message(delivery)
+    recipient_name = payload["clientName"]
+    if delivery.event_type == "studio_booking_received":
+        recipient_name = "Equipo Eusnolia"
+        title = f"{title}: {payload['clientName']} · {payload.get('clientPhone', '')}"
+    last_parameter = (
+        (payload.get("galleryUrl") or "Inicia sesión en Mi cuenta para ver tu galería")
+        if delivery.event_type in {"gallery_ready", "gallery_expiring"}
+        else f"{payload['date']} a las {payload['time']} · {payload['location']}"
+    )
+    parameters = [
+        recipient_name,
+        title,
+        payload["service"],
+        last_parameter,
+    ]
+    message = {
+        "messaging_product": "whatsapp",
+        "to": recipient,
+        "type": "template",
+        "template": {
+            "name": template_name,
+            "language": {"code": settings.WHATSAPP_TEMPLATE_LANGUAGE},
+            "components": [{
+                "type": "body",
+                "parameters": [{"type": "text", "text": str(value)[:1024]} for value in parameters],
+            }],
+        },
+    }
+    url = f"https://graph.facebook.com/{settings.WHATSAPP_API_VERSION}/{phone_number_id}/messages"
+    request = Request(
+        url,
+        data=json.dumps(message).encode(),
+        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urlopen(request, timeout=settings.EMAIL_TIMEOUT) as response:
+            if response.status >= 300:
+                raise RuntimeError(f"WhatsApp Cloud API respondió HTTP {response.status}.")
+    except HTTPError as error:
+        if 400 <= error.code < 500 and error.code != 429:
+            raise PermanentDeliveryError(f"WhatsApp Cloud API rechazó el mensaje (HTTP {error.code}).") from error
+        raise RuntimeError(f"WhatsApp Cloud API respondió HTTP {error.code}.") from error
+    except URLError as error:
+        raise RuntimeError("No se pudo conectar con WhatsApp Cloud API.") from error
+
+
+def _deliver(delivery):
+    if delivery.channel == NotificationDelivery.Channel.EMAIL:
+        _send_email(delivery)
+    elif delivery.channel == NotificationDelivery.Channel.WHATSAPP:
+        _send_whatsapp(delivery)
+    else:
+        raise PermanentDeliveryError("Canal de notificación desconocido.")
+
+
+def _claim_due_delivery(delivery_ids=None):
+    now = timezone.now()
+    with transaction.atomic():
+        deliveries = NotificationDelivery.objects.select_for_update(skip_locked=True).filter(
+            status__in=[NotificationDelivery.Status.QUEUED, NotificationDelivery.Status.SENDING],
+            next_attempt_at__lte=now,
+        )
+        if delivery_ids is not None:
+            deliveries = deliveries.filter(pk__in=delivery_ids)
+        delivery = deliveries.order_by("created_at").first()
+        if not delivery:
+            return None
+        delivery.status = NotificationDelivery.Status.SENDING
+        delivery.attempt_count += 1
+        delivery.next_attempt_at = now + timedelta(seconds=settings.NOTIFICATION_LEASE_SECONDS)
+        delivery.save(update_fields=["status", "attempt_count", "next_attempt_at"])
+        return delivery
+
+
+def process_due_notifications(limit=100, delivery_ids=None, reconcile=True):
+    if reconcile:
+        reconcile_scheduled_notifications()
+    processed = 0
+    max_attempts = settings.NOTIFICATION_MAX_ATTEMPTS
+    while processed < limit:
+        delivery = _claim_due_delivery(delivery_ids)
+        if not delivery:
+            break
+        if not _delivery_is_current(delivery):
+            NotificationDelivery.objects.filter(pk=delivery.pk).update(
+                status=NotificationDelivery.Status.CANCELLED,
+                last_error="El evento cambió o ya no existe consentimiento vigente.",
+            )
+            processed += 1
+            continue
+        try:
+            _deliver(delivery)
+        except Exception as error:
+            permanent = isinstance(error, PermanentDeliveryError)
+            failed = permanent or delivery.attempt_count >= max_attempts
+            retry_delay = min(2 ** max(delivery.attempt_count - 1, 0), 60)
+            NotificationDelivery.objects.filter(pk=delivery.pk).update(
+                status=NotificationDelivery.Status.FAILED if failed else NotificationDelivery.Status.QUEUED,
+                next_attempt_at=timezone.now() + timedelta(minutes=retry_delay),
+                last_error=str(error)[:1000],
+            )
+            logger.warning("Notificación %s falló: %s", delivery.pk, error)
+        else:
+            NotificationDelivery.objects.filter(pk=delivery.pk).update(
+                status=NotificationDelivery.Status.SENT,
+                sent_at=timezone.now(),
+                last_error="",
+            )
+        processed += 1
+    return processed
+
+
+def retry_failed_notifications():
+    return NotificationDelivery.objects.filter(status=NotificationDelivery.Status.FAILED).update(
+        status=NotificationDelivery.Status.QUEUED,
+        attempt_count=0,
+        next_attempt_at=timezone.now(),
+        last_error="",
+    )
+
+
+def _session_start(appointment):
+    local_start = datetime.combine(appointment.date, time.fromisoformat(appointment.time_slot))
+    return timezone.make_aware(local_start, timezone.get_current_timezone())
+
+
+def _cancel_pending_reminders(appointment, event_types, reason):
+    return NotificationDelivery.objects.filter(
+        appointment=appointment,
+        event_type__in=event_types,
+        status=NotificationDelivery.Status.QUEUED,
+    ).update(status=NotificationDelivery.Status.CANCELLED, last_error=reason)
+
+
+def schedule_appointment_reminders(appointment):
+    now = timezone.now()
+    session_start = _session_start(appointment)
+    current_date = appointment.date.isoformat()
+    current_time = appointment.time_slot
+    queued = NotificationDelivery.objects.filter(
+        appointment=appointment,
+        event_type__in=APPOINTMENT_REMINDER_TYPES,
+        status=NotificationDelivery.Status.QUEUED,
+    )
+    if appointment.status != Appointment.Status.CONFIRMED or session_start <= now:
+        queued.update(status=NotificationDelivery.Status.CANCELLED, last_error="La sesión ya no admite recordatorios.")
+        return
+
+    for delivery in queued:
+        if delivery.payload.get("date") != current_date or delivery.payload.get("time") != current_time:
+            delivery.status = NotificationDelivery.Status.CANCELLED
+            delivery.last_error = "La fecha u hora de la sesión cambió."
+            delivery.save(update_fields=["status", "last_error"])
+
+    for event_type, offset in [
+        ("reminder_7d", timedelta(days=7)),
+        ("reminder_48h", timedelta(hours=48)),
+        ("reminder_24h", timedelta(hours=24)),
+    ]:
+        scheduled_for = session_start - offset
+        if scheduled_for > now:
+            enqueue_notification(
+                appointment,
+                event_type,
+                f"appointment-reminder:{appointment.pk}:{current_date}:{current_time}:{event_type}",
+                scheduled_for=scheduled_for,
+            )
+
+    same_day = timezone.make_aware(
+        datetime.combine(appointment.date, time(8, 0)),
+        timezone.get_current_timezone(),
+    )
+    scheduled_for = max(same_day, now)
+    if scheduled_for < session_start:
+        enqueue_notification(
+            appointment,
+            "reminder_same_day",
+            f"appointment-reminder:{appointment.pk}:{current_date}:{current_time}:reminder_same_day",
+            scheduled_for=scheduled_for,
+        )
+
+
+def schedule_deposit_reminder(appointment):
+    now = timezone.now()
+    queued = NotificationDelivery.objects.filter(
+        appointment=appointment,
+        event_type="deposit_due",
+        status=NotificationDelivery.Status.QUEUED,
+    )
+    if (
+        appointment.status != Appointment.Status.PENDING
+        or not appointment.expires_at
+        or appointment.expires_at <= now
+        or appointment.payments.filter(status__in=["review", "succeeded"]).exists()
+    ):
+        queued.update(status=NotificationDelivery.Status.CANCELLED, last_error="El abono ya se registró o la reserva cerró.")
+        return
+
+    expiry_key = appointment.expires_at.isoformat()
+    for delivery in queued:
+        if delivery.payload.get("expiresAt") != expiry_key:
+            delivery.status = NotificationDelivery.Status.CANCELLED
+            delivery.last_error = "Cambió el vencimiento de la reserva."
+            delivery.save(update_fields=["status", "last_error"])
+
+    enqueue_notification(
+        appointment,
+        "deposit_due",
+        f"deposit-due:{appointment.pk}:{expiry_key}",
+        extra={"expiresAt": expiry_key},
+        scheduled_for=max(appointment.expires_at - timedelta(minutes=10), now),
+    )
+
+
+def schedule_gallery_expiration(gallery):
+    from apps.galleries.models import Gallery
+
+    if not gallery.appointment_id:
+        return
+    now = timezone.now()
+    deliveries = NotificationDelivery.objects.filter(
+        appointment=gallery.appointment,
+        event_type="gallery_expiring",
+        status=NotificationDelivery.Status.QUEUED,
+    )
+    gallery_id = str(gallery.pk)
+    for delivery in deliveries:
+        if (
+            delivery.payload.get("galleryId") == gallery_id
+            and gallery.expires_at
+            and delivery.payload.get("galleryExpiresAt") == gallery.expires_at.isoformat()
+        ):
+            continue
+        if delivery.payload.get("galleryId") == gallery_id:
+            delivery.status = NotificationDelivery.Status.CANCELLED
+            delivery.last_error = "Cambió el vencimiento de la galería."
+            delivery.save(update_fields=["status", "last_error"])
+
+    if gallery.status != Gallery.Status.ACTIVE or not gallery.expires_at or gallery.expires_at <= now:
+        return
+    expires_key = gallery.expires_at.isoformat()
+    gallery_url = f"{settings.PUBLIC_SITE_URL}/mi-cuenta/" if settings.PUBLIC_SITE_URL else ""
+    enqueue_notification(
+        gallery.appointment,
+        "gallery_expiring",
+        f"gallery-expiring:{gallery_id}:{expires_key}",
+        extra={"galleryId": gallery_id, "galleryExpiresAt": expires_key, "galleryUrl": gallery_url},
+        scheduled_for=max(gallery.expires_at - timedelta(hours=24), now),
+    )
+
+
+def cancel_pending_reminders(appointment, reason="La sesión cambió."):
+    return _cancel_pending_reminders(
+        appointment,
+        [*APPOINTMENT_REMINDER_TYPES, "deposit_due"],
+        reason,
+    )
+
+
+def reconcile_scheduled_notifications(client_id=None):
+    now = timezone.now()
+    today = timezone.localdate()
+    appointment_filter = Q(status=Appointment.Status.CONFIRMED, date__gte=today) | Q(
+        notification_deliveries__event_type__in=APPOINTMENT_REMINDER_TYPES,
+        notification_deliveries__status=NotificationDelivery.Status.QUEUED,
+    )
+    deposit_filter = Q(status=Appointment.Status.PENDING, expires_at__gt=now) | Q(
+        notification_deliveries__event_type="deposit_due",
+        notification_deliveries__status=NotificationDelivery.Status.QUEUED,
+    )
+    appointments = Appointment.objects.select_related("client", "service")
+    if client_id:
+        appointments = appointments.filter(client_id=client_id)
+    for appointment in appointments.filter(appointment_filter).distinct():
+        schedule_appointment_reminders(appointment)
+    for appointment in appointments.filter(deposit_filter).distinct():
+        schedule_deposit_reminder(appointment)
+
+    from apps.galleries.models import Gallery
+
+    galleries = Gallery.objects.select_related("client", "appointment__client", "appointment__service").filter(
+        Q(status=Gallery.Status.ACTIVE, expires_at__gt=now)
+        | Q(
+            appointment__notification_deliveries__event_type="gallery_expiring",
+            appointment__notification_deliveries__status=NotificationDelivery.Status.QUEUED,
+        )
+    )
+    if client_id:
+        galleries = galleries.filter(Q(client_id=client_id) | Q(appointment__client_id=client_id))
+    for gallery in galleries.distinct():
+        schedule_gallery_expiration(gallery)
+
+
+def _delivery_is_current(delivery):
+    appointment = Appointment.objects.select_related("client").filter(pk=delivery.appointment_id).first()
+    if not appointment:
+        return False
+    if delivery.event_type == "studio_booking_received":
+        return appointment.payments.filter(pk=delivery.payload.get("paymentId")).exists()
+    consent_at = (
+        appointment.client.email_notifications_consented_at
+        if delivery.channel == NotificationDelivery.Channel.EMAIL
+        else appointment.client.whatsapp_notifications_consented_at
+    )
+    if not consent_at:
+        return False
+
+    if delivery.event_type in APPOINTMENT_REMINDER_TYPES:
+        return (
+            appointment.status == Appointment.Status.CONFIRMED
+            and appointment.date.isoformat() == delivery.payload.get("date")
+            and appointment.time_slot == delivery.payload.get("time")
+            and _session_start(appointment) > timezone.now()
+        )
+    if delivery.event_type == "deposit_due":
+        return (
+            appointment.status == Appointment.Status.PENDING
+            and appointment.expires_at is not None
+            and appointment.expires_at > timezone.now()
+            and appointment.expires_at.isoformat() == delivery.payload.get("expiresAt")
+            and not appointment.payments.filter(status__in=["review", "succeeded"]).exists()
+        )
+    if delivery.event_type in {"gallery_ready", "gallery_expiring"} and delivery.payload.get("galleryId"):
+        from apps.galleries.models import Gallery
+
+        gallery = Gallery.objects.filter(
+            pk=delivery.payload["galleryId"],
+            appointment=appointment,
+            status=Gallery.Status.ACTIVE,
+        ).first()
+        if not gallery:
+            return False
+        if delivery.event_type == "gallery_expiring":
+            return bool(gallery.expires_at and gallery.expires_at.isoformat() == delivery.payload.get("galleryExpiresAt"))
+        return gallery.expires_at is None or gallery.expires_at.isoformat() == delivery.payload.get("galleryExpiresAt")
+    if delivery.event_type == "booking_received":
+        return (
+            appointment.status == Appointment.Status.PENDING
+            and appointment.payments.filter(status="review").exists()
+        )
+    if delivery.event_type == "booking_confirmed":
+        return appointment.status not in {Appointment.Status.CANCELLED, Appointment.Status.RELEASED}
+    return True
+
+
+def update_notification_preferences(client):
+    preferences = (
+        (NotificationDelivery.Channel.EMAIL, client.email_notifications_consented_at),
+        (NotificationDelivery.Channel.WHATSAPP, client.whatsapp_notifications_consented_at),
+    )
+    for channel, consented_at in preferences:
+        if not consented_at:
+            NotificationDelivery.objects.filter(
+                appointment__client=client,
+                channel=channel,
+                status=NotificationDelivery.Status.QUEUED,
+            ).update(status=NotificationDelivery.Status.CANCELLED, last_error="El cliente retiró su consentimiento.")
+    reconcile_scheduled_notifications(client_id=client.pk)

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="150" viewBox="0 0 220 150" fill="none">
+  <defs>
+    <linearGradient id="green-box" x1="22" y1="75" x2="120" y2="139" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#34845a"/><stop offset="1" stop-color="#10432f"/>
+    </linearGradient>
+    <linearGradient id="red-box" x1="108" y1="48" x2="204" y2="126" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#c75953"/><stop offset="1" stop-color="#792c37"/>
+    </linearGradient>
+    <linearGradient id="gold-wrap" x1="82" y1="61" x2="107" y2="139" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#fff0ad"/><stop offset="1" stop-color="#c5964e"/>
+    </linearGradient>
+    <filter id="gift-shadow" x="0" y="5" width="229" height="153" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="5"/><feOffset dy="5"/><feComponentTransfer><feFuncA type="linear" slope=".3"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <ellipse cx="109" cy="138" rx="93" ry="8" fill="#07120d" fill-opacity=".34"/>
+  <g filter="url(#gift-shadow)">
+    <path d="M15 76h102v62H15z" fill="url(#green-box)" stroke="#d8bd79" stroke-opacity=".85" stroke-width="2"/>
+    <path d="M58 76h19v62H58z" fill="url(#gold-wrap)"/>
+    <path d="M10 60h112v23H10z" rx="4" fill="#246c48" stroke="#d8bd79" stroke-width="2"/>
+    <path d="M56 60h21v23H56z" fill="url(#gold-wrap)"/>
+    <path d="M68 60C31 51 39 28 54 32c11 3 16 15 15 28Zm0 0c7-32 31-33 30-17-1 10-13 17-30 17Z" fill="#d8bd79" stroke="#fff0b0" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M105 54h98v76h-98z" fill="url(#red-box)" stroke="#f2d59a" stroke-opacity=".86" stroke-width="2"/>
+    <path d="M146 54h18v76h-18z" fill="#d6b36b"/>
+    <path d="M99 37h110v24H99z" rx="4" fill="#a94147" stroke="#f2d59a" stroke-width="2"/>
+    <path d="M145 37h20v24h-20z" fill="#d6b36b"/>
+    <path d="M154 37c-32-8-25-30-10-25 10 3 13 14 10 25Zm0 0c10-27 31-24 27-9-3 9-14 13-27 9Z" fill="#d6b36b" stroke="#fff0b0" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M26 94h22m-22 8h13m78-25h12m60 33h12" stroke="#eaf1d9" stroke-opacity=".44" stroke-width="2" stroke-linecap="round"/>
+  </g>
+</svg>

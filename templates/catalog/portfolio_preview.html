@@ -1,0 +1,13 @@
+<section class="portfolio-preview-section" aria-labelledby="portfolio-preview-title">
+  <header class="portfolio-preview-heading">
+    <div><p class="eyebrow"><span></span> Portafolio seleccionado</p><h2 id="portfolio-preview-title">Historias recientes</h2></div>
+    <a class="portfolio-preview-more" href="{% url 'portfolio' %}">Ver portafolio <i data-lucide="arrow-up-right" aria-hidden="true"></i></a>
+  </header>
+  <div class="masonry portfolio-preview-grid" id="portfolio-grid">
+    {% if instagram_posts %}
+      {% for post in instagram_posts %}{% include 'catalog/_instagram_post.html' with post=post %}{% endfor %}
+    {% else %}
+      <p class="portfolio-empty">El portafolio estará aquí cuando se sincronicen publicaciones.</p>
+    {% endif %}
+  </div>
+</section>

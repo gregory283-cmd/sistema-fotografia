@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: fotografia
+    runtime: python
+    plan: free
+    autoDeploy: true
+    buildCommand: bash build.sh
+    startCommand: gunicorn config.wsgi:application --workers 2 --threads 2 --timeout 120 --bind 0.0.0.0:$PORT
+    envVars:
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DEBUG
+        value: "False"
+      - key: DATABASE_URL
+        sync: false
+      - key: NOTIFICATIONS_SYNC
+        value: "True"
+      - key: CRON_SECRET_TOKEN
+        generateValue: true
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+      - key: AWS_STORAGE_BUCKET_NAME
+        sync: false
+      - key: AWS_S3_ENDPOINT_URL
+        sync: false
+      - key: AWS_S3_CUSTOM_DOMAIN
+        sync: false

@@ -1,0 +1,53 @@
+{% extends 'dashboard/admin_base.html' %}
+{% load static %}
+{% block title %}Presupuesto{% endblock %}
+{% block page_heading %}Presupuesto{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/admin-pricing.css' %}">{% endblock %}
+{% block header_actions %}<button class="today-button" type="submit" form="pricing-form"><i data-lucide="save"></i> Guardar montos</button>{% endblock %}
+{% block module_content %}
+  <form id="pricing-form" method="post" class="admin-pricing-form">
+    {% csrf_token %}
+    {% if saved %}<p class="admin-module-message" role="status">Los montos se actualizaron correctamente.</p>{% endif %}
+    <section class="admin-module-section admin-pricing-section">
+      <header class="admin-section-heading"><div><p class="admin-eyebrow">Catálogo de servicios</p><h2>Tarifas de sesión</h2><p>Los cambios se aplican al cotizador del sitio y a las nuevas reservas.</p></div></header>
+      {{ service_formset.management_form }}
+      <div class="admin-price-table-wrap">
+        <table class="admin-price-table">
+          <thead><tr><th>Servicio</th><th>Precio base · USD</th><th>Horas incluidas</th><th>Hora extra · USD</th><th>Activo</th></tr></thead>
+          <tbody>
+            {% for form in service_formset %}
+              <tr>
+                <td>{{ form.id }}{% for error in form.title.errors %}<small class="admin-form-error">{{ error }}</small>{% endfor %}{{ form.title }}</td>
+                <td>{% for error in form.base_price.errors %}<small class="admin-form-error">{{ error }}</small>{% endfor %}{{ form.base_price }}</td>
+                <td>{% for error in form.base_hours.errors %}<small class="admin-form-error">{{ error }}</small>{% endfor %}{{ form.base_hours }}</td>
+                <td>{% for error in form.hourly_rate.errors %}<small class="admin-form-error">{{ error }}</small>{% endfor %}{{ form.hourly_rate }}</td>
+                <td>{{ form.active }}</td>
+              </tr>
+            {% empty %}<tr><td colspan="5">No hay servicios configurados.</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {{ service_formset.non_form_errors }}
+    </section>
+
+    <section class="admin-module-section admin-pricing-section">
+      <header class="admin-section-heading"><div><p class="admin-eyebrow">Complementos</p><h2>Servicios adicionales</h2><p>Activa solo los adicionales disponibles para reservar.</p></div></header>
+      {{ addon_formset.management_form }}
+      <div class="admin-price-table-wrap">
+        <table class="admin-price-table admin-addon-table">
+          <thead><tr><th>Adicional</th><th>Precio · USD</th><th>Activo</th></tr></thead>
+          <tbody>
+            {% for form in addon_formset %}
+              <tr>
+                <td>{{ form.id }}{% for error in form.name.errors %}<small class="admin-form-error">{{ error }}</small>{% endfor %}{{ form.name }}</td>
+                <td>{% for error in form.price.errors %}<small class="admin-form-error">{{ error }}</small>{% endfor %}{{ form.price }}</td>
+                <td>{{ form.active }}</td>
+              </tr>
+            {% empty %}<tr><td colspan="3">No hay adicionales configurados.</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {{ addon_formset.non_form_errors }}
+    </section>
+  </form>
+{% endblock %}

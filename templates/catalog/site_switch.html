@@ -1,0 +1,12 @@
+{% load static %}
+{% if switch_to_admin %}
+  <a class="site-switch-tag" data-site-switch href="{% url 'admin-summary' %}" aria-label="Volver al panel administrativo" title="Volver al panel administrativo" aria-expanded="false">
+    <span class="site-switch-content"><i data-lucide="layout-dashboard" aria-hidden="true"></i><span>Volver al panel administrativo</span></span>
+  </a>
+{% else %}
+  <a class="site-switch-tag" data-site-switch href="{% url 'home' %}" aria-label="Volver al sitio web" title="Volver al sitio web" aria-expanded="false">
+    <span class="site-switch-content"><i data-lucide="globe-2" aria-hidden="true"></i><span>Volver al sitio web</span></span>
+  </a>
+{% endif %}
+<span class="site-switch-peek" aria-hidden="true"><i data-lucide="chevron-left"></i></span>
+<script src="{% static 'js/site-switch.js' %}?v=20261208-3" defer></script>

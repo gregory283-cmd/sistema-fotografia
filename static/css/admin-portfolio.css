@@ -1,0 +1,112 @@
+.admin-portfolio-editor { display: grid; gap: 14px; }
+.admin-header-actions a.admin-header-action { display: inline-flex; align-items: center; gap: 7px; text-decoration: none; }
+.admin-header-actions a.admin-header-action svg { width: 15px; height: 15px; flex: 0 0 15px; }
+.admin-portfolio-settings-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, .7fr); gap: 12px; margin-top: 14px; }
+.admin-portfolio-settings-fields label, .admin-post-category { display: grid; min-width: 0; gap: 6px; color: #a7b3ac; font-size: 11px; }
+.admin-hero-video-sequence { display: flex !important; align-items: flex-start; gap: 8px !important; }
+.admin-hero-video-sequence input { width: 16px; height: 16px; margin: 1px 0 0; accent-color: #82b8a5; }
+.admin-hero-video-sequence span { display: grid; gap: 4px; }
+.admin-hero-video-sequence small { color: #84928a; font-size: 10px; }
+.admin-portfolio-settings-fields input:not([type="checkbox"]), .admin-portfolio-settings-fields select, .admin-post-category select, .admin-category-row input:not([type="checkbox"]) { width: 100%; min-width: 0; min-height: 38px; padding: 8px 10px; border: 1px solid rgba(235,243,235,.16); border-radius: 3px; background: #101b1c; color: #eef2ed; font: 12px "DM Sans", sans-serif; }
+.admin-hero-preview { display: block; width: min(100%, 560px); max-height: 360px; aspect-ratio: 16 / 7; margin-top: 12px; border-radius: 3px; background: rgba(255,255,255,.05); object-fit: cover; }
+.admin-category-grid { display: grid; gap: 8px; }
+.admin-portfolio-category-nav { display: flex; flex-wrap: wrap; gap: 7px; margin: 16px 0; }
+.admin-portfolio-category-nav a { display: inline-flex; min-height: 34px; align-items: center; gap: 9px; padding: 0 10px; border: 1px solid rgba(235,243,235,.13); border-radius: 3px; color: #b7c1ba; font-size: 10px; text-decoration: none; }
+.admin-portfolio-category-nav a.active, .admin-portfolio-category-nav a:hover { border-color: rgba(130,184,165,.55); background: rgba(130,184,165,.09); color: #eef2ed; }
+.admin-portfolio-category-nav b { color: #82b8a5; font-variant-numeric: tabular-nums; }
+.admin-category-row { display: grid; grid-template-columns: minmax(0, 1fr) 100px auto auto; align-items: center; gap: 12px; padding: 11px 12px; border: 1px solid rgba(235,243,235,.1); border-radius: 4px; background: rgba(255,255,255,.018); }
+.admin-category-delete { display: inline-flex; min-height: 34px; align-items: center; gap: 5px; padding: 0 9px; border: 1px solid rgba(220,125,125,.3); border-radius: 3px; background: transparent; color: #e6a49a; cursor: pointer; font-size: 10px; }
+.admin-category-delete svg { width: 13px; height: 13px; }
+.admin-category-row label { display: grid; gap: 5px; color: #a7b3ac; font-size: 10px; }
+.admin-category-row input[type="number"] { width: 100%; }
+.admin-checkbox-label { display: inline-flex; align-items: center; gap: 7px; color: #c4cec7; font-size: 10px; }
+.admin-checkbox-label input { width: 16px; height: 16px; margin: 0; accent-color: #82b8a5; }
+.admin-instagram-grid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+.admin-instagram-post { display: grid; align-content: start; gap: 9px; min-width: 0; padding: 10px; border: 1px solid rgba(235,243,235,.1); border-radius: 4px; background: rgba(255,255,255,.025); }
+.admin-instagram-image-link { position: relative; display: block; width: 100%; overflow: hidden; padding: 0; border: 0; border-radius: 3px; background: rgba(255,255,255,.05); cursor: zoom-in; }
+.admin-instagram-image-link img, .admin-instagram-image-link video { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; transition: transform .25s ease; }
+.admin-instagram-image-link:hover img, .admin-instagram-image-link:hover video { transform: scale(1.025); }
+.admin-instagram-media-count { position: absolute; right: 8px; bottom: 8px; padding: 5px 7px; border-radius: 2px; background: rgba(8,15,15,.78); color: #fff; font-size: 10px; }
+.admin-instagram-preview-backdrop { position: fixed; inset: 0; z-index: 240; display: block; overflow: auto; padding: 12px; background: rgba(3,9,10,.88); backdrop-filter: blur(8px); }
+.admin-instagram-preview-backdrop[hidden] { display: none; }
+.admin-instagram-preview-dialog { position: fixed; top: 50%; left: 50%; display: grid; box-sizing: border-box; width: min(1180px, calc(100vw - 24px)); height: min(86vh, 820px); max-height: calc(100vh - 24px); grid-template-columns: minmax(0, 1.25fr) minmax(280px, .75fr); overflow: hidden; margin: 0; padding: clamp(12px, 2vw, 22px); border: 1px solid rgba(200,225,209,.2); border-radius: 5px; background: #101b1c; color: #eef2ed; box-shadow: 0 24px 80px rgba(0,0,0,.5); transform: translate(-50%, -50%); }
+@supports (height: 1dvh) {
+  .admin-instagram-preview-dialog { height: min(86dvh, 820px); max-height: calc(100dvh - 24px); }
+}
+  .admin-instagram-preview-media-column { display: grid; min-width: 0; min-height: 0; grid-template-rows: minmax(0, 1fr) auto; padding-right: clamp(10px, 1.5vw, 20px); }
+.admin-instagram-preview-viewer { display: grid; width: 100%; min-height: 0; grid-template-columns: 42px minmax(0, 1fr) 42px; align-items: center; gap: 10px; }
+.admin-instagram-preview-viewer.is-single-media { grid-template-columns: minmax(0, 1fr); }
+.admin-instagram-preview-stage { position: relative; display: grid; width: 100%; height: 100%; min-width: 0; min-height: 0; place-items: center; overflow: hidden; background: #060909; }
+.admin-instagram-preview-stage img, .admin-instagram-preview-stage video { display: block; width: auto; height: auto; max-width: 100%; max-height: 100%; object-fit: contain; }
+.admin-instagram-preview-loading { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; overflow: hidden; background: #080a0b; color: rgba(244,241,236,.76); font-size: 11px; }
+.admin-instagram-preview-loading[hidden] { display: none; }
+.admin-instagram-preview-loading > span { position: absolute; width: min(48%, 440px); height: min(92%, 760px); border-radius: 4px; background: linear-gradient(105deg, #171a1b 25%, #292d2e 42%, #171a1b 60%); background-size: 220% 100%; animation: admin-preview-shimmer 1.4s linear infinite; }
+.admin-instagram-preview-loading > b { position: relative; z-index: 1; padding: 8px 12px; border-radius: 3px; background: rgba(0,0,0,.62); font-weight: 400; }
+.admin-instagram-preview-stage.is-media-error .admin-instagram-preview-loading > span { display: none; }
+@keyframes admin-preview-shimmer { to { background-position-x: -220%; } }
+.admin-instagram-preview-arrow { display: grid; width: 40px; height: 40px; place-items: center; border: 1px solid rgba(255,255,255,.2); border-radius: 50%; background: rgba(15,18,19,.78); color: #f4f1ec; cursor: pointer; }
+.admin-instagram-preview-arrow:hover { border-color: rgba(224,169,109,.72); background: rgba(15,18,19,.95); }
+.admin-instagram-preview-arrow[hidden], .admin-instagram-preview-stage [hidden], .admin-instagram-preview-dialog footer [hidden] { display: none !important; }
+.admin-instagram-preview-media-column > footer { display: flex; justify-content: center; min-height: 18px; color: #b7c1ba; font-size: 11px; }
+.admin-instagram-preview-details { display: grid; min-width: 0; min-height: 0; grid-template-rows: auto minmax(0, 1fr); gap: 12px; overflow: hidden; padding: 4px 2px 4px clamp(14px, 2vw, 24px); border-left: 1px solid rgba(235,243,235,.12); }
+.admin-instagram-preview-details > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.admin-instagram-preview-details .admin-eyebrow { margin: 0; }
+.admin-instagram-preview-details time { display: block; margin-top: 6px; color: #9eaaa3; font-size: 10px; }
+.admin-instagram-preview-caption { min-height: 0; overflow-y: auto; overscroll-behavior: contain; overflow-wrap: anywhere; color: #eef2ed; font: 400 14px/1.65 "DM Sans", sans-serif; white-space: pre-wrap; }
+.admin-instagram-meta { display: grid; gap: 5px; padding: 0; }
+.admin-instagram-meta span { color: #c4cec7; }
+.admin-post-category select { min-height: 34px; padding: 6px 8px; }
+.admin-portfolio-bulk-tools { display: flex; flex-wrap: wrap; align-items: end; justify-content: flex-end; gap: 10px; margin: 14px 0; }
+.admin-portfolio-bulk-tools label { display: grid; min-width: min(250px, 100%); gap: 5px; color: #a7b3ac; font-size: 10px; }
+.admin-portfolio-bulk-tools select { min-height: 36px; padding: 6px 9px; border: 1px solid rgba(235,243,235,.16); border-radius: 3px; background: #101b1c; color: #eef2ed; }
+.admin-post-select { display: flex; align-items: center; gap: 6px; color: #a7b3ac; font-size: 10px; }
+.admin-post-select input { width: 15px; height: 15px; margin: 0; accent-color: #82b8a5; }
+.admin-post-visibility { padding-top: 1px; }
+.admin-portfolio-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; margin-top: 20px; color: #a7b3ac; font-size: 11px; }
+.admin-portfolio-pagination a { display: inline-flex; min-height: 34px; align-items: center; padding: 0 12px; border: 1px solid rgba(235,243,235,.16); border-radius: 3px; color: #e2c397; text-decoration: none; }
+.admin-portfolio-pagination a:hover { border-color: rgba(226,195,151,.55); background: rgba(226,195,151,.08); }
+.admin-portfolio-pagination .is-disabled { color: #68756e; }
+.admin-portfolio-save-bar { position: sticky; bottom: 10px; z-index: 60; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid rgba(235,243,235,.14); border-radius: 4px; background: rgba(15,27,27,.96); box-shadow: 0 12px 30px rgba(0,0,0,.2); }
+.admin-portfolio-save-bar > span { color: #9eaaa3; font-size: 10px; }
+.admin-portfolio-save-bar button { display: inline-flex; align-items: center; gap: 7px; text-decoration: none; }
+.admin-portfolio-save-bar button svg { width: 14px; height: 14px; }
+.admin-form-error { display: block; margin-top: 4px; color: #e6a49a; font-size: 10px; }
+html[data-theme="light"] .admin-module-page .admin-portfolio-settings-fields label,
+html[data-theme="light"] .admin-module-page .admin-post-category,
+html[data-theme="light"] .admin-module-page .admin-category-row label,
+html[data-theme="light"] .admin-module-page .admin-checkbox-label { color: #526158; }
+html[data-theme="light"] .admin-module-page .admin-hero-video-sequence small { color: #65756a; }
+html[data-theme="light"] .admin-module-page .admin-portfolio-category-nav a { border-color: #c4cec5; color: #526158; }
+html[data-theme="light"] .admin-module-page .admin-portfolio-category-nav a.active { color: #26362e; }
+html[data-theme="light"] .admin-module-page .admin-portfolio-bulk-tools label,
+html[data-theme="light"] .admin-module-page .admin-post-select { color: #526158; }
+html[data-theme="light"] .admin-module-page .admin-portfolio-bulk-tools select { border-color: #c4cec5; background: #fff; color: #26362e; }
+html[data-theme="light"] .admin-module-page .admin-portfolio-settings-fields input,
+html[data-theme="light"] .admin-module-page .admin-portfolio-settings-fields select,
+html[data-theme="light"] .admin-module-page .admin-post-category select,
+html[data-theme="light"] .admin-module-page .admin-category-row input:not([type="checkbox"]) { border-color: #c4cec5; background: #fff; color: #26362e; }
+html[data-theme="light"] .admin-module-page .admin-instagram-post { border-color: #d3dbd3; background: #f9faf6; }
+html[data-theme="light"] .admin-module-page .admin-category-row { border-color: #d3dbd3; background: #f9faf6; }
+html[data-theme="light"] .admin-module-page .admin-instagram-meta span { color: #39473e; }
+html[data-theme="light"] .admin-module-page .admin-instagram-preview-dialog { border-color: #c4cec5; background: #f9faf6; color: #26362e; }
+html[data-theme="light"] .admin-module-page .admin-instagram-preview-media-column > footer,
+html[data-theme="light"] .admin-module-page .admin-instagram-preview-details time { color: #526158; }
+html[data-theme="light"] .admin-module-page .admin-instagram-preview-details { border-color: #d3dbd3; }
+html[data-theme="light"] .admin-module-page .admin-instagram-preview-caption { color: #26362e; }
+html[data-theme="light"] .admin-module-page .admin-portfolio-pagination { color: #526158; }
+html[data-theme="light"] .admin-module-page .admin-portfolio-pagination a { border-color: #bdc8be; color: #345f50; }
+html[data-theme="light"] .admin-module-page .admin-portfolio-pagination .is-disabled { color: #89958b; }
+@media (max-width: 560px) {
+  .admin-portfolio-settings-fields { grid-template-columns: 1fr; }
+  .admin-category-row { grid-template-columns: minmax(0, 1fr) 76px auto; }
+  .admin-category-row .admin-checkbox-label { grid-column: 1 / -1; }
+  .admin-category-delete { grid-column: 3; grid-row: 1; }
+  .admin-instagram-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-instagram-post { padding: 7px; }
+  .admin-instagram-preview-viewer { grid-template-columns: 34px minmax(0, 1fr) 34px; gap: 5px; }
+  .admin-instagram-preview-arrow { width: 34px; height: 34px; }
+  .admin-instagram-preview-stage { height: 100%; }
+  .admin-instagram-preview-dialog { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1.2fr) minmax(0, .8fr); }
+  .admin-instagram-preview-media-column { grid-row: 1; padding-right: 0; }
+  .admin-instagram-preview-details { grid-row: 2; grid-template-rows: auto minmax(0, 1fr); padding: 10px 2px 0; border-top: 1px solid rgba(235,243,235,.12); border-left: 0; }
+}

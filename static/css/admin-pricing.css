@@ -1,0 +1,16 @@
+.admin-pricing-form { display: grid; gap: 14px; }
+.admin-pricing-section { min-width: 0; }
+.admin-pricing-section .admin-section-heading { margin-bottom: 14px; }
+.admin-price-table-wrap { width: 100%; overflow-x: auto; }
+.admin-price-table { width: 100%; min-width: 650px; border-collapse: collapse; }
+.admin-addon-table { min-width: 430px; }
+.admin-price-table th, .admin-price-table td { padding: 10px 8px; border-bottom: 1px solid rgba(235,243,235,.09); text-align: left; vertical-align: middle; }
+.admin-price-table th { color: #a7b3ac; font-size: 10px; font-weight: 600; white-space: nowrap; }
+.admin-price-table td { color: #d7e0da; font-size: 11px; }
+.admin-price-table input:not([type="checkbox"]) { width: 100%; min-width: 76px; min-height: 36px; padding: 7px 9px; border: 1px solid rgba(235,243,235,.16); border-radius: 3px; background: #101b1c; color: #eef2ed; font: 12px "DM Sans", sans-serif; }
+.admin-price-table td:first-child input { min-width: 150px; }
+.admin-price-table input[type="checkbox"] { width: 16px; height: 16px; accent-color: #82b8a5; }
+.admin-form-error { display: block; margin: 0 0 4px; color: #e6a49a; font-size: 10px; }
+html[data-theme="light"] .admin-module-page .admin-price-table th { color: #526158; }
+html[data-theme="light"] .admin-module-page .admin-price-table td { border-color: #d8ded7; color: #39473e; }
+html[data-theme="light"] .admin-module-page .admin-price-table input:not([type="checkbox"]) { border-color: #c4cec5; background: #fff; color: #26362e; }

@@ -1,0 +1,120 @@
+.admin-albums-module { margin-top: 22px; }
+.admin-albums-mode-picker { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0 0 16px; padding: 0 0 13px; border: 0; border-bottom: 1px solid rgba(232,241,235,.12); }
+.admin-albums-mode-picker legend { margin-bottom: 9px; color: #b7c1ba; font-size: 10px; }
+.admin-albums-mode-picker label { display: inline-flex; align-items: center; gap: 7px; color: #dce5dd; font-size: 11px; }
+.admin-albums-mode-picker input { accent-color: #82b8a5; }
+.admin-albums-manual-fields { display: grid; }
+.admin-albums-manual-fields[hidden], #admin-albums-booking-fields[hidden] { display: none; }
+.admin-albums-permanent { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; color: #a9c7b6; font-size: 11px; }
+.admin-albums-permanent svg { width: 16px; height: 16px; }
+.admin-albums-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, .85fr); gap: 30px; }
+.admin-albums-compose, .admin-albums-existing { min-width: 0; }
+.admin-albums-compose > h2, .admin-albums-existing h2 { margin: 0 0 14px; color: #eef2ed; font: 500 22px "Cormorant Garamond", Georgia, serif; }
+.admin-albums-existing > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.admin-albums-existing > header h2 { margin-bottom: 0; }
+.admin-albums-field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+.admin-albums-field-row label, .admin-albums-upload-footer > label, .admin-albums-file-label { display: grid; gap: 7px; color: #b7c1ba; font-size: 10px; }
+.admin-albums-module .client-field { width: 100%; min-width: 0; min-height: 40px; padding: 8px 10px; border: 1px solid rgba(226,240,229,.2); border-radius: 2px; background: rgba(0,0,0,.2); color: #eef2ed; font: 12px "DM Sans", sans-serif; }
+.admin-albums-module .client-field:focus { border-color: #82b8a5; outline: 2px solid rgba(130,184,165,.16); }
+.admin-albums-summary { min-height: 83px; margin: 4px 0 16px; padding: 13px 0; border-top: 1px solid rgba(232,241,235,.12); border-bottom: 1px solid rgba(232,241,235,.12); }
+.admin-albums-summary h3 { margin: 0 0 5px; color: #eef2ed; font-size: 13px; }
+.admin-albums-summary p { margin: 4px 0 0; color: #9daaa4; font-size: 10px; overflow-wrap: anywhere; }
+.admin-albums-upload-form { display: grid; gap: 13px; }
+.admin-albums-file-label input { width: 100%; min-height: 42px; padding: 8px; border: 1px dashed rgba(226,240,229,.24); background: rgba(0,0,0,.12); color: #b7c1ba; font: 10px "DM Sans", sans-serif; }
+.admin-albums-upload-footer { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.admin-albums-upload-footer > label { min-width: 135px; }
+.admin-albums-upload-footer .primary-button { display: inline-flex; min-height: 40px; align-items: center; gap: 8px; padding: 0 13px; border: 1px solid #82b8a5; border-radius: 2px; background: #24584d; color: #f3f5ef; font: 600 11px "DM Sans", sans-serif; cursor: pointer; }
+.admin-albums-upload-footer .primary-button:disabled { opacity: .6; cursor: wait; }
+.admin-albums-upload-footer svg, .admin-albums-quality-note svg { width: 15px; height: 15px; }
+.admin-albums-quality-note { display: flex; align-items: center; gap: 7px; margin: 0; color: #a9c7b6; font-size: 10px; line-height: 1.5; }
+.admin-albums-gallery-list { display: grid; gap: 12px; }
+.admin-albums-gallery { padding: 11px 0; border-top: 1px solid rgba(232,241,235,.12); }
+.admin-albums-gallery > header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; color: #dce5dd; font-size: 10px; }
+.admin-albums-gallery > header span { color: #96a39b; }
+.admin-albums-thumbnails { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 6px; margin-top: 9px; }
+.admin-albums-thumbnails a { display: block; aspect-ratio: 1; overflow: hidden; background: rgba(255,255,255,.05); }
+.admin-albums-thumbnails img { width: 100%; height: 100%; object-fit: cover; }
+html[data-theme="light"] .admin-albums-compose > h2, html[data-theme="light"] .admin-albums-existing h2,
+html[data-theme="light"] .admin-albums-summary h3, html[data-theme="light"] .admin-albums-gallery > header { color: #26362e; }
+html[data-theme="light"] .admin-albums-module .client-field { border-color: #c5d0c6; background: #fbfcf8; color: #26362e; }
+html[data-theme="light"] .admin-albums-field-row label, html[data-theme="light"] .admin-albums-upload-footer > label,
+html[data-theme="light"] .admin-albums-file-label { color: #526158; }
+html[data-theme="light"] .admin-albums-summary p, html[data-theme="light"] .admin-albums-gallery > header span { color: #66746b; }
+html[data-theme="light"] .admin-albums-quality-note { color: #345f50; }
+html[data-theme="light"] .admin-albums-mode-picker { border-color: #d0d7d0; }
+html[data-theme="light"] .admin-albums-mode-picker legend { color: #526158; }
+html[data-theme="light"] .admin-albums-mode-picker label { color: #34493c; }
+html[data-theme="light"] .admin-albums-permanent { color: #345f50; }
+@media (max-width: 760px) { .admin-albums-layout { grid-template-columns: 1fr; gap: 24px; } }
+@media (max-width: 560px) { .admin-albums-field-row { grid-template-columns: 1fr; gap: 10px; } .admin-albums-upload-footer { align-items: stretch; flex-direction: column; } .admin-albums-upload-footer .primary-button { justify-content: center; } }
+.admin-gallery-search { display: grid; gap: 6px; margin: 0 0 12px; color: #b7c1ba; font-size: 10px; }
+.admin-gallery-search input { width: 100%; }
+.admin-albums-gallery-list { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); align-items: start; gap: 12px; }
+.admin-albums-gallery-card { min-width: 0; overflow: hidden; border: 1px solid rgba(232,241,235,.12); border-radius: 4px; background: rgba(255,255,255,.025); transition: border-color .2s, transform .2s, box-shadow .2s; }
+.admin-albums-gallery-card:hover, .admin-albums-gallery-card:focus-within { border-color: rgba(130,184,165,.52); box-shadow: 0 10px 28px rgba(0,0,0,.2); transform: translateY(-2px); }
+.admin-albums-gallery-front { display: grid; width: 100%; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.admin-albums-gallery-cover { display: grid; aspect-ratio: 1.4; place-items: center; overflow: hidden; background: rgba(255,255,255,.06); color: #a7b3ac; font-size: 10px; }
+.admin-albums-gallery-cover img { width: 100%; height: 100%; object-fit: cover; transition: transform .35s ease; }
+.admin-albums-gallery-card:hover .admin-albums-gallery-cover img { transform: scale(1.035); }
+.admin-albums-gallery-info { display: grid; gap: 4px; padding: 11px 12px 12px; }
+.admin-albums-gallery-info strong { overflow: hidden; color: #edf2eb; font: 500 20px/1.1 "Cormorant Garamond", Georgia, serif; text-overflow: ellipsis; white-space: nowrap; }
+.admin-albums-gallery-info > span, .admin-albums-gallery-info small { overflow: hidden; color: #a7b3ac; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.admin-albums-gallery-info .admin-albums-gallery-photo-count { color: #9dc5a9; }
+.admin-albums-gallery-card .admin-albums-thumbnails { display: flex; max-height: 0; align-items: center; overflow: hidden; margin: 0; padding: 0 12px; opacity: 0; transform: translateX(-8px); transition: max-height .28s, opacity .2s, transform .28s, padding .28s; }
+.admin-albums-gallery-card:hover .admin-albums-thumbnails, .admin-albums-gallery-card:focus-within .admin-albums-thumbnails { max-height: 75px; padding-bottom: 12px; opacity: 1; transform: translateX(0); }
+.admin-albums-gallery-actions { display: flex; justify-content: flex-end; padding: 0 12px 12px; }
+.admin-albums-gallery-delete { display: inline-flex; min-height: 32px; align-items: center; gap: 6px; padding: 0 9px; border: 1px solid rgba(226,130,130,.32); border-radius: 3px; background: transparent; color: #e6a1a1; font: inherit; font-size: 10px; cursor: pointer; }
+.admin-albums-gallery-delete:hover { border-color: rgba(226,130,130,.72); background: rgba(226,130,130,.08); }
+.admin-albums-gallery-delete:disabled { opacity: .55; cursor: wait; }
+.admin-albums-gallery-delete svg { width: 13px; height: 13px; }
+.admin-albums-thumbnails button { width: 48px; height: 48px; flex: 0 0 48px; overflow: hidden; padding: 0; border: 0; border-radius: 2px; background: rgba(255,255,255,.06); cursor: zoom-in; }
+.gallery-admin-cover { display: grid; width: 100%; aspect-ratio: 1.5; place-items: center; overflow: hidden; margin-top: 8px; background: rgba(255,255,255,.05); color: #a7b3ac; font-size: 10px; text-decoration: none; }
+.gallery-admin-cover img { width: 100%; height: 100%; object-fit: cover; }
+.gallery-admin-manage { display: inline-flex; min-height: 32px; align-items: center; margin-top: 8px; color: #a9c7b6; font-size: 10px; text-decoration: none; }
+.gallery-admin-manage:hover { text-decoration: underline; text-underline-offset: 3px; }
+.admin-albums-thumbnails img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.admin-albums-preview-more { display: grid; width: 48px; height: 48px; flex: 0 0 48px; place-items: center; color: #c5d5c9; font: 500 24px "Cormorant Garamond", Georgia, serif; }
+.admin-gallery-detail-backdrop, .admin-photo-preview-backdrop { position: fixed; inset: 0; z-index: 210; display: grid; place-items: center; padding: clamp(10px, 3vw, 28px); background: rgba(3,12,12,.76); backdrop-filter: blur(9px); }
+.admin-gallery-detail-backdrop[hidden], .admin-photo-preview-backdrop[hidden] { display: none; }
+.admin-gallery-detail-dialog { display: grid; width: min(940px, 100%); max-height: 94svh; grid-template-rows: auto auto auto auto minmax(0, 1fr); overflow: hidden; padding: clamp(14px, 2.4vw, 24px); border: 1px solid rgba(200,225,209,.2); border-radius: 6px; background: rgba(13,29,28,.96); color: #eef2ed; box-shadow: 0 24px 80px rgba(0,0,0,.48); }
+.admin-gallery-detail-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.admin-gallery-detail-heading .admin-eyebrow { margin-bottom: 5px; }
+.admin-gallery-detail-heading h2 { margin: 0; font: 500 28px/1.05 "Cormorant Garamond", Georgia, serif; }
+.admin-gallery-detail-heading p:last-child { margin: 5px 0 0; color: #9daaa4; font-size: 10px; }
+.admin-gallery-detail-cover { height: clamp(100px, 20vh, 185px); overflow: hidden; margin: 13px 0; border-radius: 3px; background: rgba(255,255,255,.04); }
+.admin-gallery-detail-cover img { width: 100%; height: 100%; object-fit: cover; }
+.admin-gallery-add-form { display: flex; flex-wrap: wrap; align-items: end; gap: 9px; margin-bottom: 8px; }
+.admin-gallery-add-files { display: grid; min-width: 200px; flex: 1 1 220px; gap: 5px; color: #b7c1ba; font-size: 10px; }
+.admin-gallery-add-files input { width: 100%; min-height: 36px; padding: 6px; border: 1px dashed rgba(226,240,229,.24); color: #cdd8cf; font-size: 10px; }
+.admin-gallery-add-form button { display: inline-flex; min-height: 36px; align-items: center; gap: 6px; }
+.admin-gallery-add-form svg { width: 14px; height: 14px; }
+#admin-gallery-detail-message { margin: 0 0 4px; }
+.admin-gallery-detail-images { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); align-content: start; gap: 10px; overflow: auto; padding: 8px 2px 2px; }
+.admin-gallery-image-item { min-width: 0; }
+.admin-gallery-image-preview { display: block; width: 100%; aspect-ratio: 1; overflow: hidden; padding: 0; border: 1px solid rgba(230,239,231,.12); border-radius: 3px; background: rgba(255,255,255,.04); cursor: zoom-in; }
+.admin-gallery-image-preview img { width: 100%; height: 100%; object-fit: cover; }
+.admin-gallery-image-actions { display: flex; gap: 5px; margin-top: 5px; }
+.admin-gallery-image-replace, .admin-gallery-image-delete { display: inline-flex; min-height: 30px; flex: 1 1 0; align-items: center; justify-content: center; padding: 0 6px; border: 1px solid rgba(230,239,231,.16); border-radius: 2px; background: transparent; color: #cbd9ce; font: 500 9px "DM Sans", sans-serif; cursor: pointer; }
+.admin-gallery-image-replace input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+.admin-gallery-image-delete { color: #e2aaa0; }
+.admin-photo-preview-dialog { display: grid; width: min(1120px, 100%); height: min(92svh, 900px); grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; border: 1px solid rgba(200,225,209,.2); border-radius: 6px; background: #101715; color: #eef2ed; }
+.admin-photo-preview-dialog > header, .admin-photo-preview-dialog > footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 15px; }
+.admin-photo-preview-dialog h2 { margin: 0; font: 500 22px "Cormorant Garamond", Georgia, serif; }
+.admin-photo-preview-stage { display: grid; min-height: 0; place-items: center; overflow: hidden; padding: 8px; background: #050807; }
+.admin-photo-preview-stage img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.admin-photo-preview-dialog > footer { justify-content: flex-end; border-top: 1px solid rgba(255,255,255,.12); }
+@media print {
+	body.printing-admin-photo * { visibility: hidden !important; }
+	body.printing-admin-photo #admin-photo-preview, body.printing-admin-photo #admin-photo-preview * { visibility: visible !important; }
+	body.printing-admin-photo #admin-photo-preview { position: fixed; inset: 0; display: block !important; padding: 0; background: white; }
+	body.printing-admin-photo .admin-photo-preview-dialog { display: block; width: 100%; height: 100%; border: 0; background: white; box-shadow: none; }
+	body.printing-admin-photo .admin-photo-preview-dialog > header, body.printing-admin-photo .admin-photo-preview-dialog > footer { display: none !important; }
+	body.printing-admin-photo .admin-photo-preview-stage { display: grid; width: 100%; height: 100%; padding: 0; background: white; }
+	body.printing-admin-photo .admin-photo-preview-stage img { max-width: 100%; max-height: 100%; }
+}
+html[data-theme="light"] .admin-albums-gallery-info strong { color: #28382f; }
+html[data-theme="light"] .admin-albums-gallery-info > span, html[data-theme="light"] .admin-albums-gallery-info small { color: #66746b; }
+html[data-theme="light"] .admin-albums-gallery-card { border-color: #d0d7d0; background: #f5f6f1; }
+html[data-theme="light"] .admin-gallery-detail-dialog { background: #f5f6f1; color: #26362e; }
+html[data-theme="light"] .admin-gallery-detail-heading p:last-child { color: #66746b; }
+@media (max-width: 560px) { .admin-albums-gallery-list { grid-template-columns: 1fr; } .admin-gallery-detail-dialog { height: 96svh; max-height: 96svh; } .admin-gallery-detail-images { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

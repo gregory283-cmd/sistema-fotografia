@@ -1,0 +1,355 @@
+{% load static %}
+<!doctype html>
+<html lang="es" data-season="{{ season_mode|default:'classic' }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#09090b">
+  {% include 'catalog/favicon.html' %}
+  <script>try { document.documentElement.dataset.theme = localStorage.getItem("eusnolia-theme") || "dark"; } catch { document.documentElement.dataset.theme = "dark"; }</script>
+  <script>try { if (sessionStorage.getItem("eusnolia-site-intro-seen-v7") === "1") document.documentElement.dataset.siteIntroSeen = "true"; } catch {}</script>
+  <title>Eusnolia Fotografía Enterprise</title>
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=DM+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700;800&family=Playfair+Display:wght@500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+  <link rel="stylesheet" href="{% static 'css/field-requirements.css' %}">
+  <link rel="stylesheet" href="{% static 'css/interactions.css' %}?v=20261201-7">
+  <link rel="stylesheet" href="{% static 'css/portfolio.css' %}?v=20261206-5">
+  <link rel="stylesheet" href="{% static 'css/access-transition.css' %}?v=20261202-2">
+  <link rel="stylesheet" href="{% static 'css/social-links.css' %}?v=20261204-3">
+  <link rel="stylesheet" href="{% static 'css/site-pages.css' %}?v=20261214-1">
+  <link rel="stylesheet" href="{% static 'css/client-account-menu.css' %}?v=20261209-1">
+  <link rel="stylesheet" href="{% static 'css/site-switch.css' %}?v=20261208-6">
+  <link rel="stylesheet" href="{% static 'css/admin-experience.css' %}?v=20261130-4">
+  <link rel="stylesheet" href="{% static 'css/admin-mobile-entry.css' %}?v=20261130-1">
+  <link rel="stylesheet" href="{% static 'css/wizard.css' %}">
+  <style>
+    .modal-backdrop { display: flex; align-items: center; justify-content: center; padding: 20px; overflow-y: auto; }
+    .authenticated-client-panel { min-height: 0; }
+    .form-error { min-height: 16px; margin: 0 0 8px; color: #e69da5; font-size: 11px; line-height: 1.4; }
+    .invalid-field { border-color: #e69da5 !important; box-shadow: 0 0 0 2px rgba(230,157,165,.12); }
+    .time-slots button:disabled { cursor: not-allowed; opacity: .38; text-decoration: line-through; }
+    .primary-button:disabled { cursor: wait; opacity: .65; transform: none; }
+    .email-verification-tools { display: grid; justify-items: start; gap: 7px; margin: 8px 0 12px; }
+    .email-verification-tools .email-verification-status { width: 100%; margin: 0; }
+    .notification-consents { display: grid; gap: 8px; margin-top: 12px; }
+    .notification-consents label { display: flex; align-items: flex-start; gap: 8px; color: rgba(244,241,236,.68); font-size: 11px; line-height: 1.45; }
+    .notification-consents input[type="checkbox"] { width: 15px; flex: 0 0 15px; margin: 2px 0 0; accent-color: #d1b58d; }
+    .service-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    @media (max-width: 760px) { .service-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 420px) { .service-grid { grid-template-columns: 1fr; } }
+    .topbar { width: 100%; max-width: none; padding-inline: clamp(20px, 4vw, 76px); }
+    main:not(#admin-view) { width: 100%; max-width: none; padding-inline: clamp(18px, 2.4vw, 42px); }
+    .portfolio-section .masonry { width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+    .portfolio-section .portfolio-item { height: 320px; margin: 0; }
+    @media (max-width: 1100px) { .portfolio-section .masonry { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 760px) { .portfolio-section .masonry { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 760px) { .portfolio-section .portfolio-item { height: 260px; } }
+    @media (max-width: 520px) { .portfolio-section .masonry { grid-template-columns: 1fr; } }
+    @media (max-width: 520px) { .portfolio-section .portfolio-item { height: 280px; } }
+    .chart-range-label { color: #96929a; font-size: 9px; }
+    .hero { min-height: min(760px, 84vh); grid-template-columns: minmax(0,.92fr) minmax(0,1.08fr); gap: clamp(28px,5vw,88px); }
+    .hero-image img { animation: image-drift 24s ease-in-out infinite alternate; }
+    .payment-instructions { margin: 14px 0; padding: 14px; border: 1px solid rgba(224,169,109,.22); border-radius: 7px; background: rgba(224,169,109,.055); }
+    .payment-instructions h3 { margin: 0 0 8px; font-size: 15px; }
+    .payment-instructions p { margin: 0; color: rgba(244,241,236,.68); font-size: 12px; line-height: 1.5; }
+    .payment-instructions dl { display: grid; grid-template-columns: auto 1fr; gap: 5px 14px; margin: 10px 0 0; font-size: 12px; }
+    .payment-instructions dt { color: rgba(244,241,236,.52); }
+    .payment-instructions dd { margin: 0; color: #f4f1ec; text-align: right; overflow-wrap: anywhere; }
+    .payment-proof-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .payment-proof-form label { display: grid; gap: 5px; color: rgba(244,241,236,.72); font-size: 11px; }
+    .payment-proof-form input { width: 100%; }
+    .payment-proof-form .full-row { grid-column: 1 / -1; }
+    .email-verification-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 7px; }
+    .email-verification-tools .today-button, .email-verification-panel .today-button { min-height: 34px; }
+    .email-verification-status { margin: 0; color: rgba(244,241,236,.58); font-size: 11px; }
+    .email-verification-status.is-success { color: #9bd5b0; }
+    .email-verification-status.is-error { color: #e69da5; }
+    .email-verification-panel { display: grid; grid-template-columns: minmax(0,1fr); align-items: start; gap: 9px; margin-top: 10px; }
+    .email-verification-panel label { display: grid; gap: 5px; color: rgba(244,241,236,.72); font-size: 11px; }
+    .email-verification-panel input { width: 100%; }
+    .email-verification-panel[hidden] { display: none; }
+    .money-input-wrap { position: relative; display: block; }
+    .money-input-wrap input { padding-right: 50px; }
+    .money-input-wrap::after { position: absolute; top: 50%; right: 14px; color: rgba(244,241,236,.58); content: "Bs"; font-size: 12px; transform: translateY(-50%); pointer-events: none; }
+    .payment-proof-form select.client-field { width: 100%; color: #f4f1ec; }
+    .payment-proof-form select.client-field option { background: #17171a; color: #f4f1ec; }
+    .file-upload-input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); clip-path: inset(50%); white-space: nowrap; }
+    .file-upload-zone { display: flex; align-items: center; gap: 12px; min-height: 76px; padding: 12px; border: 1px dashed rgba(224,169,109,.42); border-radius: 7px; background: rgba(224,169,109,.045); cursor: pointer; transition: background-color .2s ease, border-color .2s ease; }
+    .file-upload-zone:hover, .file-upload-label:focus-within .file-upload-zone { border-color: rgba(224,169,109,.82); background: rgba(224,169,109,.09); }
+    .file-upload-zone.is-dragging { border-color: #e2c397; background: rgba(224,169,109,.14); }
+    .file-upload-icon { display: grid; flex: 0 0 38px; width: 38px; height: 38px; place-items: center; border: 1px solid rgba(224,169,109,.25); border-radius: 50%; color: #e2c397; }
+    .file-upload-icon svg { width: 17px; height: 17px; }
+    .file-upload-copy { display: grid; min-width: 0; gap: 3px; }
+    .file-upload-copy strong { overflow: hidden; color: #f4f1ec; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+    .file-upload-copy small { color: rgba(244,241,236,.5); font-size: 10px; }
+    .file-upload-copy small.is-error { color: #e69da5; }
+    .file-upload-action { margin-left: auto; padding: 7px 10px; border: 1px solid rgba(255,255,255,.12); border-radius: 5px; color: rgba(244,241,236,.82); font-size: 11px; white-space: nowrap; }
+    .payment-proof-success { padding: 12px; border-radius: 6px; background: rgba(120,197,155,.1); color: #b6e2c9; font-size: 13px; }
+    .payment-review-panel { margin-top: 18px; padding-top: 16px; border-top: 1px solid rgba(255,255,255,.1); }
+    .payment-review-item { display: grid; gap: 8px; padding: 12px 0; border-bottom: 1px solid rgba(255,255,255,.08); }
+    .payment-review-item p { margin: 0; color: rgba(244,241,236,.68); font-size: 12px; }
+    .payment-review-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .payment-proof-preview img { display: block; max-width: 100%; max-height: 420px; margin-top: 10px; object-fit: contain; }
+    .payment-kanban { margin: 20px 0; padding: 18px; }
+    .payment-kanban-header { display: flex; justify-content: space-between; align-items: end; gap: 16px; margin-bottom: 14px; }
+    .payment-kanban-header h2 { margin: 4px 0 0; font-size: 20px; }
+    .payment-kanban-header p { margin: 4px 0 0; color: rgba(244,241,236,.58); font-size: 12px; }
+    .payment-kanban-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; }
+    .payment-lane { min-width: 0; min-height: 220px; padding: 12px; border: 1px solid rgba(255,255,255,.08); border-radius: 6px; background: rgba(0,0,0,.16); transition: border-color .2s ease, background-color .2s ease; }
+    .payment-lane.is-drop-target { border-color: rgba(224,169,109,.72); background: rgba(224,169,109,.07); }
+    .payment-lane-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .payment-lane-heading h3 { margin: 0; font-size: 13px; }
+    .payment-lane-count { min-width: 24px; padding: 3px 7px; border-radius: 12px; background: rgba(255,255,255,.08); text-align: center; font-size: 11px; }
+    .payment-lane-list { display: grid; gap: 8px; min-height: 170px; }
+    .payment-lane-empty { padding: 18px 8px; color: rgba(244,241,236,.42); text-align: center; font-size: 11px; }
+    .payment-kanban-card { display: grid; gap: 6px; padding: 11px; border: 1px solid rgba(255,255,255,.09); border-radius: 5px; background: rgba(255,255,255,.035); cursor: grab; }
+    .payment-kanban-card:active { cursor: grabbing; }
+    .payment-kanban-card b { font-size: 12px; }
+    .payment-kanban-card span { color: rgba(244,241,236,.64); font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
+    .payment-kanban-card button { justify-self: start; padding: 5px 0; border: 0; background: transparent; color: #e2c397; cursor: pointer; font-size: 11px; }
+    .payment-board-notice { margin: 0 0 12px; padding: 10px 12px; border-radius: 5px; background: rgba(120,197,155,.1); color: #c4e7d2; font-size: 12px; }
+    .payment-board-notice a { margin-left: 8px; color: #f0d7ae; text-decoration: underline; }
+    .payment-reject-dialog textarea { min-height: 120px; resize: vertical; }
+    .glass, .portfolio-item, .service-card, .primary-button, .icon-button { transition: transform .32s cubic-bezier(.2,.8,.2,1), border-color .32s ease, box-shadow .32s ease, background-color .32s ease; }
+    .config-block:hover, .summary-card:hover { border-color: rgba(224,169,109,.22); }
+    .modal-backdrop.flex .modal { animation: modal-arrive .28s cubic-bezier(.2,.85,.25,1) both; }
+    .calendar-event { animation: soft-arrive .28s ease both; }
+    .calendar-event.payment-review { border-left-color: #e6a14b; background: rgba(230,161,75,.14); }
+    .calendar-event.payment-approved { border-left-color: #72c99a; background: rgba(114,201,154,.13); }
+    .calendar-event.payment-rejected { border-left-color: #e27880; background: rgba(226,120,128,.12); }
+    .admin-sidebar nav button { cursor: pointer; }
+    .admin-sidebar nav button:hover, .calendar-filters button:hover, .portfolio-filters button:hover { color: #f4f1ec; background-color: rgba(255,255,255,.045); }
+    @keyframes modal-arrive { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: scale(1); } }
+    @keyframes soft-arrive { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes image-drift { from { transform: scale(1.015) translateY(0); } to { transform: scale(1.055) translateY(-7px); } }
+    @media (max-width: 760px) { .hero { min-height: auto; grid-template-columns: 1fr; } }
+    @media (max-width: 760px) { .payment-kanban { padding: 14px; } .payment-kanban-grid { grid-template-columns: 1fr; } .payment-kanban-header { align-items: start; } }
+    @media (max-width: 520px) { .payment-proof-form { grid-template-columns: 1fr; } .payment-proof-form .full-row { grid-column: auto; } }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+  </style>
+  <link rel="stylesheet" href="{% static 'css/themes.css' %}?v=20261214-2">
+  <link rel="stylesheet" href="{% static 'css/wizard-mobile.css' %}?v=20261206-1">
+</head>
+<body class="home-page">
+  <section class="admin-intro is-visible" id="site-intro" aria-label="Introducción de Eusnolia">
+    <video id="site-intro-video" class="admin-intro-video" autoplay playsinline preload="auto" poster="{% static 'images/eusnolia.jpg' %}">
+      <source src="{% static 'images/intro.mp4' %}" type="video/mp4">
+    </video>
+    <div class="admin-intro-shade"></div>
+    <div class="admin-intro-content">
+      <img src="{% static 'images/logo blanco.png' %}" alt="Eusnolia Fotografía" class="admin-intro-logo">
+      <p class="admin-eyebrow">Eusnolia Fotografía</p>
+      <h1>Un instante.<br>Una historia.</h1>
+      <button class="admin-intro-skip" id="site-intro-skip" type="button">Omitir video <span aria-hidden="true">↗</span></button>
+      <button class="admin-sound-toggle" id="site-intro-sound" type="button" aria-label="Activar sonido" hidden>Activar sonido</button>
+    </div>
+    <div class="admin-intro-progress" aria-hidden="true"><span id="site-intro-progress"></span></div>
+  </section>
+  <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
+  <div class="seasonal-snowfall" aria-hidden="true"></div>
+  {% include 'catalog/site_header.html' %}
+  {% include 'catalog/social_links.html' %}
+
+  <main id="client-view">
+    <section class="hero" id="experience">
+      <div class="hero-copy" data-reveal>
+        <p class="eyebrow"><span></span><i class="season-ornament" data-site-season-icon aria-hidden="true"></i> Fotografía con intención</p>
+        <h1>Momentos que<br><em>permanecen.</em></h1>
+        <p class="hero-description">Retratos, bodas y campañas creados con una dirección cuidadosa y una estética atemporal.</p>
+        <a class="primary-button" href="{% url 'booking' %}"><img class="christmas-booking-icon" src="{% static 'images/christmas-tree.svg' %}" alt="" aria-hidden="true"><span>Reservar sesión</span><i data-lucide="arrow-up-right" aria-hidden="true"></i></a>
+      </div>
+      <div class="hero-visual" data-reveal>
+        <img class="christmas-hero-tree" src="{% static 'images/christmas-tree.svg' %}" alt="" aria-hidden="true" decoding="async">
+        <div class="hero-image">
+          <span class="christmas-hero-snowcap" aria-hidden="true"></span>
+          {% if hero_video_sequence %}
+            <video id="hero-background-video" autoplay muted playsinline preload="metadata" poster="{{ hero_video_sequence.0.poster_url }}" aria-label="{{ hero_alt }}"><source src="{{ hero_video_sequence.0.url }}"></video>
+            {{ hero_video_sequence|json_script:"hero-video-sequence" }}
+          {% elif hero_video_url %}
+            <video id="hero-background-video" autoplay muted loop playsinline preload="metadata" poster="{{ hero_poster_url }}" aria-label="{{ hero_alt }}"><source src="{{ hero_video_url }}"></video>
+          {% else %}
+            <img src="{% if hero_image_url %}{{ hero_image_url }}{% else %}https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=900&q=88{% endif %}" alt="{{ hero_alt }}">
+          {% endif %}
+        </div>
+        <img class="halloween-pumpkins" src="{% static 'images/halloween-pumpkins.svg' %}?v=20261204-1" alt="" aria-hidden="true" decoding="async">
+      </div>
+    </section>
+
+    {% include 'catalog/portfolio_preview.html' %}
+
+    {% if booking_page %}
+    <section class="booking-section" id="booking" data-cop-per-usd="{{ site_catalog.copPerUsd }}">
+      <div class="booking-header"><div><p class="eyebrow"><span></span> Cotizador inteligente</p><h2>Diseña tu sesión</h2></div><button class="booking-availability" id="availability-jump" aria-label="Consultar disponibilidad" title="Consultar disponibilidad"><i data-lucide="calendar-days"></i> Consultar agenda</button></div>
+      <div class="wizard-progress" aria-label="Progreso de reserva">
+        <div class="wizard-progress-track"><span id="wizard-progress-fill"></span></div>
+        <div class="wizard-progress-meta"><span id="wizard-step-caption">PASO 1 DE 5</span><span id="wizard-step-title">Concepto & estilo</span></div>
+        <div class="wizard-step-dots" id="wizard-step-dots"><button class="active" data-step-jump="1" aria-label="Paso 1: concepto"></button><button data-step-jump="2" aria-label="Paso 2: duración y ubicación"></button><button data-step-jump="3" aria-label="Paso 3: adicionales"></button><button data-step-jump="4" aria-label="Paso 4: calendario"></button><button data-step-jump="5" aria-label="Paso 5: confirmación"></button></div>
+      </div>
+      <div class="booking-layout">
+        <div class="booking-options">
+          <section class="glass config-block wizard-panel active" data-wizard-step="1">
+            <div class="step-title"><b>01</b><div><h3>¿Qué tipo de fotos te gustaría capturar hoy?</h3><p class="wizard-prompt">Elige el concepto que mejor cuenta tu historia.</p></div></div>
+            <div class="service-grid" id="service-grid">
+              {% for service in site_catalog.services %}
+                <button class="service-card{% if forloop.first %} active{% endif %}" data-service="{{ service.id }}" data-base="{{ service.basePrice }}" data-base-hours="{{ service.baseHours }}" data-hourly-rate="{{ service.hourlyRate }}" data-name="{{ service.title }}"><i data-lucide="{% if service.id == 'wedding' %}heart{% elif service.id == 'commercial' %}sparkles{% elif service.id == 'editorial' %}scan-eye{% else %}aperture{% endif %}"></i><b>{{ service.title }}</b><span>Desde ${{ service.basePrice }} USD</span><small class="service-card-cop" data-cop-amount="{{ service.basePrice }}">{{ service.basePrice }} × {{ site_catalog.copPerUsd }} COP</small></button>
+              {% endfor %}
+            </div>
+          </section>
+          <section class="glass config-block wizard-panel" data-wizard-step="2">
+            <div class="step-title duration-title"><div><b>02</b><div><h3>Personaliza tu sesión</h3><p class="wizard-prompt">¿Cuánto tiempo quieres que dure tu experiencia?</p></div></div><strong id="hours-display">2 Horas</strong></div>
+            <input id="hours-slider" type="range" min="1" max="8" value="2">
+            <div class="range-labels"><span>1 hora</span><span>4 horas</span><span>8 horas</span></div>
+            <div class="location-picker"><span class="field-label">¿Dónde hacemos la sesión?</span><div><button type="button" class="location-option active" data-location="studio"><i data-lucide="aperture"></i><span>Estudio Eusnolia</span></button><button type="button" class="location-option" data-location="exterior"><i data-lucide="map-pin"></i><span>Exterior / locación privada</span></button></div></div>
+          </section>
+          <section class="glass config-block wizard-panel" data-wizard-step="3">
+            <div class="step-title"><b>03</b><div><h3>Adicionales & estilo</h3><p class="wizard-prompt">Dale un toque especial a tu experiencia.</p></div></div>
+            <div class="addon-list">
+              {% for addon in site_catalog.addons %}
+                <label><span><input type="checkbox" class="addon-checkbox" data-addon="{{ addon.id }}" data-price="{{ addon.price }}" data-title="{{ addon.name }}"><b>{{ addon.name }}</b><small>Disponible como adicional</small></span><strong><span>+${{ addon.price }} USD</span><small class="addon-cop-price" data-cop-amount="{{ addon.price }}">{{ addon.price }} × {{ site_catalog.copPerUsd }} COP</small></strong></label>
+              {% endfor %}
+            </div>
+          </section>
+          <section class="glass config-block wizard-panel" data-wizard-step="4">
+            <div class="step-title"><b>04</b><div><h3>Elige tu fecha y horario</h3><p class="wizard-prompt">Las horas ocupadas aparecen sin datos de otros clientes.</p></div></div>
+            <div class="wizard-calendar-toolbar"><button class="icon-button" id="wizard-month-prev" aria-label="Mes anterior"><i data-lucide="chevron-left"></i></button><strong id="wizard-month-title"></strong><button class="icon-button" id="wizard-month-next" aria-label="Mes siguiente"><i data-lucide="chevron-right"></i></button></div>
+            <div class="wizard-weekdays"><span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span></div>
+            <div class="wizard-calendar-grid" id="wizard-calendar-grid"></div>
+            <div class="wizard-slots-wrap"><div><b id="wizard-selected-date">Selecciona un día disponible</b><span id="wizard-day-status">Verde: disponible · Ámbar: horarios limitados · Gris: cerrado</span></div><div id="wizard-occupied-ranges" class="public-occupied-ranges"></div><div class="wizard-time-slots" id="wizard-time-slots"></div></div>
+          </section>
+          <section class="glass config-block wizard-panel{% if client_account %} authenticated-client-panel{% endif %}" data-wizard-step="5">
+            <div class="step-title"><b>05</b><div><h3>{% if client_account %}Confirma tu sesión{% else %}Confirma los detalles de tu sesión{% endif %}</h3><p class="wizard-prompt">{% if client_account %}Usaremos los datos de tu perfil. No necesitas volver a escribirlos.{% else %}Verifica tu correo y confirma la reserva. El pago completo es en efectivo el día de la sesión.{% endif %}</p></div></div>
+            {% if client_account %}
+              <div id="authenticated-client-context" data-name="{{ client_account.name }}" data-email="{{ client_account.email }}" data-phone="{{ client_account.phone }}" data-phone-required="{% if client_account.phone %}false{% else %}true{% endif %}" data-email-consent="{% if client_account.email_notifications_consented_at %}true{% else %}false{% endif %}" data-whatsapp-consent="{% if client_account.whatsapp_notifications_consented_at %}true{% else %}false{% endif %}" hidden></div>
+              {% if client_account.phone %}
+                <div class="authenticated-client-contact"><span class="authenticated-client-avatar"><i data-lucide="circle-user-round"></i></span><div class="authenticated-client-details"><span>Reserva para</span><strong>{{ client_account.name }}</strong><small>{{ client_account.email }} · {{ client_account.phone }}</small></div><span class="authenticated-client-badge"><i data-lucide="badge-check"></i> Perfil listo</span></div>
+              {% else %}
+                <p class="calendar-day-message">Completa tu número de WhatsApp en <a href="{% url 'client_account' %}">Mi cuenta</a> para continuar con una reserva.</p>
+              {% endif %}
+            {% else %}
+            <label class="booking-data-label" for="client-name">Nombre completo</label>
+            <input id="client-name" class="client-field" type="text" placeholder="Nombre completo" autocomplete="name" minlength="2" maxlength="120" required>
+            <label class="booking-data-label" for="client-phone">Teléfono con código de país</label>
+            <input id="client-phone" class="client-field" type="tel" placeholder="Ej.: 0412-1234567 o +58 412-1234567" autocomplete="tel" minlength="7" maxlength="20" required>
+            <label class="booking-data-label" for="client-email">Correo electrónico</label>
+            <input id="client-email" class="client-field" type="email" placeholder="Correo electrónico" autocomplete="email" maxlength="254" required>
+            <p class="email-verification-status">Verifica este correo para recibir información de tu sesión y la galería digital.</p>
+            <div class="email-verification-tools">
+              <button id="send-email-verification" class="primary-button" type="button"><i data-lucide="mail-check"></i> <span>Enviar código al correo</span></button>
+              <p id="email-verification-status" class="email-verification-status" role="status" aria-live="polite"></p>
+            </div>
+            <div id="email-verification-panel" class="email-verification-panel" hidden>
+              <label for="email-verification-code">Código de 6 dígitos</label>
+              <div class="email-verification-code-row"><input id="email-verification-code" class="client-field" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required><button id="verify-email-code" class="primary-button email-verification-verify-button" type="button"><i data-lucide="shield-check" aria-hidden="true"></i> Verificar correo</button></div>
+            </div>
+            <div class="notification-consents">
+              <label><input id="email-notifications-consent" type="checkbox" checked> Acepto recibir por correo actualizaciones sobre mi reserva, pagos y galería.</label>
+              <label><input id="whatsapp-notifications-consent" type="checkbox" checked> Acepto recibir por WhatsApp actualizaciones sobre mi reserva y pagos.</label>
+            </div>
+            {% endif %}
+          </section>
+          <p id="booking-error" class="form-error wizard-error" role="alert" aria-live="polite"></p>
+        </div>
+        <aside class="summary-card glass">
+          <div class="summary-heading"><h3>Resumen de reserva</h3><span><i></i> Disponible</span></div>
+          <div class="summary-lines"><div><span>Servicio <b id="summary-category">Retrato Studio</b></span><b><span id="summary-base">$150 USD</span><small id="summary-base-cop">COP 525.000</small></b></div><div><span>Horas adicionales (<b id="summary-hours-count">1</b>)</span><b><span id="summary-hours-cost">$50 USD</span><small id="summary-hours-cost-cop">COP 175.000</small></b></div><div><span>Adicionales</span><b><span id="summary-addons-cost">$0 USD</span><small id="summary-addons-cost-cop">COP 0</small></b></div></div>
+          <div class="total-box"><div><span>TOTAL DE LA SESIÓN</span><small>USD / COP</small></div><div class="dual-currency"><strong id="total-price">$200 USD</strong><small id="total-price-cop">COP 700.000</small></div></div>
+          <div class="cash-payment-notice"><i data-lucide="banknote"></i><p>Pago completo en efectivo el día de la sesión.<span>Puedes pagar en USD o en COP a la tasa vigente del estudio.</span><small id="cash-exchange-rate">Tasa: 1 USD = COP 3.500</small></p></div>
+          <div class="booking-date-summary">
+            <div class="booking-date-summary-icon"><i data-lucide="calendar-days"></i></div>
+            <div class="booking-date-summary-copy"><span>Fecha y horario</span><strong id="wizard-selected-date-summary">Sin seleccionar</strong><small id="wizard-selected-time">Selecciona ambos en el calendario</small></div>
+          </div>
+          <input id="event-date" type="hidden" required>
+          <select id="quick-time" hidden aria-label="Horario preferido"><option value="">Elige un horario disponible</option></select>
+          <div class="wizard-navigation"><button id="wizard-back" class="wizard-back" type="button"><i data-lucide="arrow-left"></i> Atrás</button><button id="resume-payment" class="primary-button" type="button" hidden>Reservar sesión</button><button id="wizard-next" class="primary-button" type="button">Siguiente paso <i data-lucide="arrow-right"></i></button></div>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <div class="modal-backdrop hidden email-verification-success-backdrop" id="email-verification-success-modal" role="dialog" aria-modal="true" aria-labelledby="email-verification-success-title" aria-describedby="email-verification-success-message"><section class="email-verification-success-modal"><div class="email-verification-success-icon"><i data-lucide="circle-check-big" aria-hidden="true"></i></div><h2 id="email-verification-success-title">Correo verificado</h2><p id="email-verification-success-message">Continúa para confirmar tu reserva.</p><div class="email-verification-countdown" role="progressbar" aria-label="Cierre automático en tres segundos"><span></span></div><div class="email-verification-success-actions"><button id="close-email-verification-success" type="button">Cerrar</button><button id="continue-to-payment-modal" type="button"><i data-lucide="arrow-right"></i> Continuar</button></div></section></div>
+  {% include 'catalog/cash_booking_success_modal.html' %}
+  <div class="modal-backdrop hidden" id="public-calendar-modal" aria-modal="true" role="dialog" aria-labelledby="public-calendar-title">
+    <section class="glass public-calendar-shell">
+      <header class="public-calendar-header"><div><p class="calendar-kicker">Disponibilidad en tiempo real</p><h2 id="public-calendar-title">Calendario de sesiones</h2></div><button class="icon-button" id="close-public-calendar" aria-label="Cerrar calendario"><i data-lucide="x"></i></button></header>
+      <div class="public-calendar-legend"><span><i class="legend-available"></i>Disponible</span><span><i class="legend-limited"></i>Horarios limitados</span><span><i class="legend-full"></i>Ocupado / cerrado</span></div>
+      <div class="public-calendar-layout">
+        <div class="public-calendar-main"><div class="wizard-calendar-toolbar"><button class="icon-button" id="public-month-prev" aria-label="Mes anterior"><i data-lucide="chevron-left"></i></button><strong id="public-month-title"></strong><button class="icon-button" id="public-month-next" aria-label="Mes siguiente"><i data-lucide="chevron-right"></i></button></div><div class="wizard-weekdays"><span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span></div><div class="public-calendar-grid" id="public-calendar-grid"></div></div>
+        <aside class="public-calendar-detail"><p class="calendar-kicker">Consulta de disponibilidad</p><h3 id="public-selected-date">Elige un día</h3><div id="public-occupied-ranges" class="public-occupied-ranges"></div><p id="public-calendar-message" class="calendar-day-message">La consulta es de solo lectura. Los datos de otras reservas permanecen privados.</p><div id="public-calendar-slots" class="readonly-calendar-slots"></div></aside>
+      </div>
+    </section>
+  </div>
+
+  <div class="modal-backdrop hidden" id="booking-modal">
+    <div class="modal glass">
+      <div class="modal-heading"><div><p>Reservación</p><h2>Pago Móvil</h2></div><button class="icon-button" id="close-booking" aria-label="Cerrar"><i data-lucide="x"></i></button></div>
+      <div class="checkout-total"><div><span>Total de reserva</span><b id="modal-total">$200</b></div><div><span>Abono para confirmar</span><b id="modal-deposit">$60</b></div><div><span>Saldo después del abono</span><b id="modal-balance">$140</b></div></div>
+      <section class="payment-instructions" aria-label="Datos para Pago Móvil"><h3>Datos para transferir</h3><p id="pago-movil-status">Cargando datos de Pago Móvil…</p><dl id="pago-movil-details"></dl></section>
+      <p class="calendar-day-message">Envía el abono indicado y adjunta el capture. La cita solo se crea cuando recibimos el comprobante; se revisará manualmente antes de confirmarla. Si otra persona toma el horario mientras realizas el pago, te pediremos elegir otro.</p>
+      <p id="booking-modal-error" class="form-error" role="alert" aria-live="polite"></p>
+      <form id="payment-proof-form" class="payment-proof-form">
+        <label>Referencia bancaria<input class="client-field" name="reference" type="text" inputmode="numeric" required minlength="4" maxlength="30" pattern="[0-9]{4,30}" autocomplete="off"></label>
+        <label>Monto enviado<span class="money-input-wrap"><input class="client-field" name="amount" type="text" inputmode="decimal" placeholder="0,00" maxlength="20" autocomplete="off" required></span></label>
+        <label>Banco emisor<select class="client-field" name="senderBank" required autocomplete="organization">
+          <option value="">Selecciona el banco desde donde pagaste</option>
+          <option>0102 - Banco de Venezuela</option>
+          <option>0104 - Banco Venezolano de Crédito</option>
+          <option>0105 - Banco Mercantil</option>
+          <option>0108 - Banco Provincial</option>
+          <option>0114 - Bancaribe</option>
+          <option>0115 - Banco Exterior</option>
+          <option>0128 - Banco Caroní</option>
+          <option>0134 - Banesco</option>
+          <option>0137 - Banco Sofitasa</option>
+          <option>0138 - Banco Plaza</option>
+          <option>0146 - Bangente</option>
+          <option>0151 - BFC Banco Fondo Común</option>
+          <option>0156 - 100% Banco</option>
+          <option>0157 - DelSur Banco Universal</option>
+          <option>0163 - Banco del Tesoro</option>
+          <option>0166 - Banco Agrícola de Venezuela</option>
+          <option>0168 - Bancrecer</option>
+          <option>0169 - R4 Banco Microfinanciero</option>
+          <option>0171 - Banco Activo</option>
+          <option>0172 - Bancamiga</option>
+          <option>0173 - Banco Internacional de Desarrollo</option>
+          <option>0174 - Banplus</option>
+          <option>0175 - Banco Digital de los Trabajadores</option>
+          <option>0177 - BANFANB</option>
+          <option>0178 - N58 Banco Digital</option>
+          <option>0191 - BNC Banco Nacional de Crédito</option>
+          <option>0601 - Instituto Municipal de Crédito Popular</option>
+        </select></label>
+        <label>Teléfono emisor<input class="client-field" name="senderPhone" type="tel" required maxlength="24" autocomplete="tel"></label>
+        <label class="full-row file-upload-label">Capture del pago (JPG, PNG o WEBP, máximo 5 MB)
+          <input id="payment-evidence" class="file-upload-input" name="evidence" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="payment-file-guidance" required>
+          <span class="file-upload-zone"><span class="file-upload-icon"><i data-lucide="upload"></i></span><span class="file-upload-copy"><strong id="payment-file-name">Selecciona o arrastra una imagen</strong><small id="payment-file-guidance">JPG, PNG o WEBP · Máximo 5 MB</small></span><span class="file-upload-action">Explorar</span></span>
+        </label>
+        <button class="primary-button full full-row" id="payment-proof-submit" type="submit">Enviar comprobante</button>
+      </form>
+      <p id="payment-proof-success" class="payment-proof-success" role="status" hidden></p>
+      <button class="primary-button full whatsapp-button" id="send-whatsapp"><i data-lucide="message-circle"></i> Consultar por WhatsApp</button>
+    </div>
+  </div>
+  {% endif %}
+
+  {% include 'catalog/portfolio_lightbox.html' %}
+
+  <script>
+    window.apiUrl = path => `${window.API_BASE_URL || ""}${path}`;
+  </script>
+  <script src="{% static 'js/themes.js' %}?v=20261206-3"></script>
+  <script src="{% static 'js/field-requirements.js' %}"></script>
+  {% if booking_page %}
+  <script src="{% static 'js/app.js' %}?v=20261209-10"></script>
+  <script src="{% static 'js/wizard.js' %}?v=20261209-1"></script>
+  {% endif %}
+  <script src="{% static 'js/site.js' %}?v=20261206-4" defer></script>
+  <script src="{% static 'js/client-account-menu.js' %}?v=20261209-1" defer></script>
+  <script src="{% static 'js/site-intro.js' %}?v=20261129-9"></script>
+  <script src="{% static 'js/admin-mobile-entry.js' %}?v=20261206-4"></script>
+  <script src="{% static 'js/access-transition.js' %}?v=20261202-1" defer></script>
+</body>
+</html>

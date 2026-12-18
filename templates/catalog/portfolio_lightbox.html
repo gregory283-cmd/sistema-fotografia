@@ -1,0 +1,49 @@
+{% load static %}
+<div class="lightbox seasonal-lightbox hidden" id="lightbox" role="dialog" aria-modal="true" aria-label="Vista previa del portafolio">
+  <button class="lightbox-close" id="close-lightbox" type="button" aria-label="Cerrar vista previa"><i data-lucide="x"></i></button>
+  <div class="lightbox-viewer">
+    <button class="lightbox-arrow" id="lightbox-prev" type="button" aria-label="Medio anterior" hidden><i data-lucide="chevron-left"></i></button>
+    <div class="lightbox-media-frame">
+      <div id="lightbox-loading" class="lightbox-loading" role="status" aria-live="polite" hidden><span class="lightbox-skeleton"></span><span id="lightbox-loading-label">Cargando medio…</span></div>
+      <img id="lightbox-image" src="" alt="" draggable="false">
+      <video id="lightbox-video" controls controlsList="nodownload" disablepictureinpicture playsinline preload="none" hidden></video>
+      <img id="lightbox-video-poster" class="lightbox-video-poster" src="" alt="" aria-hidden="true" draggable="false" hidden>
+      <button id="lightbox-video-play" class="lightbox-video-play" type="button" aria-label="Reproducir video" title="Reproducir video" hidden><i data-lucide="play" aria-hidden="true"></i></button>
+    </div>
+    <button class="lightbox-arrow" id="lightbox-next" type="button" aria-label="Siguiente medio" hidden><i data-lucide="chevron-right"></i></button>
+  </div>
+  <div class="lightbox-info-wrap">
+    <section class="lightbox-info" aria-label="Descripción de la publicación">
+      <button id="lightbox-description-toggle" class="lightbox-description-toggle" type="button" aria-expanded="false" aria-controls="lightbox-description-body">
+        <span data-description-toggle-label>Leer descripción</span><i data-lucide="chevron-up" aria-hidden="true"></i>
+      </button>
+      <div id="lightbox-description-body" class="lightbox-description-body" aria-hidden="true">
+        <div class="lightbox-description-copy">
+          <div class="lightbox-theme-marks" aria-hidden="true">
+            <span data-lightbox-season="classic">Fotografía · Eusnolia</span>
+            <span data-lightbox-season="halloween">Noche de historias</span>
+            <span data-lightbox-season="christmas">Edición navideña</span>
+            <span data-lightbox-season="easter">Semana Santa · Eusnolia</span>
+            <span data-lightbox-season="amor-amistad">Amor y Amistad</span>
+          </div>
+          <p id="lightbox-title"></p>
+          <span id="lightbox-exif"></span>
+        </div>
+        <div class="lightbox-season-art" aria-hidden="true">
+          <img data-season-art="classic" src="{% static 'images/classic-camera.svg' %}" alt="" hidden>
+          <span data-season-art="christmas" class="lightbox-art-pair" hidden>
+            <img src="{% static 'images/christmas-tree.svg' %}" alt="">
+            <img src="{% static 'images/christmas-gifts.svg' %}" alt="">
+          </span>
+          <span data-season-art="halloween" class="lightbox-art-pair" hidden>
+            <img src="{% static 'images/halloween-pumpkins.svg' %}" alt="">
+            <img src="{% static 'images/halloween-scarecrow.svg' %}" alt="">
+          </span>
+          <img data-season-art="easter" src="{% static 'images/easter-calvary.svg' %}" alt="" hidden>
+          <img data-season-art="amor-amistad" src="{% static 'images/valentines-hearts.svg' %}" alt="" hidden>
+        </div>
+        <span id="lightbox-counter" class="lightbox-counter" aria-live="polite" hidden></span>
+      </div>
+    </section>
+  </div>
+</div>

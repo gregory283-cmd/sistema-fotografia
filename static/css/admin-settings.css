@@ -1,0 +1,134 @@
+.admin-settings-module { margin-top: 22px; }
+.admin-settings-note { display: flex; max-width: 740px; align-items: flex-start; gap: 10px; margin: 10px 0 20px; color: #a9c7b6; font-size: 12px; line-height: 1.6; }
+.admin-settings-note svg { width: 18px; height: 18px; flex: 0 0 18px; }
+.admin-passkey-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.admin-passkey-actions > span { color: #a7b3ac; font-size: 11px; }
+.admin-passkey-actions button { display: inline-flex; min-height: 40px; align-items: center; gap: 8px; }
+.admin-passkey-actions button svg { width: 16px; height: 16px; }
+.admin-passkey-list { display: grid; max-width: 720px; margin-top: 18px; }
+.admin-passkey-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 0; border-top: 1px solid rgba(232,241,235,.12); }
+.admin-passkey-item > div { display: grid; gap: 4px; }
+.admin-passkey-item b { font-size: 12px; }
+.admin-passkey-item span { color: #9daaa4; font-size: 10px; }
+.admin-passkey-item .icon-button { display: grid; width: 34px; height: 34px; place-items: center; border: 1px solid rgba(230,239,231,.16); border-radius: 2px; background: transparent; color: #d3a29a; cursor: pointer; }
+.admin-passkey-item .icon-button svg { width: 15px; height: 15px; }
+html[data-theme="light"] .admin-settings-note { color: #345f50; }
+html[data-theme="light"] .admin-passkey-actions > span, html[data-theme="light"] .admin-passkey-item span { color: #66746b; }
+html[data-theme="light"] .admin-passkey-item { border-color: #d0d7d0; }
+html[data-theme="light"] .admin-passkey-item .icon-button { border-color: #bdc8be; color: #934f43; }
+@media (max-width: 560px) { .admin-passkey-actions { align-items: stretch; flex-direction: column; } .admin-passkey-actions button { justify-content: center; } }
+
+.admin-settings-editor { display: grid; gap: 14px; }
+.admin-settings-editor .admin-module-section { margin-top: 0; }
+.admin-field-hidden { display: none; }
+.admin-season-auto { display: flex; align-items: flex-start; gap: 10px; margin: 4px 0 16px; color: #dce5df; cursor: pointer; }
+.admin-season-auto input { width: 16px; height: 16px; flex: 0 0 16px; margin: 2px 0 0; accent-color: #82b8a5; }
+.admin-season-auto span { display: grid; gap: 4px; }
+.admin-season-auto b { font-size: 12px; }
+.admin-season-auto small { max-width: 760px; color: #94a49a; font-size: 10px; line-height: 1.55; }
+.admin-season-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.admin-season-card { position: relative; display: flex; min-width: 0; min-height: 184px; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 6px; overflow: hidden; padding: 14px; border: 1px solid rgba(235,243,235,.16); border-radius: 4px; background: #10191a; color: #f3f2ec; text-align: left; cursor: pointer; isolation: isolate; }
+.admin-season-card::before { position: absolute; z-index: -2; inset: 0; background-image: var(--season-image); background-position: center; background-size: cover; content: ""; opacity: .48; transition: opacity .25s ease, transform .35s cubic-bezier(.2,.8,.2,1); }
+.admin-season-card::after { position: absolute; z-index: -1; inset: 25% 0 0; background: linear-gradient(0deg, rgba(6,10,10,.94), rgba(6,10,10,.05)); content: ""; }
+.admin-season-card:hover::before, .admin-season-card:focus-visible::before { opacity: .88; transform: scale(1.07); }
+.admin-season-card.is-current, .admin-season-card.is-selected { border-color: var(--season-accent, #c7a46d); box-shadow: inset 0 0 0 1px var(--season-accent, #c7a46d); }
+.admin-season-card.is-current::after { position: absolute; z-index: 1; inset: 10px 10px auto auto; padding: 4px 6px; border: 1px solid rgba(255,255,255,.32); border-radius: 2px; background: rgba(5,9,9,.72); color: #fff; content: "ACTIVO"; font-size: 8px; letter-spacing: .04em; }
+.admin-season-card-icon { display: grid; width: 32px; height: 32px; place-items: center; margin-bottom: auto; border: 1px solid rgba(255,255,255,.4); border-radius: 50%; background: rgba(10,14,14,.32); }
+.admin-season-card-icon svg { width: 16px; height: 16px; }
+.admin-season-card b { font-size: 13px; }
+.admin-season-card small { color: rgba(255,255,255,.76); font-size: 10px; }
+.season-classic { --season-accent: #d2b58a; }
+.season-halloween { --season-accent: #e88b46; }
+.season-christmas { --season-accent: #76b58b; }
+.season-easter { --season-accent: #d7c47b; }
+.admin-season-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 13px; padding-top: 12px; border-top: 1px solid rgba(235,243,235,.12); }
+.admin-season-actions[hidden], .admin-season-progress[hidden] { display: none; }
+.admin-season-actions > span { color: #b6c1ba; font-size: 11px; }
+.admin-season-actions > div { display: flex; gap: 8px; }
+.admin-season-actions button, .admin-settings-save-bar button { display: inline-flex; min-height: 36px; align-items: center; gap: 7px; }
+.admin-season-actions svg, .admin-settings-save-bar svg { width: 14px; height: 14px; }
+.admin-season-progress { display: grid; gap: 8px; margin-top: 14px; }
+.admin-season-progress > div { display: flex; justify-content: space-between; gap: 10px; color: #b9c5bd; font-size: 11px; }
+.admin-season-progress b { color: #e3c697; font-variant-numeric: tabular-nums; }
+.admin-season-progress-track { display: block; height: 4px; overflow: hidden; background: rgba(235,243,235,.13); }
+.admin-season-progress-track i { display: block; width: 0; height: 100%; background: var(--gold, #d2b58a); transition: width .08s linear; }
+.admin-site-hero-layout { display: grid; grid-template-columns: minmax(260px, .9fr) minmax(0, 1.1fr); align-items: start; gap: 18px; }
+.admin-site-hero-preview-wrap { min-width: 0; }
+.admin-site-hero-preview-wrap > p { margin: 7px 0 0; color: #95a49b; font-size: 10px; }
+.admin-category-section { display: grid; gap: 14px; }
+.admin-category-section .admin-section-heading { margin-bottom: 0; }
+.admin-category-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); align-items: start; gap: 12px; }
+.admin-category-card { display: grid; min-width: 0; gap: 14px; padding: 16px; border: 1px solid rgba(235,243,235,.14); border-radius: 4px; background: rgba(255,255,255,.025); }
+.admin-category-card-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 11px; border-bottom: 1px solid rgba(235,243,235,.1); }
+.admin-category-card-heading h3 { margin: 0; color: #eef2ed; font: 500 21px/1.1 "Cormorant Garamond", Georgia, serif; }
+.admin-category-card-heading span { display: block; margin-top: 4px; color: #9daaa4; font-size: 10px; }
+.admin-category-card-heading > svg { width: 18px; height: 18px; color: var(--season-accent, #d2b58a); }
+.admin-category-edit-form, .admin-category-create-form { display: grid; gap: 10px; }
+.admin-category-edit-fields { display: grid; grid-template-columns: minmax(0, 1fr) 82px; gap: 9px; }
+.admin-category-edit-form label, .admin-category-create-form label { display: grid; min-width: 0; gap: 5px; color: #a7b3ac; font-size: 10px; }
+.admin-category-active { display: flex !important; grid-column: 1 / -1; align-items: center; gap: 8px !important; }
+.admin-category-active input { width: 16px; height: 16px; margin: 0; accent-color: #82b8a5; }
+.admin-category-auto-order { display: flex; align-items: center; gap: 7px; margin: 0; color: #9daaa4; font-size: 10px; }
+.admin-category-auto-order svg { width: 14px; height: 14px; color: var(--season-accent, #d2b58a); }
+.admin-category-card .admin-category-edit-form input:not([type="checkbox"]), .admin-category-create-form input:not([type="checkbox"]) { width: 100%; min-width: 0; min-height: 36px; padding: 7px 9px; border: 1px solid rgba(235,243,235,.16); border-radius: 3px; background: #101b1c; color: #eef2ed; font: 12px "DM Sans", sans-serif; }
+.admin-category-card .today-button, .admin-category-card .primary-button { display: inline-flex; min-height: 36px; align-items: center; justify-content: center; gap: 7px; }
+.admin-category-upload-form { display: grid; gap: 9px; padding-top: 12px; border-top: 1px solid rgba(235,243,235,.1); }
+.admin-category-file-label { display: grid; min-width: 0; justify-items: start; gap: 7px; padding: 12px; border: 1px dashed rgba(167,204,192,.35); border-radius: 3px; background: rgba(167,204,192,.035); color: #dce5df; cursor: pointer; }
+.admin-category-file-label > svg { width: 18px; height: 18px; color: var(--season-accent, #d2b58a); }
+.admin-category-file-label > span { font-size: 11px; font-weight: 600; }
+.admin-category-file-label small { color: #94a49a; font-size: 9px; }
+.admin-category-media-input { width: 100%; min-width: 0; color: #b7c1ba; font-size: 10px; }
+.admin-category-delete-form { display: flex; justify-content: flex-end; }
+.admin-category-delete { display: inline-flex; min-height: 32px; align-items: center; gap: 6px; padding: 0 9px; border: 1px solid rgba(220,125,125,.3); border-radius: 3px; background: transparent; color: #e6a49a; font: inherit; font-size: 10px; cursor: pointer; }
+.admin-category-delete svg { width: 13px; height: 13px; }
+.admin-category-new-card { border-style: dashed; }
+.admin-category-new-card .admin-category-card-heading > svg { color: #82b8a5; }
+.admin-hero-preview { display: block; width: 100%; max-height: 320px; aspect-ratio: 16 / 9; margin: 0; border: 1px solid rgba(235,243,235,.14); border-radius: 3px; background: rgba(255,255,255,.04); object-fit: cover; }
+.admin-hero-preview-empty { display: grid; place-items: center; align-content: center; gap: 10px; color: #93a39a; font-size: 11px; }
+.admin-hero-preview-empty svg { width: 26px; height: 26px; }
+.admin-settings-hero-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 0; }
+.admin-settings-hero-fields > .admin-hero-video-sequence,
+.admin-settings-hero-fields > label:last-child { grid-column: 1 / -1; }
+.admin-settings-hero-fields > .admin-hero-video-sequence { min-height: 54px; align-items: center; padding: 10px 12px; border: 1px solid rgba(235,243,235,.12); border-radius: 3px; background: rgba(255,255,255,.025); }
+.admin-hero-picker { position: fixed; z-index: 230; inset: 0; display: grid; place-items: center; padding: 16px; background: rgba(3,8,8,.82); backdrop-filter: blur(7px); }
+.admin-hero-picker[hidden] { display: none; }
+.admin-hero-picker-panel { display: grid; width: min(1050px, 100%); max-height: min(88vh, 880px); grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; border: 1px solid rgba(200,225,209,.2); border-radius: 5px; background: #101b1c; color: #eef2ed; box-shadow: 0 24px 80px rgba(0,0,0,.5); }
+.admin-hero-picker-panel > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 18px; border-bottom: 1px solid rgba(235,243,235,.12); }
+.admin-hero-picker-panel h2 { margin: 3px 0; font: 600 22px/1.1 "Cormorant Garamond", serif; }
+.admin-hero-picker-panel header p:last-child { margin: 5px 0 0; color: #a7b3ac; font-size: 11px; }
+.admin-hero-picker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); align-content: start; gap: 9px; overflow: auto; padding: 14px; }
+.admin-hero-picker-item { position: relative; overflow: hidden; padding: 0; border: 1px solid rgba(235,243,235,.14); border-radius: 3px; background: #0a1112; cursor: zoom-in; }
+.admin-hero-picker-item img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; opacity: .78; transition: transform .24s ease, opacity .24s ease; }
+.admin-hero-picker-item:hover img, .admin-hero-picker-item:focus-visible img { opacity: 1; transform: scale(1.06); }
+.admin-hero-picker-item > span, .admin-hero-picker-item > svg { position: absolute; right: 7px; bottom: 7px; padding: 4px 6px; border-radius: 2px; background: rgba(5,9,9,.78); color: #fff; font-size: 9px; }
+.admin-hero-picker-item > svg { top: 7px; bottom: auto; width: 15px; height: 15px; }
+.admin-hero-picker-panel > footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-top: 1px solid rgba(235,243,235,.12); color: #a7b3ac; font-size: 10px; }
+.admin-hero-picker-panel > footer nav { display: flex; gap: 12px; }
+.admin-hero-picker-panel > footer a { color: #d8c093; text-decoration: none; }
+.admin-preview-select-hero { justify-self: start; margin-top: 16px; }
+.admin-settings-save-bar { position: sticky; bottom: 10px; z-index: 60; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid rgba(235,243,235,.14); border-radius: 4px; background: rgba(15,27,27,.96); box-shadow: 0 12px 30px rgba(0,0,0,.2); }
+.admin-settings-save-bar > span { color: #9eaaa3; font-size: 10px; }
+html[data-theme="light"] .admin-season-auto { color: #334239; }
+html[data-theme="light"] .admin-category-card { border-color: #d0d7d0; background: #fbfcf8; }
+html[data-theme="light"] .admin-category-card-heading { border-color: #d9dfd8; }
+html[data-theme="light"] .admin-category-card-heading h3 { color: #26362e; }
+html[data-theme="light"] .admin-category-card-heading span,
+html[data-theme="light"] .admin-category-edit-form label,
+html[data-theme="light"] .admin-category-create-form label { color: #66746b; }
+html[data-theme="light"] .admin-category-card .admin-category-edit-form input:not([type="checkbox"]),
+html[data-theme="light"] .admin-category-create-form input:not([type="checkbox"]) { border-color: #c4cec5; background: #fffefa; color: #26362e; }
+html[data-theme="light"] .admin-category-upload-form { border-color: #d9dfd8; }
+html[data-theme="light"] .admin-category-file-label { border-color: #a9beb0; background: #f3f6f0; color: #35463c; }
+html[data-theme="light"] .admin-category-file-label small,
+html[data-theme="light"] .admin-category-media-input { color: #66746b; }
+html[data-theme="light"] .admin-category-auto-order { color: #66746b; }
+html[data-theme="light"] .admin-category-delete { border-color: #d6aaa3; color: #934f43; }
+html[data-theme="light"] .admin-season-auto small, html[data-theme="light"] .admin-site-hero-preview-wrap > p { color: #66746b; }
+html[data-theme="light"] .admin-season-actions { border-color: #d0d7d0; }
+html[data-theme="light"] .admin-season-actions > span { color: #526158; }
+html[data-theme="light"] .admin-settings-save-bar { border-color: #c4cec5; background: rgba(249,250,246,.96); }
+html[data-theme="light"] .admin-settings-save-bar > span { color: #526158; }
+html[data-theme="light"] .admin-hero-picker-panel { border-color: #c4cec5; background: #f9faf6; color: #26362e; }
+html[data-theme="light"] .admin-hero-picker-panel header p:last-child, html[data-theme="light"] .admin-hero-picker-panel > footer { color: #526158; }
+@media (max-width: 760px) { .admin-season-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .admin-site-hero-layout { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .admin-season-card { min-height: 160px; padding: 11px; } .admin-season-actions { align-items: stretch; flex-direction: column; } .admin-season-actions > div { justify-content: flex-end; } .admin-settings-hero-fields { grid-template-columns: 1fr; } .admin-settings-save-bar { align-items: stretch; flex-direction: column; } .admin-settings-save-bar button { justify-content: center; } .admin-hero-picker { padding: 7px; } .admin-hero-picker-panel { max-height: 94vh; } .admin-hero-picker-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; padding: 9px; } }

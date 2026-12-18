@@ -1,0 +1,13 @@
+.access-transition { position: fixed; inset: 0; z-index: 12000; display: grid; place-items: center; padding: 24px; background: #071819; color: #f4f1ec; opacity: 0; visibility: hidden; transition: opacity .32s ease, visibility .32s ease; }
+.access-transition[hidden] { display: none; }
+.access-transition.is-active { opacity: 1; visibility: visible; }
+.access-transition-card { display: grid; width: min(390px, 100%); justify-items: start; gap: 12px; transform: translateY(12px); transition: transform .42s cubic-bezier(.2,.7,.1,1); }
+.access-transition.is-active .access-transition-card { transform: translateY(0); }
+.access-transition-card > img { width: 142px; height: 50px; margin-bottom: 24px; object-fit: contain; object-position: left center; }
+.access-transition-card > .eyebrow { margin: 0; color: #d3b88a; }
+.access-transition-card h2 { margin: 0; color: #f4f1ec; font: 500 36px/1.05 "Cormorant Garamond", Georgia, serif; }
+.access-transition-card > p:last-of-type { margin: 0; color: rgba(244,241,236,.62); font-size: 12px; line-height: 1.6; }
+.access-transition-progress { width: 100%; height: 2px; overflow: hidden; margin-top: 20px; background: rgba(255,255,255,.16); }
+.access-transition-progress span { display: block; width: 100%; height: 100%; background: #d3b88a; transform: scaleX(0); transform-origin: left center; }
+.access-transition.is-active .access-transition-progress span { transform: scaleX(1); transition: transform .72s cubic-bezier(.45,0,.2,1); }
+@media (prefers-reduced-motion: reduce) { .access-transition, .access-transition-card { transition-duration: .01ms; } .access-transition.is-active .access-transition-progress span { transition-duration: .01ms; } }

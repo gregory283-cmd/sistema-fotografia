@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="240" viewBox="0 0 360 240" fill="none">
+  <defs>
+    <linearGradient id="camera-body" x1="48" y1="74" x2="308" y2="211" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#746044"/>
+      <stop offset=".38" stop-color="#3d372e"/>
+      <stop offset="1" stop-color="#171a18"/>
+    </linearGradient>
+    <linearGradient id="camera-top" x1="85" y1="59" x2="270" y2="103" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#d5bd8d"/>
+      <stop offset=".42" stop-color="#806c4d"/>
+      <stop offset="1" stop-color="#413b31"/>
+    </linearGradient>
+    <linearGradient id="leather" x1="60" y1="111" x2="131" y2="196" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#6c4935"/>
+      <stop offset="1" stop-color="#352e27"/>
+    </linearGradient>
+    <radialGradient id="lens-glass" cx="0" cy="0" r="1" gradientTransform="matrix(0 60 -60 0 222 151)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#9bc0b6" stop-opacity=".9"/>
+      <stop offset=".22" stop-color="#385e5d"/>
+      <stop offset=".54" stop-color="#101b20"/>
+      <stop offset=".76" stop-color="#66563b"/>
+      <stop offset="1" stop-color="#171a18"/>
+    </radialGradient>
+    <filter id="camera-shadow" x="8" y="18" width="350" height="234" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="8"/>
+      <feOffset dy="9"/>
+      <feComponentTransfer><feFuncA type="linear" slope=".3"/></feComponentTransfer>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <path d="M77 91C52 72 45 47 56 29c9-15 28-14 40-3l29 28m113 38c27-18 37-45 26-64-8-15-27-15-40-4l-28 25" stroke="#544532" stroke-width="12" stroke-linecap="round"/>
+  <path d="M77 91C52 72 45 47 56 29c9-15 28-14 40-3l29 28m113 38c27-18 37-45 26-64-8-15-27-15-40-4l-28 25" stroke="#d0b886" stroke-opacity=".68" stroke-width="2" stroke-linecap="round"/>
+  <g filter="url(#camera-shadow)">
+    <rect x="34" y="78" width="292" height="134" rx="19" fill="url(#camera-body)" stroke="#d6c092" stroke-opacity=".76" stroke-width="2"/>
+    <path d="M56 78 76 52h57l19 26" fill="url(#camera-top)" stroke="#eadbb9" stroke-opacity=".6" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M61 111h66v77H61z" rx="8" fill="url(#leather)" stroke="#c6a978" stroke-opacity=".45"/>
+    <path d="M70 119v61m9-61v61m9-61v61m9-61v61m9-61v61m9-61v61" stroke="#d1b58d" stroke-opacity=".18" stroke-width="2"/>
+    <rect x="164" y="58" width="68" height="21" rx="5" fill="#302e29" stroke="#d9c596" stroke-opacity=".76" stroke-width="2"/>
+    <path d="M179 62h38v10h-38z" rx="2" fill="#bda477" fill-opacity=".64"/>
+    <rect x="260" y="91" width="43" height="30" rx="5" fill="#c5b88d" stroke="#f1e2bb" stroke-opacity=".8" stroke-width="2"/>
+    <rect x="267" y="97" width="29" height="18" rx="3" fill="#dce4d0" fill-opacity=".85"/>
+    <circle cx="222" cy="149" r="66" fill="#171916" stroke="#d7c18e" stroke-width="4"/>
+    <circle cx="222" cy="149" r="56" fill="#38352e" stroke="#a58d61" stroke-width="3"/>
+    <circle cx="222" cy="149" r="47" fill="url(#lens-glass)" stroke="#e1c98d" stroke-opacity=".78" stroke-width="2"/>
+    <circle cx="222" cy="149" r="31" stroke="#d7c18e" stroke-opacity=".72" stroke-width="2"/>
+    <circle cx="222" cy="149" r="18" fill="#0a1215" stroke="#bca779" stroke-width="2"/>
+    <path d="M202 127c7-8 17-12 28-10" stroke="#e7f2df" stroke-opacity=".75" stroke-width="4" stroke-linecap="round"/>
+    <path d="M186 92h20m32 0h19" stroke="#e5d4ad" stroke-opacity=".74" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="151" cy="99" r="7" fill="#bb4e39" stroke="#f0c48d" stroke-width="2"/>
+    <circle cx="149" cy="99" r="2" fill="#fff1cf"/>
+    <circle cx="284" cy="137" r="3" fill="#dfc78f"/><circle cx="284" cy="151" r="3" fill="#dfc78f"/>
+    <path d="M45 99h10m-10 91h10m258-91h10m-10 91h10" stroke="#e3d3ad" stroke-opacity=".72" stroke-width="2" stroke-linecap="round"/>
+  </g>
+  <path d="M38 207c74 13 206 13 284 0" stroke="#f1dfb8" stroke-opacity=".32" stroke-width="2" stroke-linecap="round"/>
+</svg>

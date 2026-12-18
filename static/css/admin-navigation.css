@@ -1,0 +1,81 @@
+.admin-menu-toggle { display: none; }
+.admin-mobile-header { display: none; }
+.admin-drawer-heading { display: none; }
+.admin-menu-backdrop[hidden] { display: none !important; }
+.admin-season-indicator { display: inline-flex; min-height: 34px; align-items: center; gap: 6px; padding: 0 9px; border: 1px solid rgba(235,243,235,.14); border-radius: 3px; color: var(--season-accent, #d1b58d); font-size: 9px; white-space: nowrap; }
+.admin-season-indicator svg { width: 14px; height: 14px; }
+html[data-theme="light"] .admin-season-indicator { border-color: rgba(37,43,39,.2); }
+@media (max-width: 760px) {
+  #admin-view:not(.hidden) { display: block !important; width: 100%; min-height: 100svh; }
+  #admin-view .admin-mobile-header { position: fixed; inset: 0 0 auto; z-index: 112; display: flex; height: calc(66px + env(safe-area-inset-top)); align-items: center; justify-content: space-between; gap: 12px; padding: max(8px, env(safe-area-inset-top)) 16px 8px; border-bottom: 1px solid rgba(201,224,210,.16); background: rgba(8,20,19,.94); box-shadow: 0 8px 24px rgba(0,0,0,.18); backdrop-filter: blur(20px) saturate(145%); -webkit-backdrop-filter: blur(20px) saturate(145%); }
+  #admin-view .admin-mobile-brand { display: flex; width: min(164px, 48vw); min-width: 0; min-height: 42px; flex: 1 1 auto; align-items: center; overflow: hidden; padding: 0; }
+  #admin-view .admin-mobile-brand .brand-logo { width: min(164px, 48vw); max-height: 40px; }
+  #admin-view .admin-menu-toggle { display: grid; width: 44px; min-width: 44px; height: 44px; flex: 0 0 44px; place-items: center; padding: 0; border: 1px solid rgba(197,220,207,.3); border-radius: 8px; background: rgba(255,255,255,.07); color: #e4eee6; cursor: pointer; transition: transform .22s ease, border-color .22s ease, background .22s ease; }
+  #admin-view .admin-menu-toggle:hover, #admin-view .admin-menu-toggle:focus-visible { border-color: var(--season-accent, #d1b58d); background: rgba(255,255,255,.12); transform: translateY(-1px); }
+  #admin-view .admin-menu-toggle svg { width: 19px; height: 19px; }
+  #admin-view .admin-menu-toggle span { display: none; }
+  #admin-view .admin-menu-backdrop { position: fixed; inset: calc(66px + env(safe-area-inset-top)) 0 0; z-index: 100; display: block; width: 100%; padding: 0; border: 0; background: rgba(3,10,9,.58); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); animation: admin-backdrop-in .28s ease both; }
+  #admin-view .admin-sidebar { position: fixed; inset: calc(66px + env(safe-area-inset-top)) auto 0 0; z-index: 105; display: flex !important; width: min(340px, 88vw); height: auto; max-height: calc(100dvh - 66px - env(safe-area-inset-top)); min-height: 0; align-self: auto; flex-direction: column; justify-content: flex-start; gap: 0; overflow-x: hidden; overflow-y: auto; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); border: 0; border-right: 1px solid rgba(201,224,210,.2); background: linear-gradient(155deg, rgba(13,31,29,.99), rgba(18,28,25,.99) 58%, rgba(15,24,24,.99)); box-shadow: 20px 0 65px rgba(0,0,0,.34); backdrop-filter: blur(24px) saturate(145%); -webkit-backdrop-filter: blur(24px) saturate(145%); transform: translateX(-105%); transition: transform .38s cubic-bezier(.2,.8,.2,1); }
+  #admin-view .admin-sidebar .admin-brand { display: none !important; }
+  #admin-view .admin-drawer-heading { display: flex; min-height: 84px; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; padding: 13px 15px; border: 1px solid rgba(235,243,235,.13); border-radius: 8px; background: linear-gradient(125deg, rgba(255,255,255,.055), rgba(255,255,255,.018)); }
+  #admin-view .admin-drawer-heading p { margin: 0 0 4px; color: var(--season-accent, #d1b58d); font-size: 9px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+  #admin-view .admin-drawer-heading strong { color: #eef2ed; font: 500 23px/1.05 var(--season-display-font, "Cormorant Garamond", Georgia, serif); }
+  #admin-view .admin-drawer-season-mark { position: relative; display: block; width: 74px; height: 58px; flex: 0 0 74px; overflow: hidden; border: 1px solid rgba(209,181,141,.2); border-radius: 8px; background: rgba(209,181,141,.055); }
+  #admin-view .admin-drawer-season-mark img { display: none; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 3px 6px rgba(0,0,0,.2)); }
+  #admin-view .admin-drawer-season-mark img[data-drawer-season-art="classic"] { display: block; }
+  html[data-season="halloween"] #admin-view .admin-drawer-season-mark img[data-drawer-season-art="classic"],
+  html[data-season="christmas"] #admin-view .admin-drawer-season-mark img[data-drawer-season-art="classic"],
+  html[data-season="easter"] #admin-view .admin-drawer-season-mark img[data-drawer-season-art="classic"],
+  html[data-season="amor-amistad"] #admin-view .admin-drawer-season-mark img[data-drawer-season-art="classic"] { display: none; }
+  html[data-season="halloween"] #admin-view .admin-drawer-season-mark img[data-drawer-season-art="halloween"],
+  html[data-season="christmas"] #admin-view .admin-drawer-season-mark img[data-drawer-season-art="christmas"],
+  html[data-season="easter"] #admin-view .admin-drawer-season-mark img[data-drawer-season-art="easter"],
+  html[data-season="amor-amistad"] #admin-view .admin-drawer-season-mark img[data-drawer-season-art="amor-amistad"] { display: block; }
+  #admin-view .admin-sidebar nav { position: static; inset: auto; z-index: auto; display: grid !important; gap: 6px; max-height: none; overflow: visible; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; transform: none; }
+  #admin-view .admin-sidebar nav a { min-height: 48px; gap: 12px; padding: 0 13px; border: 1px solid transparent; border-radius: 6px; color: rgba(242,246,240,.74); font-size: 12px; transition: transform .2s ease, background .2s ease, border-color .2s ease; }
+  #admin-view .admin-sidebar nav a:hover { border-color: rgba(235,243,235,.1); background: rgba(255,255,255,.055); transform: translateX(2px); }
+  #admin-view .admin-sidebar nav a.active { border-left: 3px solid var(--season-accent, #d1b58d); padding-left: 11px; background: rgba(255,255,255,.07); box-shadow: inset 0 0 24px rgba(255,255,255,.025); color: #fff; }
+  #admin-view .admin-sidebar nav a:focus-visible { outline: 2px solid var(--season-accent, #d1b58d); outline-offset: 2px; }
+  #admin-view .admin-sidebar nav svg { width: 18px; height: 18px; color: var(--season-accent, #d1b58d); }
+  #admin-view .admin-sidebar .admin-profile { display: flex !important; gap: 10px; margin-top: auto; padding: 17px 3px 0; border-top: 1px solid rgba(235,243,235,.11); background: transparent; }
+  #admin-view .admin-content { width: 100%; min-width: 0; padding: calc(66px + env(safe-area-inset-top) + 18px) 16px 36px !important; }
+  #admin-view .admin-module-header { align-items: flex-start; gap: 12px; }
+  #admin-view .admin-module-header,
+  #admin-view .admin-content > .admin-header { display: grid; grid-template-columns: minmax(0,1fr); width: 100%; min-width: 0; gap: 12px; }
+  #admin-view .admin-header-actions { display: flex; width: 100%; min-width: 0; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 8px; }
+  #admin-view .admin-header-actions > * { min-width: 0; max-width: 100%; }
+  #admin-view .admin-header-actions > .admin-season-indicator { flex: 1 1 100%; justify-content: flex-start; white-space: normal; }
+  #admin-view .admin-header-actions > .theme-toggle { width: 44px; min-width: 44px; height: 44px; flex: 0 0 44px; margin: 0; }
+  #admin-view .admin-header-actions > .today-button { min-height: 44px; flex: 1 1 132px; justify-content: center; padding-inline: 12px; text-align: center; white-space: normal; }
+  #admin-view .admin-header-actions > a.today-button,
+  #admin-view .admin-header-actions > button.today-button { overflow-wrap: anywhere; }
+  body.admin-menu-open #admin-view .admin-sidebar { transform: translateX(0); }
+  body.admin-menu-open #admin-view .admin-mobile-header { background: rgba(8,20,19,.98); }
+  html[data-season="christmas"] #admin-view .admin-sidebar { border-right-color: rgba(181,77,72,.5); background: linear-gradient(155deg, rgba(14,63,42,.98), rgba(38,28,27,.99) 57%, rgba(14,35,27,.99)); }
+  html[data-season="christmas"] #admin-view .admin-drawer-heading { border-color: rgba(181,77,72,.38); background: linear-gradient(125deg, rgba(35,132,82,.2), rgba(181,77,72,.12) 68%, rgba(215,189,119,.08)); }
+  html[data-season="christmas"] #admin-view .admin-drawer-season-mark { border-color: rgba(215,189,119,.5); background: rgba(35,132,82,.18); color: #d7bd77; box-shadow: 0 0 22px rgba(35,132,82,.13); }
+  html[data-season="christmas"] #admin-view .admin-sidebar nav a.active { border-left-color: #b54d48; background: rgba(35,132,82,.2); }
+  html[data-season="halloween"] #admin-view .admin-sidebar { border-right-color: rgba(229,139,72,.4); background: linear-gradient(155deg, rgba(35,19,23,.99), rgba(23,18,30,.99) 58%, rgba(16,25,23,.99)); }
+  html[data-season="halloween"] #admin-view .admin-drawer-season-mark { border-color: rgba(229,139,72,.48); background: rgba(229,139,72,.1); color: #e9a364; }
+  html[data-season="easter"] #admin-view .admin-sidebar { background: linear-gradient(155deg, rgba(28,48,39,.99), rgba(31,38,33,.99) 60%, rgba(24,34,32,.99)); }
+  html[data-season="easter"] #admin-view .admin-drawer-season-mark { border-color: rgba(213,194,124,.48); background: rgba(125,154,131,.13); color: #d5c27c; }
+  html[data-season="amor-amistad"] #admin-view .admin-sidebar { border-right-color: rgba(233,154,170,.4); background: linear-gradient(155deg, rgba(47,25,37,.99), rgba(32,27,34,.99) 58%, rgba(19,35,29,.99)); }
+  html[data-season="amor-amistad"] #admin-view .admin-drawer-heading { border-color: rgba(233,154,170,.34); background: linear-gradient(125deg, rgba(166,65,98,.18), rgba(120,169,138,.12) 72%, rgba(232,199,125,.08)); }
+  html[data-season="amor-amistad"] #admin-view .admin-drawer-season-mark { border-color: rgba(233,154,170,.38); background: rgba(166,65,98,.1); }
+  html[data-season="amor-amistad"] #admin-view .admin-sidebar nav a.active { border-left-color: #e99aaa; background: rgba(166,65,98,.16); }
+  html[data-theme="light"] #admin-view .admin-mobile-header { border-color: rgba(45,69,55,.16); background: rgba(245,248,241,.96); }
+  html[data-theme="light"] #admin-view .admin-menu-toggle { border-color: rgba(45,69,55,.24); background: rgba(45,69,55,.05); color: #2d4035; }
+  html[data-theme="light"] #admin-view .admin-menu-backdrop { background: rgba(20,29,24,.35); }
+  html[data-theme="light"] #admin-view .admin-sidebar { border-right-color: rgba(45,69,55,.18); background: linear-gradient(155deg, rgba(247,249,244,.99), rgba(235,241,233,.99) 60%, rgba(244,242,233,.99)); box-shadow: 20px 0 65px rgba(20,29,23,.18); }
+  html[data-theme="light"] #admin-view .admin-drawer-heading { border-color: rgba(45,69,55,.14); background: linear-gradient(125deg, rgba(255,255,255,.8), rgba(231,237,228,.8)); }
+  html[data-theme="light"] #admin-view .admin-drawer-heading strong { color: #293a31; }
+  html[data-theme="light"] #admin-view .admin-sidebar nav a { color: #44564c; }
+  html[data-theme="light"] #admin-view .admin-sidebar nav a.active { color: #20382b; }
+  html[data-season="christmas"][data-theme="light"] #admin-view .admin-sidebar { background: linear-gradient(155deg, rgba(235,247,237,.99), rgba(249,241,232,.99) 58%, rgba(240,247,237,.99)); }
+  html[data-season="christmas"][data-theme="light"] #admin-view .admin-drawer-heading { border-color: rgba(181,77,72,.24); background: linear-gradient(125deg, rgba(35,132,82,.11), rgba(181,77,72,.07)); }
+  html[data-season="halloween"][data-theme="light"] #admin-view .admin-sidebar { background: linear-gradient(155deg, rgba(250,239,231,.99), rgba(243,235,243,.99) 58%, rgba(239,242,234,.99)); }
+  html[data-season="easter"][data-theme="light"] #admin-view .admin-sidebar { background: linear-gradient(155deg, rgba(239,247,237,.99), rgba(248,244,226,.99) 60%, rgba(239,244,239,.99)); }
+  html[data-season="amor-amistad"][data-theme="light"] #admin-view .admin-sidebar { background: linear-gradient(155deg, rgba(252,238,240,.99), rgba(245,239,235,.99) 60%, rgba(235,245,237,.99)); }
+}
+@keyframes admin-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #admin-view .admin-sidebar, #admin-view .admin-menu-toggle, #admin-view .admin-sidebar nav a, #admin-view .admin-menu-backdrop { transition: none !important; animation: none !important; } }

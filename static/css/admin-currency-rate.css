@@ -1,0 +1,6 @@
+.admin-currency-rate-section { display: grid; gap: 14px; }
+.admin-currency-rate-section .admin-section-heading { margin-bottom: 0; }
+.admin-currency-rate-section > label { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: var(--text, #f4f1ec); font-size: 13px; font-weight: 600; }
+.admin-currency-rate-section > label > span { color: var(--muted, #a39f99); font-size: 12px; font-weight: 500; }
+.admin-currency-rate-section input[type="number"] { width: min(240px, 100%); min-height: 42px; padding: 8px 11px; border: 1px solid var(--line, rgba(255,255,255,.12)); border-radius: 5px; background: rgba(255,255,255,.035); color: var(--text, #f4f1ec); font: inherit; font-variant-numeric: tabular-nums; }
+.admin-currency-rate-section input[type="number"]:focus { border-color: #8fb8aa; outline: 2px solid rgba(143,184,170,.18); }

@@ -1,0 +1,84 @@
+{% extends 'dashboard/admin_base.html' %}
+{% load static %}
+{% block title %}Portafolio{% endblock %}
+{% block page_heading %}Publicaciones del portafolio{% endblock %}
+{% block header_actions %}<a class="today-button admin-header-action" href="{% url 'instagram-connect' %}"><i data-lucide="instagram"></i><span>{% if instagram_connected %}Reconectar Instagram{% else %}Conectar Instagram{% endif %}</span></a>{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/admin-portfolio.css' %}?v=20261202-3">{% endblock %}
+{% block module_content %}
+  <form id="portfolio-form" method="post" enctype="multipart/form-data" class="admin-portfolio-editor">
+    {% csrf_token %}
+    <input type="hidden" name="posts_page" value="{{ posts_page.number }}">
+    <input type="hidden" name="category_id" value="{{ category_filter }}">
+    {% if saved %}<p class="admin-module-message" role="status">El portafolio se actualizó correctamente.</p>{% endif %}
+
+    <section id="admin-category-section" class="admin-module-section admin-category-section">
+      <header class="admin-section-heading"><div><p class="admin-eyebrow">Biblioteca del portafolio</p><h2>Categorías</h2><p>Abre una categoría para revisar sus publicaciones o clasifica las que siguen sin asignar.</p></div></header>
+      <nav class="admin-portfolio-category-nav" aria-label="Filtrar publicaciones por categoría">
+        <a class="{% if category_filter == 'unassigned' %}active{% endif %}" href="?category_id=unassigned#portfolio-admin-posts"><span>Sin asignar</span><b>{{ unassigned_count }}</b></a>
+        <a class="{% if category_filter == 'all' %}active{% endif %}" href="?category_id=all#portfolio-admin-posts"><span>Todas</span><b>{{ posts_page.paginator.count }}</b></a>
+        {% for category in portfolio_categories %}<a class="{% if selected_category.pk == category.pk %}active{% endif %}" href="?category_id={{ category.pk }}#portfolio-admin-posts"><span>{{ category.name }}</span><b>{{ category.post_count }}</b></a>{% endfor %}
+      </nav>
+    </section>
+
+    <section id="portfolio-admin-posts" class="admin-module-section admin-portfolio-module">
+      <header class="admin-section-heading"><div><p class="admin-eyebrow">{% if selected_category %}{{ selected_category.name }}{% elif category_filter == 'unassigned' %}Pendientes de organizar{% else %}Feed sincronizado{% endif %}</p><h2>Publicaciones de Instagram</h2><p>{% if instagram_connected %}Cuenta de Instagram conectada{% else %}Conecta Instagram para actualizar el portafolio{% endif %}</p></div><span class="admin-post-count">{{ admin_instagram_posts|length }} de {{ posts_page.paginator.count }} · página {{ posts_page.number }} de {{ posts_page.paginator.num_pages }}</span></header>
+      {% if sync_count %}<p class="admin-module-message" role="status">Sincronización completada: {{ sync_count }} publicaciones actualizadas.</p>{% endif %}
+      {% if sync_error %}<p class="admin-form-error" role="alert">No se pudo sincronizar Instagram. Revisa los registros del servidor.</p>{% endif %}
+      <button class="today-button" type="submit" name="portfolio_action" value="sync_instagram"><i data-lucide="refresh-cw"></i><span>Sincronizar Instagram ahora</span></button>
+      {% if assigned_count %}<p class="admin-module-message" role="status">{{ assigned_count }} publicaciones asignadas correctamente.</p>{% endif %}
+      {% if bulk_error == 'selection' %}<p class="admin-form-error" role="alert">Selecciona al menos una publicación.</p>{% elif bulk_error == 'category' %}<p class="admin-form-error" role="alert">La categoría seleccionada ya no está disponible.</p>{% endif %}
+      {% if admin_instagram_posts %}
+        <div class="admin-portfolio-bulk-tools"><label><span>Asignar seleccionadas a</span><select name="target_category_id">{% for category in portfolio_categories %}<option value="{{ category.pk }}"{% if selected_category.pk == category.pk %} selected{% endif %}>{{ category.name }}</option>{% endfor %}<option value="__unassigned__"{% if not selected_category %} selected{% endif %}>Sin asignar</option></select></label><button class="today-button" type="submit" name="portfolio_action" value="assign_selected"><i data-lucide="folder-input"></i><span>Asignar seleccionadas</span></button></div>
+      {% endif %}
+      {{ admin_instagram_posts.management_form }}
+      {% if admin_instagram_posts %}
+        <div class="admin-instagram-grid">
+          {% for form in admin_instagram_posts %}
+            <article class="admin-instagram-post">
+              {{ form.id }}
+              <label class="admin-post-select"><input type="checkbox" name="selected_posts" value="{{ form.instance.pk }}" aria-label="Seleccionar publicación"><span>Seleccionar</span></label>
+              <button class="admin-instagram-image-link" type="button" data-preview-instagram data-media-json="{{ form.instance.pk }}" data-title="{{ form.instance.caption|default:'Publicación de Instagram' }}" data-published="{{ form.instance.published_at|date:'d/m/Y' }}" aria-label="Ver publicación completa">
+                {% if form.instance.local_file and form.instance.media_type == 'VIDEO' %}<video muted playsinline preload="metadata" aria-label="{{ form.instance.caption|default:'Video de portafolio'|truncatechars:100 }}"><source src="{{ form.instance.admin_preview_image_url }}"></video>{% else %}<img src="{{ form.instance.admin_preview_image_url }}" alt="{{ form.instance.caption|default:'Publicación de Instagram'|truncatechars:100 }}" loading="lazy">{% endif %}
+                {% if form.instance.media_items|length > 1 %}<span class="admin-instagram-media-count">{{ form.instance.media_items|length }} medios</span>{% endif %}
+              </button>
+              {{ form.instance.admin_media_items|json_script:form.instance.pk }}
+              <div class="admin-instagram-meta"><time datetime="{{ form.instance.published_at|date:'c' }}">{{ form.instance.published_at|date:"d/m/Y" }}</time><span>{{ form.instance.caption|default:'Publicación de Instagram'|truncatechars:90 }}</span></div>
+              <label class="admin-post-category">{{ form.category.label }}{{ form.category }}</label>
+              <label class="admin-checkbox-label admin-post-visibility">{{ form.is_visible }}Mostrar en el sitio</label>
+              {% for error in form.category.errors %}<small class="admin-form-error">{{ error }}</small>{% endfor %}
+              {% for error in form.is_visible.errors %}<small class="admin-form-error">{{ error }}</small>{% endfor %}
+            </article>
+          {% endfor %}
+        </div>
+        {% for error in admin_instagram_posts.non_form_errors %}<p class="admin-form-error">{{ error }}</p>{% endfor %}
+      {% else %}
+        <div class="admin-portfolio-empty"><i data-lucide="images"></i><h3>Aún no hay publicaciones</h3><p>{% if instagram_connected %}La cuenta está conectada, pero todavía no se han sincronizado publicaciones.{% else %}Conecta la cuenta profesional de Instagram para llenar este portafolio.{% endif %}</p></div>
+      {% endif %}
+      {% if posts_page.paginator.num_pages > 1 %}
+        <nav class="admin-portfolio-pagination" aria-label="Páginas de publicaciones">
+          {% if posts_page.has_previous %}<a href="?category_id={{ category_filter }}&posts_page={{ posts_page.previous_page_number }}#portfolio-admin-posts">Anterior</a>{% else %}<span class="is-disabled">Anterior</span>{% endif %}
+          <span>Página {{ posts_page.number }} de {{ posts_page.paginator.num_pages }}</span>
+          {% if posts_page.has_next %}<a href="?category_id={{ category_filter }}&posts_page={{ posts_page.next_page_number }}#portfolio-admin-posts">Siguiente</a>{% else %}<span class="is-disabled">Siguiente</span>{% endif %}
+        </nav>
+      {% endif %}
+    </section>
+    <div class="admin-portfolio-save-bar"><span>Los cambios de portada, categorías y publicaciones se guardan juntos.</span><button class="today-button" type="submit"><i data-lucide="save"></i><span>Guardar cambios</span></button></div>
+  </form>
+  <div id="admin-instagram-preview" class="admin-instagram-preview-backdrop" hidden role="dialog" aria-modal="true" aria-label="Vista previa de publicación">
+    <section class="admin-instagram-preview-dialog">
+      <div class="admin-instagram-preview-media-column">
+        <div class="admin-instagram-preview-viewer">
+          <button id="admin-instagram-preview-prev" class="admin-instagram-preview-arrow" type="button" aria-label="Medio anterior" hidden><i data-lucide="chevron-left"></i></button>
+          <div class="admin-instagram-preview-stage"><div id="admin-instagram-preview-loading" class="admin-instagram-preview-loading" role="status" aria-live="polite" hidden><span></span><b>Cargando medio…</b></div><img id="admin-instagram-preview-image" alt="" draggable="false"><video id="admin-instagram-preview-video" controls controlsList="nodownload" playsinline preload="metadata" hidden></video></div>
+          <button id="admin-instagram-preview-next" class="admin-instagram-preview-arrow" type="button" aria-label="Medio siguiente" hidden><i data-lucide="chevron-right"></i></button>
+        </div>
+        <footer><span id="admin-instagram-preview-counter" aria-live="polite" hidden></span></footer>
+      </div>
+      <aside class="admin-instagram-preview-details">
+        <header><div><p class="admin-eyebrow">PUBLICACIÓN DE INSTAGRAM</p><time id="admin-instagram-preview-date"></time></div><button id="admin-instagram-preview-close" class="icon-button" type="button" aria-label="Cerrar vista previa"><i data-lucide="x"></i></button></header>
+        <div id="admin-instagram-preview-title" class="admin-instagram-preview-caption"></div>
+      </aside>
+    </section>
+  </div>
+{% endblock %}
+{% block extra_scripts %}<script src="{% static 'js/admin-portfolio.js' %}?v=20261202-2" defer></script>{% endblock %}

@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="240" viewBox="0 0 180 240" fill="none">
+  <defs>
+    <linearGradient id="bough" x1="43" y1="37" x2="139" y2="192" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#32885B"/>
+      <stop offset=".48" stop-color="#17633F"/>
+      <stop offset="1" stop-color="#0A3828"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="40" y1="67" x2="130" y2="165" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#72B785" stop-opacity=".85"/>
+      <stop offset="1" stop-color="#1A6741" stop-opacity=".05"/>
+    </linearGradient>
+    <linearGradient id="trunk" x1="77" y1="180" x2="103" y2="218" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#A66B42"/>
+      <stop offset="1" stop-color="#59351F"/>
+    </linearGradient>
+    <radialGradient id="gold" cx="0" cy="0" r="1" gradientTransform="matrix(0 11 -9 0 0 0)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFF1B6"/>
+      <stop offset=".56" stop-color="#E6BC69"/>
+      <stop offset="1" stop-color="#A66B34"/>
+    </radialGradient>
+    <filter id="soft-glow" x="49" y="0" width="82" height="87" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feGaussianBlur stdDeviation="6"/>
+    </filter>
+  </defs>
+  <ellipse cx="90" cy="218" rx="48" ry="8" fill="#020B07" fill-opacity=".42"/>
+  <path d="M80 27C72 43 65 50 51 60C60 58 67 60 72 66C62 75 49 84 36 96C49 91 60 92 66 98C55 109 40 122 24 137C41 130 57 130 65 136C51 151 35 166 17 183C40 174 61 175 76 182V199H104V182C119 175 140 174 163 183C145 166 129 151 115 136C123 130 139 130 156 137C140 122 125 109 114 98C120 92 131 91 144 96C131 84 118 75 108 66C113 60 120 58 129 60C115 50 108 43 100 27C97 36 93 42 90 46C87 42 83 36 80 27Z" fill="url(#bough)" stroke="#9CC99A" stroke-opacity=".44" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M80 35C75 48 67 54 58 60M72 66C68 75 57 85 43 94M66 99C61 109 48 121 32 134M65 137C57 149 42 164 25 178M100 35C105 48 113 54 122 60M108 66C112 75 123 85 137 94M114 99C119 109 132 121 148 134M115 137C123 149 138 164 155 178" stroke="url(#edge)" stroke-width="2" stroke-linecap="round"/>
+  <path d="M77 181H103V216H77V181Z" fill="url(#trunk)"/>
+  <path d="M90 52C73 68 111 77 90 93C70 109 110 118 90 136C71 152 108 161 90 178" stroke="#F2D27C" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M90 52C73 68 111 77 90 93C70 109 110 118 90 136C71 152 108 161 90 178" stroke="#FFF0B1" stroke-opacity=".62" stroke-width="5" stroke-linecap="round" filter="url(#soft-glow)"/>
+  <g fill="url(#gold)" stroke="#FFF0B1" stroke-opacity=".85" stroke-width="1">
+    <circle cx="68" cy="78" r="5"/><circle cx="111" cy="89" r="4.2"/><circle cx="57" cy="119" r="5.4"/>
+    <circle cx="122" cy="126" r="5"/><circle cx="76" cy="151" r="4.6"/><circle cx="105" cy="165" r="5.2"/>
+    <circle cx="40" cy="165" r="3.6"/><circle cx="140" cy="164" r="3.8"/>
+  </g>
+  <g fill="#C94648" stroke="#F2B1A2" stroke-opacity=".82" stroke-width=".8">
+    <circle cx="106" cy="72" r="3.8"/><circle cx="83" cy="105" r="4.5"/><circle cx="103" cy="141" r="3.6"/><circle cx="62" cy="163" r="3.4"/>
+  </g>
+  <g fill="#F7FAF6" fill-opacity=".9">
+    <circle cx="59" cy="60" r="1.8"/><circle cx="43" cy="95" r="1.5"/><circle cx="32" cy="135" r="1.8"/>
+    <circle cx="155" cy="135" r="1.8"/><circle cx="137" cy="95" r="1.5"/><circle cx="121" cy="60" r="1.8"/>
+  </g>
+  <path d="m90 5 5.1 13.7 14.6.5-11.4 9.1 4 14-12.3-8-12.3 8 4-14-11.4-9.1 14.6-.5L90 5Z" fill="#F5D681" stroke="#FFF1BC" stroke-width="1.6" stroke-linejoin="round"/>
+  <path d="m90 11 2.8 8.3 8.6.3-6.8 5.4 2.4 8.2-7-4.8-7 4.8 2.4-8.2-6.8-5.4 8.6-.3L90 11Z" fill="#FFF2BE" fill-opacity=".9"/>
+</svg>

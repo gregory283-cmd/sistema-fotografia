@@ -1,0 +1,25 @@
+<section class="portfolio-section" id="portfolio">
+  <div class="section-heading"><div><p class="eyebrow"><span></span> Portafolio seleccionado</p><h2>Trabajos recientes</h2></div>
+    <div class="portfolio-filters" aria-label="Filtrar portafolio">
+      <button class="active" data-filter="all">Todos</button>
+      {% for category in portfolio_categories %}<button data-filter="{{ category.slug }}">{{ category.name }}</button>{% empty %}<button data-filter="portrait">Retrato</button><button data-filter="wedding">Bodas</button><button data-filter="fashion">Moda</button>{% endfor %}
+      {% if has_uncategorized_posts %}<button data-filter="uncategorized">Instagram</button>{% endif %}
+    </div>
+  </div>
+  <div class="masonry" id="portfolio-grid">
+    {% if instagram_posts %}
+      {% for post in instagram_posts %}
+        {% include 'catalog/_instagram_post.html' with post=post %}
+      {% endfor %}
+    {% else %}
+      <p class="portfolio-empty">El portafolio estará aquí cuando se sincronicen publicaciones de Instagram.</p>
+    {% endif %}
+  </div>
+  {% if portfolio_posts_page.paginator.num_pages > 1 %}
+    <nav class="portfolio-pagination" aria-label="Páginas del portafolio">
+      {% if portfolio_posts_page.has_previous %}<a href="?portfolio_page={{ portfolio_posts_page.previous_page_number }}#portfolio">Anterior</a>{% else %}<span class="is-disabled">Anterior</span>{% endif %}
+      <span>Página {{ portfolio_posts_page.number }} de {{ portfolio_posts_page.paginator.num_pages }}</span>
+      {% if portfolio_posts_page.has_next %}<a href="?portfolio_page={{ portfolio_posts_page.next_page_number }}#portfolio">Más trabajos</a>{% else %}<span class="is-disabled">Más trabajos</span>{% endif %}
+    </nav>
+  {% endif %}
+</section>

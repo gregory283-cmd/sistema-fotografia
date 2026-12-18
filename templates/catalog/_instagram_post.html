@@ -1,0 +1,6 @@
+<button class="portfolio-item instagram" data-media-json="{{ post.media_json_id }}" data-media-type="{{ post.media_type|lower }}" data-category="{{ post.category.slug|default:'uncategorized' }}" data-title="{{ post.caption|default:'Publicación de Instagram' }}" data-exif="Instagram · {{ post.published_at|date:'d M Y' }}">
+  {% if post.local_file and post.media_type == 'VIDEO' %}<video muted playsinline preload="metadata" aria-label="{{ post.caption|default:'Video de portafolio'|truncatechars:120 }}"><source src="{{ post.preview_image_url }}"></video>{% else %}<img src="{{ post.preview_image_url }}" alt="{{ post.caption|default:'Fotografía de Instagram'|truncatechars:120 }}" loading="lazy" decoding="async" fetchpriority="low">{% endif %}
+  <span class="portfolio-image-fallback" aria-hidden="true">Vista previa temporalmente no disponible</span>
+  <span class="portfolio-caption">{{ post.caption|default:'Ver en Instagram'|truncatechars:72 }}</span>
+</button>
+{{ post.public_media_items|json_script:post.media_json_id }}

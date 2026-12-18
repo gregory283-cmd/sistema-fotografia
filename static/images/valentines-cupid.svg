@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="360" viewBox="0 0 520 360" fill="none">
+  <defs>
+    <linearGradient id="love-heart" x1="72" y1="45" x2="232" y2="225" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#f3b4bd"/><stop offset=".56" stop-color="#cc657b"/><stop offset="1" stop-color="#8d3e60"/>
+    </linearGradient>
+    <linearGradient id="love-ribbon" x1="61" y1="264" x2="475" y2="124" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#d5bd85" stop-opacity=".08"/><stop offset=".48" stop-color="#e7c98a" stop-opacity=".58"/><stop offset="1" stop-color="#d5bd85" stop-opacity=".06"/>
+    </linearGradient>
+    <linearGradient id="love-cloth" x1="319" y1="177" x2="388" y2="306" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#e9d8bd"/><stop offset="1" stop-color="#a9947d"/>
+    </linearGradient>
+    <filter id="love-shadow" x="0" y="0" width="520" height="360" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="5"/><feOffset dy="5"/><feComponentTransfer><feFuncA type="linear" slope=".22"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <path d="M22 248c105-78 196-124 284-130 68-5 130 19 192 73" stroke="url(#love-ribbon)" stroke-width="2"/>
+  <path d="M38 278c93-53 182-79 265-76 70 3 126 22 183 57" stroke="url(#love-ribbon)" stroke-width="1.5"/>
+  <g opacity=".14" fill="#e6b4a1">
+    <path d="M80 80c-26-31-68 1-37 34l39 39 38-41c29-35-15-62-40-32Z"/>
+    <path d="M426 45c-18-22-49 1-27 25l28 28 27-29c21-25-10-44-28-24Z"/>
+    <path d="M452 238c-14-17-37 1-20 19l21 21 20-22c16-19-8-34-21-18Z"/>
+  </g>
+  <g filter="url(#love-shadow)">
+    <path d="M99 130c-38-44-99 4-55 54l58 57 57-60c43-50-19-94-60-51Z" fill="url(#love-heart)" fill-opacity=".86" stroke="#f1d2c2" stroke-opacity=".68" stroke-width="2"/>
+    <path d="M103 145c-20-20-42-9-40 8 2 11 13 17 26 15" stroke="#fff0dd" stroke-opacity=".55" stroke-width="3" stroke-linecap="round"/>
+  </g>
+  <g stroke="#8eaa8b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity=".88">
+    <path d="M68 283c28-35 57-56 91-73m-65 53c-16-2-29-10-37-23 18-3 34 1 45 13m-20 27c-12 9-27 12-42 7 11-14 25-21 41-20m48-40c-2-17 3-32 16-43 5 17 2 32-10 45"/>
+    <path d="M418 286c-17-26-38-43-64-58m49 44c14-1 25-8 32-19-15-2-27 2-36 13m15 22c11 7 23 9 35 4-9-12-20-17-33-16"/>
+  </g>
+  <g filter="url(#love-shadow)">
+    <path d="M301 139c-18-24-17-51 1-65 18 2 30 18 29 38 11-19 31-26 46-17 1 22-13 39-35 45 23-3 42 7 43 23-16 14-38 13-57-1 10 20 8 40-7 52-17-9-22-28-12-49-19 16-40 17-52 3 5-18 24-29 47-29-21-8-32-25-27-41 19-5 38 6 50 26" fill="#e7d8c2" stroke="#fff1dc" stroke-opacity=".72" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="322" cy="131" r="3" fill="#d5b98b"/>
+    <path d="M323 156c-4 11-12 17-23 19" stroke="#b97778" stroke-width="2.5" stroke-linecap="round"/>
+    <circle cx="324" cy="98" r="17" fill="#d7b18e" stroke="#f2d5b2" stroke-width="2"/>
+    <path d="M307 99c1-19 15-30 30-26 8 3 13 10 14 19-8-1-14-6-17-13-3 9-13 16-27 20Z" fill="#51413d"/>
+    <path d="M315 117c-7 8-12 19-13 32-14 5-25 16-29 31 16 7 29 7 42 0 6 20 20 34 40 39 17-18 22-39 14-62-5-15-16-27-31-34-7-4-15-6-23-6Z" fill="url(#love-cloth)" stroke="#f5e8d2" stroke-opacity=".76" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M304 151c-13 0-25 5-34 15m55 1c15 8 26 19 34 34m-39-22c-4 21-1 40 10 58m-35-61c-9 12-14 24-15 38" stroke="#d7b18e" stroke-width="8" stroke-linecap="round"/>
+    <path d="M319 207c-7 16-18 28-33 38m52-31c8 17 10 33 4 48" stroke="#d7b18e" stroke-width="10" stroke-linecap="round"/>
+    <path d="M297 244c-14 7-25 17-34 30m78-10c15 2 27 9 36 21" stroke="#d7b18e" stroke-width="7" stroke-linecap="round"/>
+    <path d="M272 194c-17-10-31-26-40-48m-1 0c-1 26 11 49 34 67" stroke="#e9d5b7" stroke-width="3" stroke-linecap="round"/>
+    <path d="M232 145c-4-17 0-35 12-50m-12 50c-12-12-20-28-21-46" stroke="#d5bd85" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M218 98c7 5 13 8 19 10m7-13c-2 7-5 13-9 18" stroke="#d5bd85" stroke-width="2" stroke-linecap="round"/>
+  </g>
+  <path d="M181 111 278 158m-100-55 13 2-7 10m105 29-8-3 5-8" stroke="#e9cf91" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="m157 91 5 12 13 1-10 8 3 13-11-7-11 7 3-13-10-8 13-1 5-12Z" fill="#ead29a" fill-opacity=".82"/>
+  <circle cx="209" cy="66" r="2.5" fill="#f1d7a2"/><circle cx="394" cy="108" r="2" fill="#f1d7a2"/><circle cx="116" cy="55" r="2" fill="#f1d7a2"/>
+</svg>

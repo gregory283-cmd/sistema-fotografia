@@ -1,0 +1,3079 @@
+import json
+import re
+import sqlite3
+import tempfile
+from datetime import date, timedelta
+from io import BytesIO, StringIO
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+from urllib.parse import parse_qs, urlparse
+
+from django.contrib.auth import get_user_model
+from django.contrib.auth.hashers import make_password
+from django.core.exceptions import ImproperlyConfigured
+from django.core.management import call_command
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.files.storage import FileSystemStorage
+from django.core.cache import cache
+from django.core import mail
+from django.test import Client as HttpClient, TestCase, override_settings
+from django.utils import timezone
+from cryptography.fernet import Fernet
+from PIL import Image
+
+from apps.accounts.models import AdminPasskey, Client, CodigoVerificacionWhatsApp, EmailVerification, RateLimitBucket, StaffAccount
+from apps.accounts.services.whatsapp_service import enviar_otp_whatsapp
+from apps.bookings.models import Appointment, AppointmentAuditLog, AvailabilityBlock, NotificationDelivery, Payment, SlotLock
+from apps.bookings.notifications import enqueue_notification, process_due_notifications, schedule_appointment_reminders
+from apps.bookings.services import public_slots
+from apps.catalog.instagram import sync_instagram_media
+from apps.catalog.forms import PortfolioSettingsForm
+from apps.catalog.models import (
+    AddOn,
+    InstagramAccessToken,
+    InstagramMedia,
+    PortfolioCategory,
+    PortfolioSettings,
+    Service,
+)
+from apps.catalog.seasons import active_season
+from apps.galleries.models import Gallery, GalleryImage
+from apps.galleries.storage import PrivateGalleryStorage
+
+
+@override_settings(
+    SEASON_MULTIPLIER=1.0,
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    DEFAULT_FROM_EMAIL="reservas@example.com",
+)
+class BookingApiTests(TestCase):
+    def setUp(self):
+        self.client = HttpClient()
+        cache.clear()
+        self.gallery_storage = GalleryImage._meta.get_field("storage_key").storage
+        self.gallery_storage_temp = tempfile.TemporaryDirectory()
+        original_gallery_backend = self.gallery_storage.backend
+        self.gallery_storage.backend = FileSystemStorage(location=self.gallery_storage_temp.name)
+        self.addCleanup(self.gallery_storage_temp.cleanup)
+        self.addCleanup(setattr, self.gallery_storage, "backend", original_gallery_backend)
+        get_user_model().objects.create_superuser(
+            username="admin",
+            email="admin@example.com",
+            password="admin-password",
+        )
+        login = self.post_json("/api/v1/admin/login", {
+            "username": "admin", "password": "admin-password"
+        })
+        self.assertEqual(login.status_code, 200)
+        self.admin_headers = {}
+
+    def test_admin_navigation_switch_is_only_shown_to_admins(self):
+        admin_home = self.client.get("/")
+        self.assertContains(admin_home, 'aria-label="Volver al panel administrativo"')
+        self.assertContains(admin_home, 'href="/gestion/resumen/"')
+
+        admin_dashboard = self.client.get("/gestion/resumen/")
+        self.assertContains(admin_dashboard, 'aria-label="Volver al sitio web"')
+        self.assertContains(admin_dashboard, 'href="/"')
+        admin_dashboard_html = admin_dashboard.content.decode()
+        self.assertLess(admin_dashboard_html.index('id="admin-logout"'), admin_dashboard_html.index("data-season-indicator"))
+        self.assertLess(admin_dashboard_html.index("data-season-indicator"), admin_dashboard_html.index("data-theme-toggle"))
+        self.assertContains(self.client.get("/gestion/agenda/"), 'aria-label="Volver al sitio web"')
+
+        self.client.logout()
+        self.assertNotContains(self.client.get("/"), 'aria-label="Volver al panel administrativo"')
+
+        client_user = get_user_model().objects.create_user(
+            username="ordinary-client", password="client-password"
+        )
+        self.client.force_login(client_user)
+        self.assertNotContains(self.client.get("/"), 'aria-label="Volver al panel administrativo"')
+
+    def payload(self, **overrides):
+        values = {
+            "date": (timezone.localdate() + timedelta(days=4)).isoformat(),
+            "timeSlot": "14:00",
+            "location": "studio",
+            "client": {
+                "name": "Persona de prueba",
+                "email": "person@example.com",
+                "phone": "+584121234567",
+                "cedula": "V12345678",
+            },
+            "pricing": {"serviceId": "wedding", "selectedHours": 4, "addonIds": ["makeup", "drone"]},
+        }
+        values.update(overrides)
+        return values
+
+    def post_json(self, path, payload, **extra):
+        return self.client.post(path, data=json.dumps(payload), content_type="application/json", **extra)
+
+    def email_verification_token(self, email):
+        phone = "+584121234567"
+        sent = self.post_json("/api/v1/email-verification/send", {"email": email, "phone": phone})
+        self.assertEqual(sent.status_code, 200)
+        code = re.search(r"\b\d{6}\b", mail.outbox[-1].body).group()
+        verified = self.post_json("/api/v1/email-verification/verify", {"email": email, "phone": phone, "code": code})
+        self.assertEqual(verified.status_code, 200)
+        return verified.json()["verificationToken"]
+
+    def whatsapp_verification_token(self, phone="+584121234567", cedula="V12345678"):
+        sent = self.post_json("/api/v1/whatsapp-verification/send", {"phone": phone, "cedula": cedula})
+        self.assertEqual(sent.status_code, 200)
+        code = sent.json()["testCode"]
+        verified = self.post_json("/api/v1/whatsapp-verification/verify", {
+            "phone": phone, "cedula": cedula, "code": code
+        })
+        self.assertEqual(verified.status_code, 200)
+        return verified.json()["verificationToken"]
+
+    def submit_payment_proof(
+        self, reservation, reference, amount="19.500,50", sender_phone="+584121234567", verification_token=None
+    ):
+        if verification_token is None:
+            verification_token = self.email_verification_token(reservation["client"]["email"])
+        return self.client.post("/api/v1/payments/submit", {
+            "reservation": json.dumps(reservation),
+            "verificationToken": verification_token,
+            "reference": reference,
+            "amount": amount,
+            "senderPhone": sender_phone,
+            "senderBank": "0105 - Banco Mercantil",
+            "evidence": SimpleUploadedFile(
+                "capture.png", b"\x89PNG\r\n\x1a\nproof", content_type="image/png"
+            ),
+        })
+
+    def test_email_verification_code_is_required_and_single_use(self):
+        phone = "+584121234567"
+        sent = self.post_json("/api/v1/email-verification/send", {"email": "person@example.com", "phone": phone})
+        self.assertEqual(sent.status_code, 200)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["person@example.com"])
+        code = re.search(r"\b\d{6}\b", mail.outbox[0].body).group()
+        html_message = mail.outbox[0].alternatives[0][0]
+        self.assertIn(f">{code}</div>", html_message)
+        self.assertIn("EUSNOLIA FOTOGRAFÍA", html_message)
+        self.assertIn("Hola,", mail.outbox[0].body)
+        self.assertIn("Hola,", html_message)
+        self.assertNotIn("Volver a la página para verificar", html_message)
+        self.assertNotIn("<a ", html_message)
+
+        invalid = self.post_json("/api/v1/email-verification/verify", {
+            "email": "person@example.com", "phone": phone, "code": "000000" if code != "000000" else "111111"
+        })
+        self.assertEqual(invalid.status_code, 400)
+        verified = self.post_json("/api/v1/email-verification/verify", {
+            "email": "person@example.com", "phone": phone, "code": code
+        })
+        self.assertEqual(verified.status_code, 200)
+        self.assertTrue(verified.json()["verificationToken"])
+        self.assertNotIn(code, json.dumps(verified.json()))
+
+        reused = self.post_json("/api/v1/email-verification/verify", {
+            "email": "person@example.com", "phone": phone, "code": code
+        })
+        self.assertEqual(reused.status_code, 400)
+
+    def test_booking_email_verification_requires_a_valid_phone(self):
+        missing_phone = self.post_json("/api/v1/email-verification/send", {"email": "person@example.com"})
+        invalid_phone = self.post_json("/api/v1/email-verification/send", {
+            "email": "person@example.com", "phone": "not-a-phone"
+        })
+        self.assertEqual(missing_phone.status_code, 400)
+        self.assertEqual(invalid_phone.status_code, 400)
+
+        sent = self.post_json("/api/v1/email-verification/send", {
+            "email": "person@example.com", "phone": "+584121234567"
+        })
+        code = re.search(r"\b\d{6}\b", mail.outbox[-1].body).group()
+        missing_phone_verification = self.post_json("/api/v1/email-verification/verify", {
+            "email": "person@example.com", "code": code
+        })
+        self.assertEqual(sent.status_code, 200)
+        self.assertEqual(missing_phone_verification.status_code, 400)
+
+    @override_settings(DEBUG=True)
+    def test_cash_booking_requires_email_and_whatsapp_verification_and_waits_for_approval(self):
+        reservation = self.payload(client={
+            "name": "Cliente en efectivo",
+            "email": "cash-booking@example.com",
+            "phone": "+584121234567",
+            "cedula": "V12345678",
+            "notificationConsent": {"email": False, "whatsapp": False},
+        })
+        missing_token = self.post_json("/api/v1/bookings/cash", {"reservation": reservation})
+        self.assertEqual(missing_token.status_code, 403)
+
+        verification_token = self.email_verification_token(reservation["client"]["email"])
+        missing_whatsapp = self.post_json("/api/v1/bookings/cash", {
+            "reservation": reservation,
+            "verificationToken": verification_token,
+        })
+        self.assertEqual(missing_whatsapp.status_code, 403)
+        whatsapp_token = self.whatsapp_verification_token()
+        response = self.post_json("/api/v1/bookings/cash", {
+            "reservation": reservation,
+            "verificationToken": verification_token,
+            "whatsappVerificationToken": whatsapp_token,
+        })
+
+        self.assertEqual(response.status_code, 201)
+        result = response.json()
+        appointment = Appointment.objects.get(pk=result["appointment"]["id"])
+        self.assertEqual(appointment.status, Appointment.Status.PENDING_APPROVAL)
+        self.assertTrue(appointment.cash_due_at_session)
+        self.assertTrue(result["appointment"]["cashDueAtSession"])
+        self.assertGreater(appointment.expires_at, timezone.now())
+        self.assertEqual(appointment.deposit_amount, 0)
+        self.assertEqual(appointment.balance_due, appointment.total_amount)
+        self.assertFalse(Payment.objects.filter(appointment=appointment).exists())
+        self.assertTrue(SlotLock.objects.filter(appointment=appointment).exists())
+        self.assertNotIn("copPerUsd", result)
+        self.assertEqual(result["totalCop"], appointment.total_amount * 3500)
+        self.assertIsNotNone(EmailVerification.objects.get(email=reservation["client"]["email"]).consumed_at)
+        client = Client.objects.get(email=reservation["client"]["email"])
+        self.assertTrue(client.whatsapp_verificado)
+        self.assertEqual(client.cedula, "V12345678")
+        self.assertEqual(client.telefono_whatsapp, "+584121234567")
+
+    @override_settings(DEBUG=True)
+    def test_whatsapp_otp_expires_after_three_failed_attempts(self):
+        sent = self.post_json("/api/v1/whatsapp-verification/send", {
+            "phone": "+584121234567", "cedula": "V12345678"
+        })
+        self.assertEqual(sent.status_code, 200)
+        code = sent.json()["testCode"]
+        for _attempt in range(3):
+            invalid = self.post_json("/api/v1/whatsapp-verification/verify", {
+                "phone": "+584121234567", "cedula": "V12345678", "code": "000000" if code != "000000" else "111111"
+            })
+            self.assertEqual(invalid.status_code, 400)
+        challenge = CodigoVerificacionWhatsApp.objects.get(telefono="+584121234567")
+        self.assertEqual(challenge.intentos_fallidos, 3)
+        rejected = self.post_json("/api/v1/whatsapp-verification/verify", {
+            "phone": "+584121234567", "cedula": "V12345678", "code": code
+        })
+        self.assertEqual(rejected.status_code, 400)
+
+    @override_settings(
+        DEBUG=False,
+        WHATSAPP_ACCESS_TOKEN="meta-test-token",
+        WHATSAPP_PHONE_NUMBER_ID="1234567890",
+        WHATSAPP_API_VERSION="v23.0",
+        WHATSAPP_OTP_TEMPLATE_NAME="verification_code",
+        WHATSAPP_OTP_TEMPLATE_LANGUAGE="es",
+        WHATSAPP_OTP_SIMULATE=False,
+    )
+    @patch("apps.accounts.services.whatsapp_service.requests.post")
+    def test_whatsapp_otp_uses_meta_cloud_api_authentication_template(self, post_request):
+        post_request.return_value = MagicMock(status_code=200)
+        result = enviar_otp_whatsapp("+584121234567", "135790")
+
+        self.assertEqual(result, {"sent": True, "simulated": False})
+        post_request.assert_called_once()
+        url = post_request.call_args.args[0]
+        request = post_request.call_args.kwargs
+        self.assertEqual(url, "https://graph.facebook.com/v23.0/1234567890/messages")
+        self.assertEqual(request["headers"]["Authorization"], "Bearer meta-test-token")
+        self.assertEqual(request["json"]["to"], "584121234567")
+        components = request["json"]["template"]["components"]
+        self.assertEqual(components[0]["parameters"][0]["text"], "135790")
+        self.assertEqual(components[1]["parameters"][0]["text"], "135790")
+
+    def test_cash_receipt_records_currency_and_exchange_snapshot(self):
+        appointment = Appointment.objects.create(
+            client=Client.objects.create(name="Pago efectivo", email="cash-receipt@example.com"),
+            service=Service.objects.get(pk="portrait"),
+            date=timezone.localdate() + timedelta(days=2),
+            time_slot="14:00",
+            selected_hours=1,
+            status=Appointment.Status.CONFIRMED,
+            total_amount=150,
+            deposit_amount=0,
+            balance_due=150,
+            cash_due_at_session=True,
+        )
+        payment = Payment.objects.create(
+            appointment=appointment,
+            amount=150,
+            payment_method="cash",
+            status=Payment.Status.CASH_PENDING,
+        )
+        response = self.post_json(
+            f"/api/v1/admin/payments/{payment.id}/cash-received",
+            {"currency": "COP"},
+        )
+        self.assertEqual(response.status_code, 200)
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, Payment.Status.CASH_PAID)
+        self.assertEqual(payment.received_currency, "COP")
+        self.assertEqual(payment.received_amount, 525000)
+        self.assertEqual(payment.cop_rate_applied, 3500)
+        self.assertEqual(payment.amount_cop, 525000)
+
+    def test_no_show_increments_strikes_and_blocks_after_repeat(self):
+        client = Client.objects.create(name="Cliente ausente", email="no-show@example.com")
+        appointments = [Appointment.objects.create(
+            client=client,
+            service=Service.objects.get(pk="portrait"),
+            date=timezone.localdate() - timedelta(days=day),
+            time_slot="14:00",
+            selected_hours=1,
+            status=Appointment.Status.CONFIRMED,
+            total_amount=150,
+            deposit_amount=0,
+            balance_due=150,
+        ) for day in (2, 1)]
+        for appointment in appointments:
+            response = self.client.patch(
+                f"/api/v1/admin/appointments/{appointment.id}/status",
+                data=json.dumps({"status": "NO_SHOW"}),
+                content_type="application/json",
+            )
+            self.assertEqual(response.status_code, 200)
+        client.refresh_from_db()
+        self.assertEqual(client.strikes_inasistencia, 2)
+        self.assertTrue(client.bloqueado_reservas)
+
+    @override_settings(OTP_SEND_MAX_PER_EMAIL=1)
+    def test_email_code_sends_are_throttled_and_rate_limit_keys_are_hashed(self):
+        email = "rate-limited@example.com"
+        first = self.post_json("/api/v1/email-verification/send", {"email": email, "phone": "+584121234567"})
+        second = self.post_json("/api/v1/email-verification/send", {"email": email, "phone": "+584121234567"})
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(second.status_code, 429)
+        self.assertIn("Retry-After", second)
+        self.assertFalse(RateLimitBucket.objects.filter(key_hash__contains=email).exists())
+
+    @override_settings(GALLERY_PIN_MAX_PER_GALLERY=2, GALLERY_PIN_MAX_PER_IP=20)
+    def test_gallery_pin_is_throttled_after_configured_failures(self):
+        appointment = Appointment.objects.create(
+            client=Client.objects.create(name="PIN protegido", email="gallery-throttle@example.com"),
+            service=Service.objects.get(pk="portrait"),
+            date=timezone.localdate() + timedelta(days=4),
+            time_slot="14:00",
+            selected_hours=1,
+            status=Appointment.Status.CONFIRMED,
+            total_amount=150,
+            deposit_amount=45,
+            balance_due=105,
+        )
+        created = self.post_json("/api/v1/admin/galleries/create", {
+            "appointmentId": str(appointment.id),
+            "imageKeys": [],
+        })
+        self.assertEqual(created.status_code, 201)
+        payload = {"galleryId": created.json()["gallery"]["id"], "pin": "0000"}
+
+        self.assertEqual(self.post_json("/api/v1/gallery/access", payload).status_code, 403)
+        self.assertEqual(self.post_json("/api/v1/gallery/access", payload).status_code, 403)
+        blocked = self.post_json("/api/v1/gallery/access", payload)
+        self.assertEqual(blocked.status_code, 429)
+        self.assertIn("Retry-After", blocked)
+
+    def test_booking_notifications_follow_channel_consent_and_status_events(self):
+        reservation = self.payload()
+        reservation["client"]["notificationConsent"] = {"email": True, "whatsapp": False}
+        proof = self.submit_payment_proof(reservation, "77770001")
+        self.assertEqual(proof.status_code, 201)
+
+        client_record = Client.objects.get(email=reservation["client"]["email"])
+        self.assertIsNotNone(client_record.email_notifications_consented_at)
+        self.assertIsNone(client_record.whatsapp_notifications_consented_at)
+        receipt = NotificationDelivery.objects.get(
+            channel=NotificationDelivery.Channel.EMAIL,
+            event_type="booking_received",
+        )
+        self.assertEqual(receipt.event_type, "booking_received")
+        self.assertIsNotNone(receipt.consent_recorded_at)
+        self.assertEqual(
+            NotificationDelivery.objects.get(event_type="deposit_due").status,
+            NotificationDelivery.Status.CANCELLED,
+        )
+        self.assertFalse(NotificationDelivery.objects.filter(channel=NotificationDelivery.Channel.WHATSAPP).exists())
+
+        with patch("apps.bookings.notifications.send_mail", return_value=1):
+            self.assertEqual(process_due_notifications(), 1)
+        receipt.refresh_from_db()
+        self.assertEqual(receipt.status, NotificationDelivery.Status.SENT)
+
+        payment_id = proof.json()["paymentId"]
+        approved = self.post_json(
+            f"/api/v1/admin/payments/{payment_id}/review", {"decision": "approve"}, **self.admin_headers
+        )
+        self.assertEqual(approved.status_code, 200)
+        self.assertTrue(NotificationDelivery.objects.filter(event_type="payment_approved").exists())
+        self.assertTrue(NotificationDelivery.objects.filter(event_type="reminder_48h").exists())
+
+        appointment_id = proof.json()["appointment"]["id"]
+        cancelled = self.client.patch(
+            f"/api/v1/admin/appointments/{appointment_id}/status",
+            data=json.dumps({"status": Appointment.Status.CANCELLED}),
+            content_type="application/json",
+            **self.admin_headers,
+        )
+        self.assertEqual(cancelled.status_code, 200)
+        self.assertTrue(NotificationDelivery.objects.filter(event_type="booking_cancelled").exists())
+        self.assertEqual(
+            NotificationDelivery.objects.get(event_type="payment_approved").status,
+            NotificationDelivery.Status.CANCELLED,
+        )
+        self.assertFalse(NotificationDelivery.objects.filter(
+            event_type__in=["reminder_7d", "reminder_48h", "reminder_24h", "reminder_same_day"],
+            status=NotificationDelivery.Status.QUEUED,
+        ).exists())
+
+    @override_settings(NOTIFICATIONS_SYNC=True)
+    def test_synchronous_notifications_run_after_commit_without_blocking_on_failure(self):
+        client_record = Client.objects.create(
+            name="Cliente síncrono",
+            email="sync-notification@example.com",
+            email_notifications_consented_at=timezone.now(),
+        )
+        appointment = Appointment.objects.create(
+            client=client_record,
+            service=Service.objects.get(pk="portrait"),
+            date=timezone.localdate() + timedelta(days=4),
+            time_slot="14:00",
+            selected_hours=1,
+            status=Appointment.Status.CONFIRMED,
+            total_amount=150,
+            deposit_amount=45,
+            balance_due=105,
+        )
+
+        with patch(
+            "apps.bookings.notifications.process_due_notifications",
+            side_effect=RuntimeError("fallo externo simulado"),
+        ) as process_due:
+            with self.captureOnCommitCallbacks(execute=True) as callbacks:
+                deliveries = enqueue_notification(appointment, "booking_confirmed", "sync-test")
+
+        self.assertEqual(len(callbacks), 1)
+        process_due.assert_called_once_with(
+            limit=1,
+            delivery_ids=(deliveries[0].pk,),
+            reconcile=False,
+        )
+
+    @override_settings(
+        BOOKING_ALERT_EMAIL="studio@example.com",
+        BOOKING_ALERT_WHATSAPP="+584120000000",
+        WHATSAPP_ACCESS_TOKEN="test-token",
+        WHATSAPP_PHONE_NUMBER_ID="test-phone-number-id",
+    )
+    def test_booking_receipt_alerts_studio_on_configured_channels_without_client_consent(self):
+        reservation = self.payload()
+        reservation["client"]["notificationConsent"] = {"email": False, "whatsapp": False}
+        response = self.submit_payment_proof(reservation, "77770011")
+        self.assertEqual(response.status_code, 201)
+
+        alerts = NotificationDelivery.objects.filter(event_type="studio_booking_received")
+        self.assertEqual(alerts.count(), 2)
+        email_alert = alerts.get(channel=NotificationDelivery.Channel.EMAIL)
+        whatsapp_alert = alerts.get(channel=NotificationDelivery.Channel.WHATSAPP)
+        self.assertEqual(email_alert.recipient, "studio@example.com")
+        self.assertEqual(whatsapp_alert.recipient, "+584120000000")
+        self.assertIsNone(email_alert.consent_recorded_at)
+        self.assertIn(reservation["client"]["email"], email_alert.payload["clientEmail"])
+
+        with patch("apps.bookings.notifications.send_mail", return_value=1) as send_mail:
+            self.assertEqual(process_due_notifications(limit=1), 1)
+        send_mail.assert_called_once()
+        email_alert.refresh_from_db()
+        self.assertEqual(email_alert.status, NotificationDelivery.Status.SENT)
+        response = MagicMock()
+        response.__enter__.return_value.status = 200
+        with patch("apps.bookings.notifications.urlopen", return_value=response) as urlopen:
+            self.assertEqual(process_due_notifications(limit=1), 1)
+        whatsapp_delivery = NotificationDelivery.objects.get(channel=NotificationDelivery.Channel.WHATSAPP)
+        self.assertEqual(whatsapp_delivery.status, NotificationDelivery.Status.SENT)
+        request_payload = json.loads(urlopen.call_args.args[0].data)
+        parameters = request_payload["template"]["components"][0]["parameters"]
+        self.assertEqual(parameters[0]["text"], "Equipo Eusnolia")
+        self.assertIn(reservation["client"]["name"], parameters[1]["text"])
+
+    def test_outbox_deduplicates_repeated_event_enqueues(self):
+        client_record = Client.objects.create(
+            name="Cliente idempotente",
+            email="idempotency@example.com",
+            email_notifications_consented_at=timezone.now(),
+        )
+        appointment = Appointment.objects.create(
+            client=client_record,
+            service=Service.objects.get(pk="portrait"),
+            date=timezone.localdate() + timedelta(days=4),
+            time_slot="14:00",
+            selected_hours=1,
+            status=Appointment.Status.CONFIRMED,
+            total_amount=150,
+            deposit_amount=45,
+            balance_due=105,
+        )
+
+        enqueue_notification(appointment, "booking_confirmed", "duplicate-confirmation")
+        enqueue_notification(appointment, "booking_confirmed", "duplicate-confirmation")
+        self.assertEqual(NotificationDelivery.objects.filter(
+            appointment=appointment,
+            event_type="booking_confirmed",
+            channel=NotificationDelivery.Channel.EMAIL,
+        ).count(), 1)
+
+    def test_whatsapp_worker_uses_configured_approved_template(self):
+        reservation = self.payload()
+        reservation["client"]["notificationConsent"] = {"email": False, "whatsapp": True}
+        proof = self.submit_payment_proof(reservation, "77770002")
+        self.assertEqual(proof.status_code, 201)
+        response = MagicMock()
+        response.__enter__.return_value.status = 200
+
+        with override_settings(
+            WHATSAPP_ACCESS_TOKEN="test-token",
+            WHATSAPP_PHONE_NUMBER_ID="phone-number-id",
+            WHATSAPP_TEMPLATE_NAME="appointment_update",
+            WHATSAPP_TEMPLATE_LANGUAGE="es",
+        ), patch("apps.bookings.notifications.urlopen", return_value=response) as urlopen_mock:
+            self.assertEqual(process_due_notifications(), 1)
+
+        delivery = NotificationDelivery.objects.get(
+            channel=NotificationDelivery.Channel.WHATSAPP,
+            event_type="booking_received",
+        )
+        self.assertEqual(delivery.status, NotificationDelivery.Status.SENT)
+        request = urlopen_mock.call_args.args[0]
+        message = json.loads(request.data)
+        self.assertEqual(message["type"], "template")
+        self.assertEqual(message["template"]["name"], "appointment_update")
+        self.assertEqual(len(message["template"]["components"][0]["parameters"]), 4)
+
+    @override_settings(NOTIFICATION_MAX_ATTEMPTS=2)
+    def test_notification_worker_retries_and_persists_terminal_error(self):
+        reservation = self.payload()
+        reservation["client"]["notificationConsent"] = {"email": True, "whatsapp": False}
+        proof = self.submit_payment_proof(reservation, "77770003")
+        self.assertEqual(proof.status_code, 201)
+        delivery = NotificationDelivery.objects.get(
+            channel=NotificationDelivery.Channel.EMAIL,
+            event_type="booking_received",
+        )
+
+        with patch("apps.bookings.notifications.send_mail", side_effect=RuntimeError("SMTP unavailable")):
+            self.assertEqual(process_due_notifications(), 1)
+        delivery.refresh_from_db()
+        self.assertEqual(delivery.status, NotificationDelivery.Status.QUEUED)
+        self.assertEqual(delivery.attempt_count, 1)
+        self.assertIn("SMTP unavailable", delivery.last_error)
+
+        NotificationDelivery.objects.filter(pk=delivery.pk).update(next_attempt_at=timezone.now())
+        with patch("apps.bookings.notifications.send_mail", side_effect=RuntimeError("SMTP unavailable")):
+            self.assertEqual(process_due_notifications(), 1)
+        delivery.refresh_from_db()
+        self.assertEqual(delivery.status, NotificationDelivery.Status.FAILED)
+        self.assertEqual(delivery.attempt_count, 2)
+
+    def test_confirmed_appointment_reminders_are_scheduled_in_the_future(self):
+        client_record = Client.objects.create(
+            name="Cliente con recordatorios",
+            email="reminders@example.com",
+            email_notifications_consented_at=timezone.now(),
+        )
+        appointment = Appointment.objects.create(
+            client=client_record,
+            service=Service.objects.get(pk="portrait"),
+            date=timezone.localdate() + timedelta(days=12),
+            time_slot="14:00",
+            selected_hours=1,
+            status=Appointment.Status.CONFIRMED,
+            total_amount=150,
+            deposit_amount=45,
+            balance_due=105,
+        )
+
+        schedule_appointment_reminders(appointment)
+        deliveries = list(NotificationDelivery.objects.filter(appointment=appointment))
+        self.assertEqual(
+            {delivery.event_type for delivery in deliveries},
+            {"reminder_7d", "reminder_48h", "reminder_24h", "reminder_same_day"},
+        )
+        self.assertTrue(all(delivery.next_attempt_at > timezone.now() for delivery in deliveries))
+        self.assertEqual(process_due_notifications(), 0)
+        appointment.date += timedelta(days=2)
+        appointment.save(update_fields=["date"])
+        self.assertEqual(process_due_notifications(), 0)
+        old_reminders = NotificationDelivery.objects.filter(
+            appointment=appointment,
+            event_type__in=["reminder_7d", "reminder_48h", "reminder_24h", "reminder_same_day"],
+            status=NotificationDelivery.Status.CANCELLED,
+        )
+        new_reminders = NotificationDelivery.objects.filter(
+            appointment=appointment,
+            event_type__in=["reminder_7d", "reminder_48h", "reminder_24h", "reminder_same_day"],
+            status=NotificationDelivery.Status.QUEUED,
+        )
+        self.assertEqual(old_reminders.count(), 4)
+        self.assertEqual(new_reminders.count(), 4)
+
+    def test_client_can_change_notification_preferences_and_cancel_queued_reminders(self):
+        client_record = Client.objects.create(
+            name="Cliente preferencias",
+            email="preferences@example.com",
+            phone="+584121234567",
+        )
+        user = get_user_model().objects.create_user(
+            username="preferences-client",
+            email=client_record.email,
+            password="client-password",
+        )
+        client_record.user = user
+        client_record.save(update_fields=["user"])
+        appointment = Appointment.objects.create(
+            client=client_record,
+            service=Service.objects.get(pk="portrait"),
+            date=timezone.localdate() + timedelta(days=12),
+            time_slot="14:00",
+            selected_hours=1,
+            status=Appointment.Status.CONFIRMED,
+            total_amount=150,
+            deposit_amount=45,
+            balance_due=105,
+        )
+        client_http = HttpClient()
+        client_http.force_login(user)
+        defaults = client_http.get("/api/v1/client/dashboard").json()["notificationPreferences"]
+        self.assertEqual(defaults, {"email": True, "whatsapp": True})
+
+        updated = client_http.patch(
+            "/api/v1/client/notifications",
+            data=json.dumps({"phone": "+584129876543", "email": True, "whatsapp": False}),
+            content_type="application/json",
+        )
+        self.assertEqual(updated.status_code, 200)
+        self.assertEqual(client_http.get("/api/v1/client/dashboard").json()["notificationPreferences"], {
+            "email": True, "whatsapp": False,
+        })
+        client_record.refresh_from_db()
+        self.assertEqual(client_record.phone, "+584129876543")
+        self.assertEqual(NotificationDelivery.objects.filter(
+            appointment=appointment,
+            channel=NotificationDelivery.Channel.EMAIL,
+            event_type__startswith="reminder_",
+            status=NotificationDelivery.Status.QUEUED,
+        ).count(), 4)
+        self.assertFalse(NotificationDelivery.objects.filter(
+            appointment=appointment,
+            channel=NotificationDelivery.Channel.WHATSAPP,
+        ).exists())
+
+        switched = client_http.patch(
+            "/api/v1/client/notifications",
+            data=json.dumps({"email": False, "whatsapp": True}),
+            content_type="application/json",
+        )
+        self.assertEqual(switched.status_code, 200)
+        self.assertEqual(client_http.get("/api/v1/client/dashboard").json()["notificationPreferences"], {
+            "email": False, "whatsapp": True,
+        })
+        client_record.refresh_from_db()
+        self.assertIsNotNone(client_record.whatsapp_notifications_consented_at)
+        self.assertEqual(NotificationDelivery.objects.filter(
+            appointment=appointment,
+            channel=NotificationDelivery.Channel.EMAIL,
+            status=NotificationDelivery.Status.CANCELLED,
+        ).count(), 4)
+        whatsapp_queued = NotificationDelivery.objects.filter(
+            appointment=appointment,
+            channel=NotificationDelivery.Channel.WHATSAPP,
+            status=NotificationDelivery.Status.QUEUED,
+        )
+        self.assertEqual(whatsapp_queued.count(), 4, list(NotificationDelivery.objects.filter(
+            appointment=appointment,
+        ).values_list("event_type", "channel", "status", "last_error")))
+
+        withdrawn = client_http.patch(
+            "/api/v1/client/notifications",
+            data=json.dumps({"email": False, "whatsapp": False}),
+            content_type="application/json",
+        )
+        self.assertEqual(withdrawn.status_code, 200)
+        self.assertFalse(NotificationDelivery.objects.filter(
+            appointment=appointment,
+            status=NotificationDelivery.Status.QUEUED,
+        ).exists())
+
+    def test_client_notification_preference_change_requires_csrf(self):
+        client_record = Client.objects.create(
+            name="Cuenta protegida",
+            email="csrf-notifications@example.com",
+        )
+        user = get_user_model().objects.create_user(
+            username="csrf-notifications-client",
+            email=client_record.email,
+            password="client-password",
+        )
+        client_record.user = user
+        client_record.save(update_fields=["user"])
+        client_http = HttpClient(enforce_csrf_checks=True)
+        client_http.force_login(user)
+        self.assertEqual(client_http.get("/mi-cuenta/").status_code, 200)
+        payload = json.dumps({"email": True, "whatsapp": False})
+
+        missing_token = client_http.patch(
+            "/api/v1/client/notifications",
+            data=payload,
+            content_type="application/json",
+        )
+        self.assertEqual(missing_token.status_code, 403)
+        missing_phone_csrf = client_http.post(
+            "/api/v1/client/phone",
+            data=json.dumps({"phone": "+584121234567", "whatsappConsent": False}),
+            content_type="application/json",
+        )
+        self.assertEqual(missing_phone_csrf.status_code, 403)
+        saved = client_http.patch(
+            "/api/v1/client/notifications",
+            data=payload,
+            content_type="application/json",
+            HTTP_X_CSRFTOKEN=client_http.cookies["csrftoken"].value,
+        )
+        self.assertEqual(saved.status_code, 200)
+        saved_phone = client_http.post(
+            "/api/v1/client/phone",
+            data=json.dumps({"phone": "+584121234567", "whatsappConsent": False}),
+            content_type="application/json",
+            HTTP_X_CSRFTOKEN=client_http.cookies["csrftoken"].value,
+        )
+        self.assertEqual(saved_phone.status_code, 200)
+
+    @override_settings(ADMIN_LOGIN_MAX_PER_USERNAME=2, ADMIN_LOGIN_MAX_PER_IP=10)
+    def test_admin_login_is_throttled_by_username(self):
+        invalid_credentials = {"username": "unknown-admin", "password": "wrong-password"}
+        self.assertEqual(self.post_json("/api/v1/admin/login", invalid_credentials).status_code, 401)
+        self.assertEqual(self.post_json("/api/v1/admin/login", invalid_credentials).status_code, 401)
+        blocked = self.post_json("/api/v1/admin/login", invalid_credentials)
+        self.assertEqual(blocked.status_code, 429)
+        self.assertIn("Retry-After", blocked)
+
+    def test_admin_passkey_registration_requires_platform_user_verification_and_admin_session(self):
+        anonymous = HttpClient()
+        self.assertEqual(anonymous.get("/api/v1/admin/passkeys").status_code, 401)
+        self.assertEqual(anonymous.post("/api/v1/admin/passkeys/register/options", data="{}", content_type="application/json").status_code, 401)
+
+        options_response = self.client.post(
+            "/api/v1/admin/passkeys/register/options",
+            data="{}",
+            content_type="application/json",
+        )
+        self.assertEqual(options_response.status_code, 200, options_response.content)
+        options = options_response.json().get("publicKey", options_response.json())
+        self.assertEqual(options["authenticatorSelection"]["authenticatorAttachment"], "platform")
+        self.assertEqual(options["authenticatorSelection"]["residentKey"], "required")
+        self.assertEqual(options["authenticatorSelection"]["userVerification"], "required")
+
+        invalid_credential = self.client.post(
+            "/api/v1/admin/passkeys/register/verify",
+            data=json.dumps({"credential": {}}),
+            content_type="application/json",
+        )
+        self.assertEqual(invalid_credential.status_code, 400)
+        replayed = self.client.post(
+            "/api/v1/admin/passkeys/register/verify",
+            data=json.dumps({"credential": {}}),
+            content_type="application/json",
+        )
+        self.assertEqual(replayed.status_code, 400)
+        self.assertEqual(self.client.post(
+            "/api/v1/admin/passkeys/authenticate/options",
+            data="{}",
+            content_type="application/json",
+        ).status_code, 404)
+
+    def test_mobile_passkey_button_shares_the_admin_login_form(self):
+        admin_user = get_user_model().objects.get(username="admin")
+        AdminPasskey.objects.create(
+            user=admin_user,
+            credential_id="mobile-test-credential",
+            public_key="dGVzdC1wdWJsaWMta2V5",
+        )
+        response = HttpClient().get("/gestion/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.content.count(b'id="admin-login-form"'), 1)
+        self.assertContains(response, 'class="admin-login-submit-row has-passkey"')
+        self.assertContains(response, 'id="admin-passkey-login"')
+
+    def test_client_otp_login_creates_an_isolated_session(self):
+        client_record = Client.objects.create(
+            name="Cliente de cuenta",
+            email="account@example.com",
+            phone="+584121234567",
+        )
+        sent = self.post_json("/api/v1/client/login/send", {"email": client_record.email})
+        self.assertEqual(sent.status_code, 200)
+        self.assertEqual(mail.outbox[-1].to, [client_record.email])
+        code = re.search(r"\b\d{6}\b", mail.outbox[-1].body).group()
+
+        verified = self.post_json("/api/v1/client/login/verify", {
+            "email": client_record.email, "code": code
+        })
+        self.assertEqual(verified.status_code, 200)
+        self.assertEqual(verified.json()["user"]["role"], "client")
+        self.assertTrue(verified.json()["csrfToken"])
+
+        client_record.refresh_from_db()
+        self.assertIsNotNone(client_record.user_id)
+        self.assertFalse(client_record.user.has_usable_password())
+        self.assertEqual(self.client.get("/api/v1/client/session").status_code, 200)
+        self.assertEqual(self.client.get("/api/v1/admin/appointments").status_code, 403)
+        self.assertEqual(HttpClient().get("/api/v1/client/session").status_code, 401)
+        account_page = self.client.get("/mi-cuenta/")
+        self.assertContains(account_page, "Cuenta verificada")
+        self.assertContains(account_page, client_record.email)
+        self.assertContains(account_page, 'id="client-notification-preferences-form"')
+        self.assertNotContains(account_page, 'id="client-login-email-form"')
+
+        logged_out = self.client.post("/api/v1/client/logout", data="{}", content_type="application/json")
+        self.assertEqual(logged_out.status_code, 200)
+        self.assertEqual(self.client.get("/api/v1/client/session").status_code, 401)
+        self.assertContains(self.client.get("/mi-cuenta/"), 'id="client-login-email-form"')
+        reused = self.post_json("/api/v1/client/login/verify", {
+            "email": client_record.email, "code": code
+        })
+        self.assertEqual(reused.status_code, 400)
+
+    @patch("apps.accounts.views.id_token.verify_oauth2_token")
+    def test_google_sign_in_links_verified_client_and_collects_whatsapp(self, verify_token):
+        client_record = Client.objects.create(
+            name="Cliente existente",
+            email="google-link@example.com",
+        )
+        verify_token.return_value = {
+            "email": client_record.email,
+            "email_verified": True,
+            "sub": "google-subject-123",
+            "name": "Nombre Google",
+            "picture": "https://lh3.googleusercontent.com/a/test-profile-image",
+        }
+
+        signed_in = self.post_json("/api/v1/client/google-login", {"credential": "mock-google-token"})
+        self.assertEqual(signed_in.status_code, 200)
+        self.assertTrue(signed_in.json()["phoneRequired"])
+        verify_token.assert_called_once()
+        self.assertTrue(verify_token.call_args.kwargs["audience"])
+        client_record.refresh_from_db()
+        self.assertEqual(client_record.google_sub, "google-subject-123")
+        self.assertEqual(client_record.google_picture_url, "https://lh3.googleusercontent.com/a/test-profile-image")
+        self.assertIsNotNone(client_record.user_id)
+        self.assertEqual(self.client.get("/api/v1/client/session").status_code, 200)
+        account_page = self.client.get("/mi-cuenta/")
+        self.assertContains(account_page, 'id="client-phone-modal"')
+        self.assertContains(account_page, 'class="client-account-menu"')
+        self.assertContains(account_page, "Mi perfil")
+        self.assertContains(account_page, "lh3.googleusercontent.com/a/test-profile-image")
+        self.assertContains(account_page, 'id="client-email-consent" name="emailConsent" type="checkbox" checked')
+        self.assertContains(account_page, 'id="client-whatsapp-consent" name="whatsappConsent" type="checkbox" checked')
+        self.assertNotContains(account_page, 'id="client-login-email-form"')
+        booking_page = self.client.get("/reservar/")
+        self.assertContains(booking_page, 'class="client-account-menu"')
+        self.assertContains(booking_page, "lh3.googleusercontent.com/a/test-profile-image")
+
+        missing_phone_booking = self.client.post("/api/v1/payments/submit", {
+            "reservation": json.dumps(self.payload()),
+        })
+        self.assertEqual(missing_phone_booking.status_code, 403)
+
+        saved_phone = self.post_json("/api/v1/client/phone", {
+            "phone": "+584121234567",
+            "whatsappConsent": True,
+        })
+        self.assertEqual(saved_phone.status_code, 200)
+        client_record.refresh_from_db()
+        self.assertEqual(client_record.phone, "+584121234567")
+        self.assertIsNotNone(client_record.whatsapp_notifications_consented_at)
+        account_page = self.client.get("/mi-cuenta/")
+        self.assertContains(account_page, 'data-client-section="settings"')
+        self.assertContains(account_page, 'id="client-settings-phone"')
+
+    @patch("apps.accounts.views.id_token.verify_oauth2_token")
+    def test_google_sign_in_rejects_unverified_email(self, verify_token):
+        verify_token.return_value = {
+            "email": "unverified-google@example.com",
+            "email_verified": False,
+            "sub": "unverified-google-subject",
+            "name": "No verificada",
+        }
+        response = self.post_json("/api/v1/client/google-login", {"credential": "mock-token"})
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(Client.objects.filter(email="unverified-google@example.com").exists())
+
+    def test_authenticated_client_booking_uses_saved_profile_without_otp(self):
+        client_record = Client.objects.create(
+            name="Nombre verificado",
+            email="verified-profile@example.com",
+            phone="+584121234567",
+            google_sub="verified-google-subject",
+        )
+        user = get_user_model().objects.create_user(
+            username="verified-google-client",
+            email=client_record.email,
+            password=None,
+        )
+        client_record.user = user
+        client_record.save(update_fields=["user"])
+        self.client.force_login(user)
+        booking_page = self.client.get("/reservar/")
+        self.assertContains(booking_page, 'id="authenticated-client-context"')
+        self.assertNotContains(booking_page, 'id="client-email"')
+        self.assertNotContains(booking_page, 'id="client-phone"')
+        reservation = self.payload(client={
+            "name": "Nombre falsificado",
+            "email": "attacker@example.com",
+            "phone": "+584129999999",
+        })
+
+        response = self.client.post("/api/v1/payments/submit", {
+            "reservation": json.dumps(reservation),
+            "reference": "765432109",
+            "amount": "19500",
+            "senderPhone": "+584121234567",
+            "senderBank": "0105 - Banco Mercantil",
+            "evidence": SimpleUploadedFile(
+                "proof.png", b"\x89PNG\r\n\x1a\nproof", content_type="image/png"
+            ),
+        })
+        self.assertEqual(response.status_code, 201, response.content)
+        appointment = Appointment.objects.get(pk=response.json()["appointment"]["id"])
+        self.assertEqual(appointment.client, client_record)
+        self.assertEqual(appointment.client.email, "verified-profile@example.com")
+        self.assertEqual(appointment.client.name, "Nombre verificado")
+        self.assertFalse(EmailVerification.objects.filter(email=client_record.email).exists())
+
+    def test_client_dashboard_scopes_appointments_and_private_gallery_photos(self):
+        client_record = Client.objects.create(name="Dueña", email="owner@example.com")
+        another_client = Client.objects.create(name="Otra persona", email="other-owner@example.com")
+        service = Service.objects.get(pk="portrait")
+        appointment = Appointment.objects.create(
+            client=client_record,
+            service=service,
+            date=timezone.localdate() + timedelta(days=4),
+            time_slot="14:00",
+            selected_hours=1,
+            status=Appointment.Status.CONFIRMED,
+            total_amount=150,
+            deposit_amount=45,
+            balance_due=105,
+        )
+        Appointment.objects.create(
+            client=another_client,
+            service=service,
+            date=timezone.localdate() + timedelta(days=5),
+            time_slot="14:00",
+            selected_hours=1,
+            status=Appointment.Status.CONFIRMED,
+            total_amount=150,
+            deposit_amount=45,
+            balance_due=105,
+        )
+        Payment.objects.create(
+            appointment=appointment,
+            amount=45,
+            reported_amount="4500.00",
+            currency="VES",
+            status=Payment.Status.SUCCEEDED,
+        )
+        gallery = Gallery.objects.create(
+            appointment=appointment,
+            access_pin=make_password("1234"),
+            client_name=client_record.name,
+            expires_at=timezone.now() + timedelta(days=30),
+        )
+
+        with tempfile.TemporaryDirectory() as media_root, override_settings(MEDIA_ROOT=media_root):
+            image = GalleryImage(gallery=gallery)
+            image.storage_key.save(
+                "portrait.jpg",
+                SimpleUploadedFile("portrait.jpg", b"private-photo-bytes", content_type="image/jpeg"),
+                save=True,
+            )
+            self.post_json("/api/v1/client/login/send", {"email": client_record.email})
+            code = re.search(r"\b\d{6}\b", mail.outbox[-1].body).group()
+            login = self.post_json("/api/v1/client/login/verify", {
+                "email": client_record.email, "code": code
+            })
+            self.assertEqual(login.status_code, 200)
+
+            dashboard = self.client.get("/api/v1/client/dashboard")
+            self.assertEqual(dashboard.status_code, 200)
+            self.assertEqual(len(dashboard.json()["appointments"]), 1)
+            self.assertEqual(dashboard.json()["appointments"][0]["id"], str(appointment.id))
+            self.assertEqual(len(dashboard.json()["appointments"][0]["payments"]), 1)
+            photo_url = dashboard.json()["appointments"][0]["galleries"][0]["photos"][0]["url"]
+            photo = dashboard.json()["appointments"][0]["galleries"][0]["photos"][0]
+            self.assertTrue(photo["thumbnailUrl"].endswith("?variant=thumbnail"))
+            self.assertTrue(photo["downloadUrl"].endswith("?download=1"))
+
+            anonymous_photo = HttpClient().get(photo_url)
+            self.assertEqual(anonymous_photo.status_code, 404)
+            delivered_photo = self.client.get(photo_url)
+            self.assertEqual(delivered_photo.status_code, 200)
+            self.assertEqual(b"".join(delivered_photo.streaming_content), b"private-photo-bytes")
+            self.assertEqual(delivered_photo["Cache-Control"], "private, no-store")
+            delivered_photo.close()
+
+            other_user = get_user_model().objects.create_user(
+                username="other-client", email=another_client.email, password=None
+            )
+            another_client.user = other_user
+            another_client.save(update_fields=["user"])
+            other_session = HttpClient()
+            other_session.force_login(other_user)
+            self.assertEqual(other_session.get(photo_url).status_code, 404)
+
+            pin_session = HttpClient()
+            pin_response = pin_session.post("/api/v1/gallery/access", data=json.dumps({
+                "galleryId": str(gallery.id), "pin": "1234"
+            }), content_type="application/json")
+            self.assertEqual(pin_response.status_code, 200)
+            pin_photo = pin_session.get(photo_url)
+            self.assertEqual(pin_photo.status_code, 200)
+            pin_photo.close()
+
+    def test_client_can_delete_only_its_demo_appointments_and_gallery_files(self):
+        client_record = Client.objects.create(name="Dueña", email="owner@example.com")
+        another_client = Client.objects.create(name="Otra persona", email="other-owner@example.com")
+        service = Service.objects.get(pk="portrait")
+        demo_appointment = Appointment.objects.create(
+            client=client_record,
+            service=service,
+            date=timezone.localdate() - timedelta(days=4),
+            time_slot="10:00",
+            selected_hours=1,
+            status=Appointment.Status.DELIVERED,
+            total_amount=150,
+            deposit_amount=45,
+            balance_due=105,
+            is_demo=True,
+        )
+        real_appointment = Appointment.objects.create(
+            client=client_record,
+            service=service,
+            date=timezone.localdate() - timedelta(days=3),
+            time_slot="10:00",
+            selected_hours=1,
+            status=Appointment.Status.DELIVERED,
+            total_amount=150,
+            deposit_amount=45,
+            balance_due=105,
+        )
+        another_demo = Appointment.objects.create(
+            client=another_client,
+            service=service,
+            date=timezone.localdate() - timedelta(days=2),
+            time_slot="10:00",
+            selected_hours=1,
+            status=Appointment.Status.DELIVERED,
+            total_amount=150,
+            deposit_amount=45,
+            balance_due=105,
+            is_demo=True,
+        )
+        gallery = Gallery.objects.create(
+            appointment=demo_appointment,
+            access_pin=make_password("1234"),
+            client_name=client_record.name,
+            expires_at=timezone.now() + timedelta(days=30),
+        )
+        image_buffer = BytesIO()
+        Image.new("RGB", (40, 30), (95, 120, 104)).save(image_buffer, format="JPEG")
+        image = GalleryImage(gallery=gallery)
+        image.storage_key.save(
+            "demo-photo.jpg",
+            SimpleUploadedFile("demo-photo.jpg", image_buffer.getvalue(), content_type="image/jpeg"),
+            save=True,
+        )
+        original_key = image.storage_key.name
+        thumbnail_key = image.thumbnail_key.name
+
+        self.post_json("/api/v1/client/login/send", {"email": client_record.email})
+        code = re.search(r"\b\d{6}\b", mail.outbox[-1].body).group()
+        login = self.post_json("/api/v1/client/login/verify", {
+            "email": client_record.email, "code": code
+        })
+        self.assertEqual(login.status_code, 200)
+
+        response = self.client.delete("/api/v1/client/demo-data")
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json(), {
+            "success": True,
+            "deletedAppointments": 1,
+            "deletedGalleries": 1,
+            "deletedImages": 1,
+        })
+        self.assertFalse(Appointment.objects.filter(pk=demo_appointment.pk).exists())
+        self.assertTrue(Appointment.objects.filter(pk=real_appointment.pk).exists())
+        self.assertTrue(Appointment.objects.filter(pk=another_demo.pk).exists())
+        self.assertFalse(Gallery.objects.filter(pk=gallery.pk).exists())
+        self.assertFalse(self.gallery_storage.exists(original_key))
+        self.assertFalse(self.gallery_storage.exists(thumbnail_key))
+
+    @override_settings(DEBUG=True)
+    def test_demo_reservation_command_creates_non_notifying_agenda_sample(self):
+        call_command("load_demo_reservation", stdout=StringIO())
+        call_command("load_demo_reservation", stdout=StringIO())
+
+        appointment = Appointment.objects.get(is_demo=True)
+        payment = Payment.objects.get(appointment=appointment)
+        self.assertEqual(appointment.status, Appointment.Status.CONFIRMED)
+        self.assertEqual(payment.status, Payment.Status.SUCCEEDED)
+        self.assertEqual(payment.transaction_ref, "DEMO-EUSNOLIA-BOOKING")
+        self.assertFalse(NotificationDelivery.objects.filter(appointment=appointment).exists())
+        self.assertEqual(self.client.get("/api/v1/admin/appointments").json()["items"], [])
+        listed = self.client.get("/api/v1/admin/appointments?include_demo=1").json()["items"]
+        self.assertEqual(len(listed), 1)
+        self.assertTrue(listed[0]["isDemo"])
+
+    @override_settings(DEBUG=True)
+    def test_demo_data_command_is_idempotent_and_does_not_block_real_operations(self):
+        client_record = Client.objects.create(name="Cuenta demo", email="demo-owner@example.com")
+
+        call_command("load_client_demo_data", client_email=client_record.email, stdout=StringIO())
+        call_command("load_client_demo_data", client_email=client_record.email, stdout=StringIO())
+
+        appointments = list(Appointment.objects.filter(client=client_record).order_by("date"))
+        self.assertEqual(len(appointments), 2)
+        self.assertTrue(all(appointment.is_demo for appointment in appointments))
+        self.assertEqual(Gallery.objects.filter(appointment__in=appointments).count(), 2)
+        self.assertEqual(GalleryImage.objects.filter(gallery__appointment__in=appointments).count(), 6)
+        self.assertEqual(Payment.objects.filter(appointment__in=appointments).count(), 2)
+
+        upcoming = next(appointment for appointment in appointments if appointment.status == Appointment.Status.CONFIRMED)
+        available_slots = public_slots(upcoming.date, requested_hours=1)
+        self.assertTrue(next(slot for slot in available_slots if slot["timeSlot"] == upcoming.time_slot)["available"])
+        self.assertEqual(self.client.get("/api/v1/admin/appointments").json()["items"], [])
+        demo_items = self.client.get("/api/v1/admin/appointments?include_demo=1").json()["items"]
+        self.assertEqual(len(demo_items), 2)
+        self.assertTrue(all(item["isDemo"] for item in demo_items))
+        metrics = self.client.get("/api/v1/admin/kpis").json()
+        self.assertEqual(metrics["activeAppointments"], 0)
+        self.assertEqual(metrics["monthlyIncome"], 0)
+        self.assertTrue(all(item["appointments"] == 0 for item in metrics["monthlySeries"]))
+
+        self.post_json("/api/v1/client/login/send", {"email": client_record.email})
+        code = re.search(r"\b\d{6}\b", mail.outbox[-1].body).group()
+        login = self.post_json("/api/v1/client/login/verify", {
+            "email": client_record.email, "code": code
+        })
+        self.assertEqual(login.status_code, 200)
+        dashboard = self.client.get("/api/v1/client/dashboard").json()
+        self.assertEqual(len(dashboard["appointments"]), 2)
+        self.assertTrue(all(appointment["isDemo"] for appointment in dashboard["appointments"]))
+        photos = [
+            photo
+            for appointment in dashboard["appointments"]
+            for gallery in appointment["galleries"]
+            for photo in gallery["photos"]
+        ]
+        self.assertEqual(len(photos), 6)
+        self.assertTrue(photos[0]["downloadUrl"].endswith("?download=1"))
+        downloaded = self.client.get(photos[0]["downloadUrl"])
+        self.assertEqual(downloaded.status_code, 200)
+        downloaded.close()
+
+    def test_client_can_register_without_a_reservation_using_email_otp(self):
+        email = "new-client@example.com"
+        name = "Nueva clienta"
+        sent = self.post_json("/api/v1/client/login/send", {
+            "email": email,
+            "register": True,
+            "name": name,
+        })
+        self.assertEqual(sent.status_code, 200, sent.content)
+        self.assertEqual(mail.outbox[-1].to, [email])
+        self.assertFalse(Client.objects.filter(email=email).exists())
+        code = re.search(r"\b\d{6}\b", mail.outbox[-1].body).group()
+        invalid_code = "000000" if code != "000000" else "111111"
+        rejected = self.post_json("/api/v1/client/login/verify", {
+            "email": email,
+            "code": invalid_code,
+            "register": True,
+            "name": name,
+        })
+        self.assertEqual(rejected.status_code, 400)
+        self.assertFalse(Client.objects.filter(email=email).exists())
+
+        verified = self.post_json("/api/v1/client/login/verify", {
+            "email": email,
+            "code": code,
+            "register": True,
+            "name": name,
+        })
+
+        self.assertEqual(verified.status_code, 200, verified.content)
+        client_record = Client.objects.get(email=email)
+        self.assertEqual(client_record.name, name)
+        self.assertIsNotNone(client_record.user)
+        self.assertEqual(Appointment.objects.filter(client=client_record).count(), 0)
+        self.assertEqual(self.client.get("/api/v1/client/dashboard").json()["appointments"], [])
+
+    def test_google_sign_in_allows_oauth_popup_to_message_the_opener(self):
+        response = HttpClient().get("/mi-cuenta/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Cross-Origin-Opener-Policy"], "same-origin-allow-popups")
+
+    def test_existing_client_can_still_log_in_with_email_code(self):
+        email = "existing-client@example.com"
+        Client.objects.create(name="Cliente existente", email=email)
+
+        sent = self.post_json("/api/v1/client/login/send", {"email": email})
+        self.assertEqual(sent.status_code, 200, sent.content)
+        code = re.search(r"\b\d{6}\b", mail.outbox[-1].body).group()
+        verified = self.post_json("/api/v1/client/login/verify", {"email": email, "code": code})
+
+        self.assertEqual(verified.status_code, 200, verified.content)
+        self.assertEqual(self.client.get("/api/v1/client/dashboard").status_code, 200)
+
+    def test_admin_kpis_include_real_monthly_appointments_and_payments(self):
+        client_record = Client.objects.create(name="Cliente real", email="real-kpi@example.com")
+        appointment = Appointment.objects.create(
+            client=client_record,
+            service=Service.objects.get(pk="portrait"),
+            date=timezone.localdate(),
+            time_slot="15:00",
+            selected_hours=1,
+            total_amount=100,
+            deposit_amount=30,
+            balance_due=70,
+        )
+        Payment.objects.create(
+            appointment=appointment,
+            amount=45,
+            status=Payment.Status.SUCCEEDED,
+            reviewed_at=timezone.now(),
+        )
+
+        metrics = self.client.get("/api/v1/admin/kpis").json()
+
+        self.assertEqual(metrics["monthlyIncome"], 45)
+        self.assertEqual(metrics["monthlySeries"][-1]["income"], 45)
+        self.assertEqual(metrics["monthlySeries"][-1]["appointments"], 1)
+
+    def test_admin_dashboard_renders_operation_modules_and_instagram_portfolio(self):
+        post = InstagramMedia.objects.create(
+            instagram_id="admin-portfolio-post",
+            media_type="IMAGE",
+            caption="Retrato del portafolio",
+            image_url="https://cdn.example.com/portrait.jpg",
+            permalink="https://www.instagram.com/p/example/",
+            published_at=timezone.now(),
+        )
+
+        public = self.client.get("/")
+        self.assertEqual(public.status_code, 200)
+        self.assertEqual(public.context["hero_image_url"], f"/instagram/media/{post.pk}/0/")
+        booking = self.client.get("/reservar/")
+        self.assertEqual(booking.content.count(b'class="service-card active"'), 1)
+        self.assertContains(public, 'id="site-intro-video"')
+        self.assertContains(public, "/static/js/site-intro.js")
+        self.assertContains(public, 'id="access-transition"')
+        self.assertContains(public, 'href="/mi-cuenta/"')
+        self.assertNotContains(public, 'aria-label="Acceso al panel administrativo"')
+        self.assertNotContains(public, 'href="/gestion/"')
+        self.assertContains(public, "/static/js/admin-mobile-entry.js")
+        self.assertContains(public, "access-transition.js")
+
+        intro = self.client.get("/gestion/")
+        self.assertRedirects(intro, "/gestion/resumen/")
+
+        summary = self.client.get("/gestion/resumen/")
+        payments = self.client.get("/gestion/pagos/")
+        agenda = self.client.get("/gestion/agenda/")
+        albums = self.client.get("/gestion/albumes/")
+        settings_page = self.client.get("/gestion/ajustes/")
+        portfolio = self.client.get("/gestion/portafolio/")
+        pricing = self.client.get("/gestion/presupuesto/")
+        self.assertContains(summary, "Resumen del estudio")
+        self.assertContains(payments, "Revisión de pagos")
+        self.assertContains(agenda, "Calendario de sesiones")
+        self.assertContains(albums, "Publicar en el espacio del cliente")
+        self.assertContains(albums, "admin-albums.js")
+        self.assertContains(settings_page, "Inicio con passkey en el teléfono")
+        self.assertContains(settings_page, "Temporadas")
+        self.assertContains(settings_page, "admin-hero-picker")
+        self.assertContains(settings_page, "admin-passkey-enable")
+        self.assertContains(agenda, 'href="/gestion/albumes/"')
+        self.assertContains(agenda, 'id="admin-menu-toggle"')
+        self.assertContains(summary, 'id="admin-menu-toggle"')
+        self.assertContains(portfolio, "Retrato del portafolio")
+        self.assertContains(portfolio, "Categorías")
+        self.assertNotContains(portfolio, "Hero del sitio")
+        self.assertContains(pricing, "Tarifas de sesión")
+        self.assertContains(pricing, "Servicios adicionales")
+        self.assertNotContains(summary, "Calendario de sesiones")
+        self.assertNotContains(payments, "Calendario de sesiones")
+        self.assertNotContains(agenda, "payment-kanban")
+        self.assertNotContains(agenda, "Portafolio de Instagram")
+        self.client.logout()
+        self.assertRedirects(
+            self.client.get("/gestion/pagos/"), "/gestion/", fetch_redirect_response=False
+        )
+        self.assertRedirects(
+            self.client.get("/gestion/albumes/"), "/gestion/", fetch_redirect_response=False
+        )
+
+    def test_automatic_season_modes_follow_calendar_and_easter(self):
+        self.assertEqual(active_season("auto", date(2026, 1, 31)), "classic")
+        self.assertEqual(active_season("auto", date(2026, 2, 1)), "amor-amistad")
+        self.assertEqual(active_season("auto", date(2026, 2, 14)), "amor-amistad")
+        self.assertEqual(active_season("auto", date(2026, 2, 15)), "classic")
+        self.assertEqual(active_season("auto", date(2026, 10, 24)), "classic")
+        self.assertEqual(active_season("auto", date(2026, 10, 25)), "halloween")
+        self.assertEqual(active_season("auto", date(2026, 12, 1)), "christmas")
+        self.assertEqual(active_season("auto", date(2026, 3, 29)), "easter")
+        self.assertEqual(active_season("auto", date(2026, 4, 6)), "classic")
+        self.assertEqual(active_season("halloween", date(2026, 4, 6)), "halloween")
+
+    def test_admin_can_save_christmas_without_category_formset(self):
+        response = self.client.post("/gestion/ajustes/", {
+            "settings-season_mode": "christmas",
+            "settings-cop_per_usd": "4200",
+            "settings-hero_media": "",
+            "settings-hero_media_index": "0",
+            "settings-hero_alt": "Retrato seleccionado del portafolio",
+        })
+
+        self.assertRedirects(response, "/gestion/ajustes/?saved=1")
+        self.assertEqual(PortfolioSettings.objects.get(pk=1).season_mode, "christmas")
+        self.assertEqual(PortfolioSettings.objects.get(pk=1).cop_per_usd, 4200)
+        self.assertEqual(self.client.get("/api/v1/catalog").json()["copPerUsd"], 4200)
+        for path in (
+            "/", "/portafolio/", "/reservar/", "/gestion/resumen/", "/gestion/pagos/",
+            "/gestion/agenda/", "/gestion/albumes/", "/gestion/ajustes/",
+            "/gestion/portafolio/", "/gestion/presupuesto/",
+        ):
+            with self.subTest(path=path):
+                self.assertContains(self.client.get(path), 'data-season="christmas"')
+        homepage = self.client.get("/")
+        self.assertContains(homepage, 'data-social="instagram"')
+        self.assertContains(homepage, 'data-social="whatsapp"')
+        self.assertContains(homepage, 'class="social-contact-phone"')
+        anonymous_client = HttpClient()
+        for path in ("/mi-cuenta/", "/gestion/"):
+            with self.subTest(path=path):
+                self.assertContains(anonymous_client.get(path), 'data-season="christmas"')
+        self.assertEqual(self.client.get("/api/v1/site-season").json(), {"season": "christmas"})
+
+    def test_admin_can_save_valentines_season(self):
+        response = self.client.post("/gestion/ajustes/", {
+            "settings-season_mode": "amor-amistad",
+            "settings-hero_media": "",
+            "settings-hero_media_index": "0",
+            "settings-hero_alt": "Retrato seleccionado del portafolio",
+        })
+
+        self.assertRedirects(response, "/gestion/ajustes/?saved=1")
+        self.assertEqual(PortfolioSettings.objects.get(pk=1).season_mode, "amor-amistad")
+        self.assertTrue(PortfolioCategory.objects.filter(slug="amor-amistad", active=True).exists())
+        self.assertContains(self.client.get("/gestion/ajustes/"), 'data-season-card="amor-amistad"')
+        for path in (
+            "/", "/portafolio/", "/reservar/", "/gestion/resumen/", "/gestion/pagos/",
+            "/gestion/agenda/", "/gestion/albumes/", "/gestion/ajustes/",
+            "/gestion/portafolio/", "/gestion/presupuesto/",
+        ):
+            with self.subTest(path=path):
+                self.assertContains(self.client.get(path), 'data-season="amor-amistad"')
+        self.assertEqual(self.client.get("/api/v1/site-season").json(), {"season": "amor-amistad"})
+
+    def test_active_season_prioritizes_matching_posts_on_homepage(self):
+        PortfolioSettings.objects.create(season_mode="christmas")
+        christmas = PortfolioCategory.objects.get(slug="navidad")
+        seasonal_post = InstagramMedia.objects.create(
+            instagram_id="seasonal-priority-post",
+            media_type="IMAGE",
+            caption="Retrato navideño",
+            image_url="https://cdn.example.com/christmas.jpg",
+            published_at=timezone.now() - timedelta(days=10),
+            category=christmas,
+        )
+        InstagramMedia.objects.create(
+            instagram_id="newer-standard-post",
+            media_type="IMAGE",
+            caption="Retrato reciente",
+            image_url="https://cdn.example.com/recent.jpg",
+            published_at=timezone.now(),
+        )
+
+        homepage = self.client.get("/")
+        season_status = self.client.get("/api/v1/site-season")
+
+        self.assertEqual(homepage.context["season_mode"], "christmas")
+        self.assertEqual(homepage.context["instagram_posts"][0].pk, seasonal_post.pk)
+        self.assertContains(homepage, 'data-season="christmas"')
+        self.assertEqual(homepage.context["portfolio_posts_page"].paginator.per_page, 12)
+        self.assertEqual(season_status.json(), {"season": "christmas"})
+
+    def test_admin_can_assign_instagram_posts_to_categories_and_select_hero(self):
+        media = InstagramMedia.objects.create(
+            instagram_id="editable-portfolio-post",
+            media_type="IMAGE",
+            caption="Boda en jardín",
+            image_url="https://cdn.example.com/garden-wedding.jpg",
+            published_at=timezone.now(),
+        )
+        categories = list(PortfolioCategory.objects.order_by("sort_order", "name"))
+        settings_data = {
+            "settings-season_mode": "halloween",
+            "settings-hero_media": str(media.pk),
+            "settings-hero_media_index": "0",
+            "settings-hero_alt": "Boda seleccionada",
+            "categories-TOTAL_FORMS": str(len(categories) + 1),
+            "categories-INITIAL_FORMS": str(len(categories)),
+        }
+        for index, category in enumerate(categories):
+            prefix = f"categories-{index}"
+            settings_data.update({
+                f"{prefix}-id": str(category.pk),
+                f"{prefix}-name": category.name,
+                f"{prefix}-sort_order": str(category.sort_order),
+                f"{prefix}-active": "on" if category.active else "",
+            })
+        new_prefix = f"categories-{len(categories)}"
+        settings_data.update({
+            f"{new_prefix}-name": "Eventos",
+            f"{new_prefix}-sort_order": "3",
+            f"{new_prefix}-active": "on",
+        })
+
+        settings_response = self.client.post("/gestion/ajustes/", settings_data)
+        self.assertRedirects(settings_response, "/gestion/ajustes/?saved=1")
+        response = self.client.post("/gestion/portafolio/", {
+            "posts_page": "1",
+            "category_id": "unassigned",
+            "posts-TOTAL_FORMS": "1",
+            "posts-INITIAL_FORMS": "1",
+            "posts-0-id": str(media.pk),
+            "posts-0-category": str(PortfolioCategory.objects.get(slug="bodas").pk),
+            "posts-0-is_visible": "on",
+        })
+
+        self.assertRedirects(response, "/gestion/portafolio/?saved=1&category_id=unassigned&posts_page=1")
+        media.refresh_from_db()
+        self.assertEqual(media.category.slug, "bodas")
+        self.assertTrue(media.is_visible)
+        self.assertTrue(PortfolioCategory.objects.filter(slug="eventos").exists())
+        self.assertEqual(PortfolioSettings.objects.get(pk=1).hero_media, media)
+        self.assertEqual(PortfolioSettings.objects.get(pk=1).season_mode, "halloween")
+        public = self.client.get("/")
+        self.assertContains(public, 'data-season="halloween"')
+        self.assertContains(public, f"/instagram/media/{media.pk}/0/")
+        portfolio_page = self.client.get("/portafolio/")
+        self.assertContains(portfolio_page, 'data-category="bodas"')
+        self.assertContains(portfolio_page, 'data-filter="eventos"')
+
+    def test_admin_can_bulk_assign_posts_from_unassigned_to_category(self):
+        category = PortfolioCategory.objects.create(name="Asignación de prueba", slug="asignacion-prueba", sort_order=10)
+        posts = [InstagramMedia.objects.create(
+            instagram_id=f"unassigned-bulk-{index}",
+            media_type="IMAGE",
+            image_url=f"https://cdn.example.com/unassigned-{index}.jpg",
+            published_at=timezone.now() - timedelta(minutes=index),
+        ) for index in range(2)]
+
+        unassigned = self.client.get("/gestion/portafolio/?category_id=unassigned")
+        self.assertEqual(len(unassigned.context["admin_instagram_posts"].forms), 2)
+        self.assertContains(unassigned, "Sin asignar")
+        self.assertContains(unassigned, 'name="selected_posts"')
+
+        response = self.client.post("/gestion/portafolio/?category_id=unassigned", {
+            "portfolio_action": "assign_selected",
+            "category_id": "unassigned",
+            "target_category_id": str(category.pk),
+            "posts_page": "1",
+            "selected_posts": [str(post.pk) for post in posts],
+        })
+
+        self.assertRedirects(
+            response,
+            f"/gestion/portafolio/?category_id={category.pk}&posts_page=1&assigned=2#portfolio-admin-posts",
+            fetch_redirect_response=False,
+        )
+        self.assertEqual(InstagramMedia.objects.filter(pk__in=[post.pk for post in posts], category=category).count(), 2)
+        category_page = self.client.get(f"/gestion/portafolio/?category_id={category.pk}")
+        self.assertEqual(len(category_page.context["admin_instagram_posts"].forms), 2)
+
+    def test_admin_can_delete_category_and_return_posts_to_unassigned(self):
+        category = PortfolioCategory.objects.create(name="Temporal", slug="temporal", sort_order=10)
+        media = InstagramMedia.objects.create(
+            instagram_id="deleted-category-post",
+            media_type="IMAGE",
+            image_url="https://cdn.example.com/uncategorized-after-delete.jpg",
+            published_at=timezone.now(),
+            category=category,
+        )
+        response = self.client.post("/gestion/ajustes/", {
+            "delete_category_id": str(category.pk),
+        })
+
+        self.assertRedirects(response, "/gestion/ajustes/")
+        self.assertFalse(PortfolioCategory.objects.filter(pk=category.pk).exists())
+        media.refresh_from_db()
+        self.assertIsNone(media.category_id)
+        self.assertContains(self.client.get("/gestion/portafolio/?category_id=unassigned"), media.caption or "Sin asignar")
+
+    def test_admin_can_create_category_and_upload_multiple_local_portfolio_media(self):
+        category_response = self.client.post("/gestion/ajustes/", {
+            "category_action": "create",
+            "name": "Sesiones familiares",
+            "sort_order": "0",
+            "active": "on",
+        })
+        self.assertRedirects(category_response, "/gestion/ajustes/?category_saved=created")
+        category = PortfolioCategory.objects.get(slug="sesiones-familiares")
+        self.assertEqual(category.sort_order, max(PortfolioCategory.objects.exclude(pk=category.pk).values_list("sort_order", flat=True)) + 1)
+
+        uploads = []
+        image_bytes = []
+        for index, color in enumerate(((40, 100, 160), (180, 90, 40))):
+            content = BytesIO()
+            Image.new("RGB", (12, 8), color=color).save(content, format="JPEG")
+            image_bytes.append(content.getvalue())
+            uploads.append(SimpleUploadedFile(f"familia-{index}.jpg", content.getvalue(), content_type="image/jpeg"))
+        upload_response = self.client.post("/gestion/ajustes/", {
+            "category_action": "upload",
+            "category_id": str(category.pk),
+            "media_files": uploads,
+        })
+        self.assertRedirects(upload_response, "/gestion/ajustes/?category_saved=2")
+
+        media = list(InstagramMedia.objects.filter(category=category).order_by("-published_at"))
+        self.assertEqual(len(media), 2)
+        self.assertEqual([item.caption for item in media], ["familia-0", "familia-1"])
+        self.assertTrue(all(item.local_file for item in media))
+        self.assertTrue(all(item.is_visible for item in media))
+        public = self.client.get(f"/instagram/media/{media[0].pk}/0/")
+        self.assertEqual(public.status_code, 200)
+        self.assertEqual(b"".join(public.streaming_content), image_bytes[0])
+        public.close()
+
+    def test_public_and_admin_portfolios_can_browse_more_than_24_instagram_posts(self):
+        published_at = timezone.now()
+        full_caption = f"Descripción completa del carrusel {'detalle ' * 20}fin"
+        for index in range(50):
+            InstagramMedia.objects.create(
+                instagram_id=f"portfolio-page-{index}",
+                media_type="IMAGE",
+                caption=full_caption if index == 49 else f"Publicación {index}",
+                image_url=f"https://cdn.example.com/portfolio-{index}.jpg",
+                media_items=[
+                    {"type": "IMAGE", "url": "https://cdn.example.com/carousel-cover.jpg"},
+                    {"type": "VIDEO", "url": "https://cdn.example.com/carousel-video.mp4",
+                     "thumbnail_url": "https://cdn.example.com/carousel-video.jpg"},
+                ] if index == 49 else [],
+                published_at=published_at - timedelta(minutes=index),
+            )
+
+        public = self.client.get("/")
+        self.assertEqual(public.content.count(b'class="portfolio-item instagram"'), 12)
+        self.assertContains(public, 'href="/portafolio/"')
+        self.assertNotContains(public, 'id="booking"')
+        self.assertNotContains(public, "Publicación 49")
+
+        portfolio_page = self.client.get("/portafolio/")
+        self.assertEqual(portfolio_page.content.count(b'class="portfolio-item instagram"'), 24)
+        self.assertContains(portfolio_page, "Página 1 de 3")
+        self.assertContains(portfolio_page, 'href="?portfolio_page=2#portfolio"')
+        self.assertNotContains(portfolio_page, 'id="booking"')
+
+        final_portfolio_page = self.client.get("/portafolio/?portfolio_page=3")
+        self.assertEqual(final_portfolio_page.content.count(b'class="portfolio-item instagram"'), 2)
+        carousel = InstagramMedia.objects.get(instagram_id="portfolio-page-49")
+        self.assertContains(final_portfolio_page, f"/instagram/media/{carousel.pk}/1/")
+        self.assertContains(final_portfolio_page, full_caption)
+
+        booking_page = self.client.get("/reservar/")
+        self.assertContains(booking_page, 'id="booking"')
+        self.assertNotContains(booking_page, 'class="portfolio-item instagram"')
+
+        admin_page = self.client.get("/gestion/portafolio/?posts_page=2")
+        self.assertEqual(admin_page.status_code, 200)
+        self.assertEqual(admin_page.context["posts_page"].paginator.count, 50)
+        self.assertEqual(len(admin_page.context["admin_instagram_posts"].forms), 2)
+        self.assertContains(admin_page, "Página 2 de 2")
+        self.assertContains(admin_page, "data-preview-instagram")
+        carousel = InstagramMedia.objects.get(instagram_id="portfolio-page-49")
+        self.assertContains(admin_page, f"/instagram/media/{carousel.pk}/1/?admin=1")
+        self.assertContains(admin_page, 'id="admin-instagram-preview-prev"')
+        self.assertContains(admin_page, 'id="admin-instagram-preview-video"')
+
+    def test_admin_can_sync_instagram_from_portfolio(self):
+        page = self.client.get("/gestion/portafolio/")
+        self.assertContains(page, "Sincronizar Instagram ahora")
+
+        with patch("apps.core.views.sync_instagram_media", return_value=5) as sync_media:
+            response = self.client.post("/gestion/portafolio/", {"portfolio_action": "sync_instagram"})
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            response.url,
+            "/gestion/portafolio/?sync_count=5&category_id=unassigned&posts_page=1",
+        )
+        sync_media.assert_called_once_with()
+
+    @override_settings(CRON_SECRET_TOKEN="cron-test-secret")
+    def test_instagram_cron_endpoint_authenticates_and_returns_sync_summary(self):
+        endpoint = "/api/tasks/sync-instagram/"
+        self.assertEqual(self.client.get(endpoint).status_code, 403)
+        self.assertEqual(self.client.get(f"{endpoint}?token=wrong-token").status_code, 403)
+        with override_settings(CRON_SECRET_TOKEN=""):
+            self.assertEqual(self.client.get(f"{endpoint}?token=cron-test-secret").status_code, 403)
+
+        with (
+            patch("apps.core.views.sync_instagram_media", return_value=7) as sync_media,
+            patch("apps.core.views.process_due_notifications", return_value=3) as process_notifications,
+        ):
+            query_response = self.client.get(f"{endpoint}?token=cron-test-secret")
+            bearer_response = self.client.post(endpoint, HTTP_AUTHORIZATION="Bearer cron-test-secret")
+
+        self.assertEqual(query_response.status_code, 200)
+        self.assertEqual(query_response.json(), {"ok": True, "synced": 7, "notifications_processed": 3})
+        self.assertEqual(bearer_response.status_code, 200)
+        self.assertEqual(bearer_response.json(), {"ok": True, "synced": 7, "notifications_processed": 3})
+        self.assertEqual(sync_media.call_count, 2)
+        self.assertEqual(process_notifications.call_count, 2)
+
+    def test_admin_can_upload_a_custom_hero_image(self):
+        categories = list(PortfolioCategory.objects.order_by("sort_order", "name"))
+        post_data = {
+            "categories-TOTAL_FORMS": str(len(categories) + 1),
+            "categories-INITIAL_FORMS": str(len(categories)),
+            "posts-TOTAL_FORMS": "0",
+            "posts-INITIAL_FORMS": "0",
+            "settings-hero_media": "",
+            "settings-hero_alt": "Retrato cargado",
+        }
+        for index, category in enumerate(categories):
+            prefix = f"categories-{index}"
+            post_data.update({
+                f"{prefix}-id": str(category.pk),
+                f"{prefix}-name": category.name,
+                f"{prefix}-sort_order": str(category.sort_order),
+                f"{prefix}-active": "on" if category.active else "",
+            })
+        post_data.update({
+            f"categories-{len(categories)}-name": "",
+            f"categories-{len(categories)}-sort_order": "0",
+            f"categories-{len(categories)}-active": "",
+        })
+        image_buffer = BytesIO()
+        Image.new("RGB", (2, 2), color=(150, 100, 80)).save(image_buffer, format="PNG")
+        upload = SimpleUploadedFile("hero.png", image_buffer.getvalue(), content_type="image/png")
+
+        with tempfile.TemporaryDirectory() as media_root, override_settings(MEDIA_ROOT=media_root):
+            response = self.client.post(
+                "/gestion/ajustes/",
+                {**post_data, "settings-hero_image": upload},
+            )
+
+            self.assertRedirects(response, "/gestion/ajustes/?saved=1")
+            settings_record = PortfolioSettings.objects.get(pk=1)
+            self.assertTrue(settings_record.hero_image.name.endswith("hero.png"))
+            self.assertIsNone(settings_record.hero_media)
+            self.assertFalse(settings_record.hero_video)
+            homepage = self.client.get("/")
+            self.assertEqual(homepage.context["hero_image_url"], settings_record.hero_image.url)
+
+    def test_admin_can_select_an_instagram_carousel_video_for_hero(self):
+        media = InstagramMedia.objects.create(
+            instagram_id="hero-carousel-video",
+            media_type="CAROUSEL_ALBUM",
+            media_items=[
+                {"type": "IMAGE", "url": "https://scontent.cdninstagram.com/hero-cover.jpg"},
+                {
+                    "type": "VIDEO",
+                    "url": "https://instagram.fsci1-2.fna.fbcdn.net/hero-background.mp4",
+                    "thumbnail_url": "https://scontent.cdninstagram.com/hero-poster.jpg",
+                },
+            ],
+            image_url="https://scontent.cdninstagram.com/hero-cover.jpg",
+            published_at=timezone.now(),
+        )
+        settings_record = PortfolioSettings.objects.create(hero_alt="Video de quince años")
+        form = PortfolioSettingsForm(
+            data={
+                "hero_media": str(media.pk),
+                "hero_media_index": "1",
+                "hero_alt": "Video de quince años",
+            },
+            instance=settings_record,
+        )
+
+        self.assertTrue(form.is_valid(), form.errors)
+        form.save()
+        homepage = self.client.get("/")
+
+        self.assertEqual(homepage.context["hero_video_url"], f"/instagram/media/{media.pk}/1/")
+        self.assertEqual(homepage.context["hero_poster_url"], f"/instagram/media/{media.pk}/1/?thumbnail=1")
+        self.assertNotContains(homepage, "data-fallback-video")
+        self.assertContains(homepage, "autoplay muted loop playsinline")
+        self.assertNotContains(homepage, "Sesión confirmada")
+        admin_page = self.client.get("/gestion/ajustes/")
+        self.assertContains(admin_page, "data-hero-media-select")
+        self.assertContains(admin_page, "data-hero-media-index")
+        self.assertContains(admin_page, f'<option value="{media.pk}"')
+
+    def test_admin_can_play_recent_instagram_videos_in_hero_sequence(self):
+        published_at = timezone.now()
+        for index in range(3):
+            InstagramMedia.objects.create(
+                instagram_id=f"hero-sequence-{index}",
+                media_type="CAROUSEL_ALBUM",
+                media_items=[{
+                    "type": "VIDEO",
+                    "url": f"https://instagram.fsci1-2.fna.fbcdn.net/hero-sequence-{index}.mp4",
+                    "thumbnail_url": f"https://scontent.cdninstagram.com/hero-sequence-{index}.jpg",
+                }],
+                image_url=f"https://scontent.cdninstagram.com/hero-sequence-{index}.jpg",
+                published_at=published_at - timedelta(minutes=index),
+            )
+        settings_record = PortfolioSettings.objects.create()
+        self.assertFalse(settings_record.hero_video_sequence)
+
+        homepage = self.client.get("/")
+
+        self.assertEqual(len(homepage.context["hero_video_sequence"]), 3)
+        self.assertContains(homepage, 'id="hero-video-sequence"')
+        self.assertNotContains(homepage, "data-fallback-video")
+        sequence_ids = list(InstagramMedia.objects.order_by("-published_at").values_list("pk", flat=True))
+        self.assertEqual(
+            [item["url"] for item in homepage.context["hero_video_sequence"]],
+            [f"/instagram/media/{media_id}/0/" for media_id in sequence_ids],
+        )
+        admin_page = self.client.get("/gestion/ajustes/")
+        self.assertContains(admin_page, "Reproducir videos de Instagram en secuencia")
+        self.assertContains(admin_page, 'name="settings-hero_video_sequence"')
+
+    def test_admin_can_upload_local_hero_video(self):
+        video = SimpleUploadedFile("hero.mp4", b"video-data", content_type="video/mp4")
+        settings_record = PortfolioSettings.objects.create(
+            hero_image="website/old-cover.png",
+            hero_alt="Video local",
+        )
+        form = PortfolioSettingsForm(
+            data={"hero_alt": "Video local"},
+            files={"hero_video": video},
+            instance=settings_record,
+        )
+
+        self.assertTrue(form.is_valid(), form.errors)
+        with tempfile.TemporaryDirectory() as media_root, override_settings(MEDIA_ROOT=media_root):
+            settings_record = form.save()
+            homepage = self.client.get("/")
+
+            self.assertTrue(settings_record.hero_video.name.endswith(".mp4"))
+            self.assertFalse(settings_record.hero_image)
+            self.assertEqual(homepage.context["hero_video_url"], settings_record.hero_video.url)
+            self.assertContains(homepage, "autoplay muted loop playsinline")
+
+    def test_admin_can_update_service_and_addon_prices_used_by_quotes(self):
+        services = list(Service.objects.order_by("title"))
+        addons = list(AddOn.objects.order_by("name"))
+        pricing_data = {
+            "services-TOTAL_FORMS": str(len(services)),
+            "services-INITIAL_FORMS": str(len(services)),
+            "addons-TOTAL_FORMS": str(len(addons)),
+            "addons-INITIAL_FORMS": str(len(addons)),
+        }
+        for index, service in enumerate(services):
+            prefix = f"services-{index}"
+            pricing_data.update({
+                f"{prefix}-id": service.pk,
+                f"{prefix}-title": service.title,
+                f"{prefix}-base_price": "175" if service.pk == "portrait" else str(service.base_price),
+                f"{prefix}-base_hours": str(service.base_hours),
+                f"{prefix}-hourly_rate": str(service.hourly_rate),
+            })
+            if service.active:
+                pricing_data[f"{prefix}-active"] = "on"
+        for index, addon in enumerate(addons):
+            prefix = f"addons-{index}"
+            pricing_data.update({
+                f"{prefix}-id": addon.pk,
+                f"{prefix}-name": addon.name,
+                f"{prefix}-price": "65" if addon.pk == "makeup" else str(addon.price),
+            })
+            if addon.active:
+                pricing_data[f"{prefix}-active"] = "on"
+
+        response = self.client.post("/gestion/presupuesto/", pricing_data)
+
+        self.assertRedirects(response, "/gestion/presupuesto/?saved=1")
+        catalog = self.client.get("/api/v1/catalog").json()
+        portrait = next(item for item in catalog["services"] if item["id"] == "portrait")
+        makeup = next(item for item in catalog["addons"] if item["id"] == "makeup")
+        self.assertEqual(portrait["basePrice"], 175)
+        self.assertEqual(makeup["price"], 65)
+        quote = self.post_json("/api/v1/quote", {
+            "serviceId": "portrait", "selectedHours": 1, "addonIds": ["makeup"]
+        }).json()
+        self.assertEqual(quote["total"], 240)
+
+    def test_authenticated_booking_confirmation_uses_profile_without_contact_fields(self):
+        client_record = Client.objects.create(
+            name="Cliente autenticada",
+            email="authenticated-booking@example.com",
+            phone="+584121234567",
+        )
+        user = get_user_model().objects.create_user(
+            username="authenticated-booking-client",
+            email=client_record.email,
+        )
+        client_record.user = user
+        client_record.save(update_fields=["user"])
+        self.client.force_login(user)
+
+        response = self.client.get("/reservar/")
+
+        self.assertContains(response, "Usaremos los datos de tu perfil.")
+        self.assertContains(response, "Cliente autenticada")
+        self.assertContains(response, client_record.email)
+        self.assertContains(response, client_record.phone)
+        self.assertContains(response, f'href="mailto:{client_record.email}"')
+        self.assertContains(response, f'href="tel:{client_record.phone}"')
+        self.assertContains(response, "images/favicon.png")
+        self.assertContains(response, "authenticated-client-panel")
+        self.assertNotContains(response, 'id="client-name"')
+        self.assertNotContains(response, 'id="client-email"')
+        self.assertNotContains(response, 'id="client-phone"')
+
+    def test_instagram_sync_paginates_upserts_and_renders_visible_media_only(self):
+        encryption_key = Fernet.generate_key().decode("ascii")
+        first_page = {
+            "data": [
+                {
+                    "id": "ig-image-1",
+                    "caption": "Retrato con luz natural",
+                    "media_type": "IMAGE",
+                    "media_url": "https://scontent.cdninstagram.com/portrait.jpg",
+                    "permalink": "https://www.instagram.com/p/example1/",
+                    "timestamp": "2026-11-27T12:00:00+00:00",
+                },
+                {
+                    "id": "ig-carousel-1",
+                    "caption": "Boda en exterior",
+                    "media_type": "CAROUSEL_ALBUM",
+                    "permalink": "https://www.instagram.com/p/example2/",
+                    "timestamp": "2026-11-26T12:00:00+00:00",
+                    "children": {"data": [
+                        {"media_type": "IMAGE", "media_url": "https://scontent.cdninstagram.com/wedding.jpg"},
+                        {
+                            "media_type": "VIDEO",
+                            "media_url": "https://scontent.cdninstagram.com/wedding-clip.mp4",
+                            "thumbnail_url": "https://scontent.cdninstagram.com/wedding-clip.jpg",
+                        },
+                    ]},
+                },
+            ],
+            "paging": {"next": "https://graph.facebook.com/v27.0/ig-user-1/media?after=next&access_token=secret"},
+        }
+        second_page = {"data": [{
+            "id": "ig-image-1",
+            "caption": "Retrato actualizado",
+            "media_type": "IMAGE",
+            "media_url": "https://scontent.cdninstagram.com/portrait-new.jpg",
+            "permalink": "https://www.instagram.com/p/example1/",
+            "timestamp": "2026-11-27T12:00:00+00:00",
+        }]}
+        responses = [MagicMock(ok=True, status_code=200), MagicMock(ok=True, status_code=200)]
+        responses[0].json.return_value = first_page
+        responses[1].json.return_value = second_page
+
+        with override_settings(
+            INSTAGRAM_TOKEN_ENCRYPTION_KEY=encryption_key,
+            INSTAGRAM_SYSTEM_USER_ACCESS_TOKEN="unified-test-token",
+            INSTAGRAM_ACCOUNT_ID="ig-user-1",
+            INSTAGRAM_APP_SECRET="instagram-app-secret",
+            INSTAGRAM_GRAPH_API_VERSION="v27.0",
+        ), patch("apps.catalog.instagram.requests.get", side_effect=responses) as graph_get:
+            synced = sync_instagram_media(limit=3)
+
+        self.assertEqual(synced, 3)
+        self.assertEqual(InstagramMedia.objects.count(), 2)
+        updated = InstagramMedia.objects.get(instagram_id="ig-image-1")
+        self.assertEqual(updated.caption, "Retrato actualizado")
+        self.assertEqual(updated.image_url, "https://scontent.cdninstagram.com/portrait-new.jpg")
+        carousel = InstagramMedia.objects.get(instagram_id="ig-carousel-1")
+        self.assertEqual(carousel.image_url, "https://scontent.cdninstagram.com/wedding.jpg")
+        self.assertEqual([item["type"] for item in carousel.media_items], ["IMAGE", "VIDEO"])
+        self.assertEqual(carousel.media_items[1]["url"], "https://scontent.cdninstagram.com/wedding-clip.mp4")
+        self.assertEqual(
+            carousel.media_items[1]["thumbnail_url"],
+            "https://scontent.cdninstagram.com/wedding-clip.jpg",
+        )
+        self.assertEqual(graph_get.call_args_list[0].args[0], "https://graph.facebook.com/v27.0/ig-user-1/media")
+        self.assertEqual(graph_get.call_args_list[0].kwargs["params"]["access_token"], "unified-test-token")
+        credential = InstagramAccessToken.objects.get(pk=1)
+        self.assertEqual(credential.instagram_account_id, "ig-user-1")
+        self.assertIsNone(credential.expires_at)
+        self.assertNotIn("unified-test-token", credential.encrypted_access_token)
+
+        updated.is_visible = False
+        updated.save(update_fields=["is_visible"])
+        response = self.client.get("/portafolio/")
+        self.assertContains(response, "Boda en exterior")
+        self.assertContains(response, f"/instagram/media/{carousel.pk}/1/")
+        self.assertContains(response, 'id="lightbox-video"')
+        self.assertContains(response, 'id="lightbox-loading"')
+        self.assertContains(response, 'id="lightbox-prev"')
+        self.assertContains(response, 'id="lightbox-next"')
+        self.assertContains(response, 'controlsList="nodownload"')
+        self.assertNotContains(response, 'id="lightbox-instagram-link"')
+        self.assertTemplateUsed(response, "catalog/portfolio.html")
+        self.assertTemplateUsed(response, "catalog/portfolio_lightbox.html")
+        self.assertNotContains(response, "Retrato actualizado")
+        self.assertNotContains(response, "long-lived-test-token")
+
+    def test_instagram_media_proxy_streams_video_ranges_and_rejects_untrusted_hosts(self):
+        media = InstagramMedia.objects.create(
+            instagram_id="proxy-video-test",
+            media_type="VIDEO",
+            media_items=[{
+                "type": "VIDEO",
+                "url": "https://instagram.fsci1-2.fna.fbcdn.net/sample.mp4",
+                "thumbnail_url": "https://scontent.cdninstagram.com/sample.jpg",
+            }],
+            image_url="https://scontent.cdninstagram.com/sample.jpg",
+            published_at=timezone.now(),
+        )
+        upstream = MagicMock(status_code=206)
+        upstream.headers = {
+            "Content-Type": "video/mp4",
+            "Content-Length": "4",
+            "Content-Range": "bytes 0-3/8",
+            "Accept-Ranges": "bytes",
+        }
+        upstream.iter_content.return_value = iter([b"data"])
+
+        with patch("apps.core.views.requests.get", return_value=upstream) as fetch_media:
+            response = self.client.get(f"/instagram/media/{media.pk}/0/", HTTP_RANGE="bytes=0-3")
+
+        self.assertEqual(response.status_code, 206)
+        self.assertEqual(response["Content-Type"], "video/mp4")
+        self.assertEqual(response["Content-Range"], "bytes 0-3/8")
+        self.assertEqual(b"".join(response.streaming_content), b"data")
+        self.assertEqual(fetch_media.call_args.kwargs["headers"], {"Range": "bytes=0-3"})
+
+        media.media_items[0]["url"] = "https://example.com/asset.mp4"
+        media.save(update_fields=["media_items"])
+        with patch("apps.core.views.requests.get") as fetch_untrusted:
+            rejected = self.client.get(f"/instagram/media/{media.pk}/0/")
+        self.assertEqual(rejected.status_code, 404)
+        fetch_untrusted.assert_not_called()
+
+        media.media_items[0]["url"] = "https://scontent.cdninstagram.com/sample.jpg"
+        media.is_visible = False
+        media.save(update_fields=["media_items", "is_visible"])
+        admin_upstream = MagicMock(status_code=200)
+        admin_upstream.headers = {"Content-Type": "image/jpeg", "Content-Length": "4"}
+        admin_upstream.iter_content.return_value = iter([b"data"])
+        with patch("apps.core.views.requests.get", return_value=admin_upstream):
+            admin_preview = self.client.get(f"/instagram/media/{media.pk}/0/?admin=1")
+        self.assertEqual(admin_preview.status_code, 200)
+        unauthorized_preview = HttpClient().get(f"/instagram/media/{media.pk}/0/?admin=1")
+        self.assertEqual(unauthorized_preview.status_code, 403)
+        self.assertEqual(self.client.get(f"/instagram/media/{media.pk}/0/").status_code, 404)
+
+    def test_instagram_media_proxy_follows_only_trusted_cdn_redirects(self):
+        media = InstagramMedia.objects.create(
+            instagram_id="proxy-redirect-test",
+            media_type="IMAGE",
+            media_items=[{"type": "IMAGE", "url": "https://scontent.cdninstagram.com/original.jpg"}],
+            image_url="https://scontent.cdninstagram.com/original.jpg",
+            published_at=timezone.now(),
+        )
+        redirect_response = MagicMock(status_code=302)
+        redirect_response.headers = {"Location": "https://instagram.fsci1-2.fna.fbcdn.net/final.jpg"}
+        final_response = MagicMock(status_code=200)
+        final_response.headers = {"Content-Type": "image/jpeg", "Content-Length": "4"}
+        final_response.iter_content.return_value = iter([b"data"])
+
+        with patch("apps.core.views.requests.get", side_effect=[redirect_response, final_response]) as fetch_media:
+            response = self.client.get(f"/instagram/media/{media.pk}/0/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(b"".join(response.streaming_content), b"data")
+        self.assertEqual(fetch_media.call_count, 2)
+        self.assertEqual(fetch_media.call_args_list[1].args[0], redirect_response.headers["Location"])
+        self.assertTrue(redirect_response.close.called)
+
+        redirect_response.close.reset_mock()
+        redirect_response.headers["Location"] = "https://example.com/final.jpg"
+        with patch("apps.core.views.requests.get", return_value=redirect_response) as fetch_untrusted:
+            rejected = self.client.get(f"/instagram/media/{media.pk}/0/")
+        self.assertEqual(rejected.status_code, 502)
+        self.assertEqual(fetch_untrusted.call_count, 1)
+
+    def test_instagram_sync_uses_unified_login_token(self):
+        encryption_key = Fernet.generate_key().decode("ascii")
+        media_response = MagicMock(ok=True, status_code=200)
+        media_response.json.return_value = {"data": [{
+            "id": "ig-token-check",
+            "media_type": "IMAGE",
+            "media_url": "https://scontent.cdninstagram.com/unified.jpg",
+            "permalink": "https://www.instagram.com/p/unified/",
+            "timestamp": "2026-11-27T12:00:00+00:00",
+        }]}
+
+        with override_settings(
+            INSTAGRAM_TOKEN_ENCRYPTION_KEY=encryption_key,
+            INSTAGRAM_SYSTEM_USER_ACCESS_TOKEN="unified-system-token",
+            INSTAGRAM_ACCOUNT_ID="ig-user-2",
+            INSTAGRAM_APP_SECRET="instagram-app-secret",
+            INSTAGRAM_GRAPH_API_VERSION="v27.0",
+        ), patch("apps.catalog.instagram.requests.get", return_value=media_response) as graph_get:
+            synced = sync_instagram_media(limit=1)
+
+        self.assertEqual(synced, 1)
+        self.assertEqual(graph_get.call_count, 1)
+        self.assertEqual(graph_get.call_args.args[0], "https://graph.facebook.com/v27.0/ig-user-2/media")
+        self.assertEqual(graph_get.call_args.kwargs["params"]["access_token"], "unified-system-token")
+        credential = InstagramAccessToken.objects.get(pk=1)
+        self.assertEqual(credential.instagram_account_id, "ig-user-2")
+        self.assertIsNone(credential.expires_at)
+        self.assertNotIn("unified-system-token", credential.encrypted_access_token)
+
+    def test_instagram_unified_login_connect_exchanges_code_and_stores_suat(self):
+        encryption_key = Fernet.generate_key().decode("ascii")
+        code_response = MagicMock(ok=True, status_code=200)
+        code_response.json.return_value = {"access_token": "unified-system-token"}
+        business_response = MagicMock(ok=True, status_code=200)
+        business_response.json.return_value = {"id": "app-user-id", "client_business_id": "business-123"}
+        accounts_response = MagicMock(ok=True, status_code=200)
+        accounts_response.json.return_value = {"data": [{"id": "ig-user-123", "username": "eusnolia"}]}
+
+        with override_settings(
+            INSTAGRAM_APP_ID="instagram-app-id",
+            INSTAGRAM_APP_SECRET="instagram-app-secret",
+            INSTAGRAM_CONFIG_ID="config-123",
+            INSTAGRAM_REDIRECT_URI="https://test.example.com/instagram/callback/",
+            INSTAGRAM_ACCOUNT_ID="",
+            INSTAGRAM_TOKEN_ENCRYPTION_KEY=encryption_key,
+            INSTAGRAM_GRAPH_API_VERSION="v27.0",
+        ):
+            connect = self.client.get("/instagram/connect/")
+            self.assertEqual(connect.status_code, 302)
+            login_url = urlparse(connect["Location"])
+            login_params = parse_qs(login_url.query)
+            self.assertEqual(login_url.netloc, "www.facebook.com")
+            self.assertEqual(login_url.path, "/dialog/oauth")
+            self.assertEqual(login_params["config_id"], ["config-123"])
+            self.assertEqual(login_params["redirect_uri"], ["https://test.example.com/instagram/callback/"])
+            self.assertEqual(login_params["prompt"], ["login"])
+            state = login_params["state"][0]
+
+            with patch(
+                "apps.catalog.instagram.requests.get",
+                side_effect=[code_response, business_response, accounts_response],
+            ) as graph_get:
+                callback = self.client.get("/instagram/callback/", {"code": "one-time-code", "state": state})
+
+        self.assertEqual(callback.status_code, 302)
+        self.assertEqual(callback["Location"], "/gestion/")
+        self.assertEqual(graph_get.call_args_list[0].args[0], "https://graph.facebook.com/v27.0/oauth/access_token")
+        self.assertEqual(graph_get.call_args_list[0].kwargs["params"]["code"], "one-time-code")
+        self.assertEqual(graph_get.call_args_list[0].kwargs["params"]["client_secret"], "instagram-app-secret")
+        self.assertEqual(
+            graph_get.call_args_list[0].kwargs["params"]["redirect_uri"],
+            "https://test.example.com/instagram/callback/",
+        )
+        self.assertEqual(graph_get.call_args_list[1].args[0], "https://graph.facebook.com/v27.0/me")
+        self.assertEqual(graph_get.call_args_list[2].args[0], "https://graph.facebook.com/v27.0/me/assigned_instagram_accounts")
+        credential = InstagramAccessToken.objects.get(pk=1)
+        self.assertEqual(credential.instagram_account_id, "ig-user-123")
+        self.assertEqual(credential.client_business_id, "business-123")
+        self.assertIsNone(credential.expires_at)
+        self.assertNotIn("unified-system-token", credential.encrypted_access_token)
+        public_html = self.client.get("/").content.decode()
+        self.assertNotIn("unified-system-token", public_html)
+        self.assertNotIn("instagram-app-secret", public_html)
+
+    def test_instagram_callback_displays_meta_token_exchange_error(self):
+        with override_settings(
+            INSTAGRAM_APP_ID="instagram-app-id",
+            INSTAGRAM_APP_SECRET="instagram-app-secret",
+            INSTAGRAM_CONFIG_ID="config-123",
+            INSTAGRAM_REDIRECT_URI="https://test.example.com/instagram/callback/",
+        ):
+            self.client.get("/instagram/connect/")
+            state = self.client.session["instagram_oauth_state"]["value"]
+            error_response = MagicMock(ok=False, status_code=400)
+            error_response.json.return_value = {
+                "error": {"message": "The authorization code is invalid or expired."}
+            }
+            with patch("apps.catalog.instagram.requests.get", return_value=error_response):
+                response = self.client.get("/instagram/callback/", {
+                    "code": "one-time-test-code",
+                    "state": state,
+                })
+
+        self.assertEqual(response.status_code, 400)
+        self.assertContains(response, "The authorization code is invalid or expired.", status_code=400)
+        self.assertNotContains(response, "one-time-test-code", status_code=400)
+
+    @override_settings(
+        EMAIL_BACKEND="django.core.mail.backends.smtp.EmailBackend",
+        EMAIL_HOST="",
+    )
+    def test_email_verification_fails_closed_without_smtp(self):
+        response = self.post_json("/api/v1/email-verification/send", {
+            "email": "person@example.com", "phone": "+584121234567"
+        })
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(EmailVerification.objects.count(), 0)
+        self.assertNotIn("code", response.json())
+
+    @override_settings(PAGO_MOVIL_ENABLED=False)
+    def test_pago_movil_instructions_are_retired(self):
+        response = self.client.get("/api/v1/payment-instructions")
+        self.assertEqual(response.status_code, 410)
+        self.assertIn("efectivo", response.json()["error"])
+
+    @override_settings(
+        PAGO_MOVIL_ENABLED=False,
+        PAGO_MOVIL_DEMO=True,
+        PAGO_MOVIL_BANK="Banco de prueba",
+        PAGO_MOVIL_PHONE="+584120000000",
+        PAGO_MOVIL_ID="V-00000000",
+        PAGO_MOVIL_HOLDER="EUSNOLIA - DATOS DE PRUEBA",
+        PAGO_MOVIL_ACCOUNT_TYPE="Cuenta de prueba",
+    )
+    def test_pago_movil_proof_submission_is_retired_even_in_demo_mode(self):
+        response = self.client.post("/api/v1/payments/submit")
+        self.assertEqual(response.status_code, 410)
+        self.assertIn("ya no está disponible", response.json()["error"])
+
+    def test_home_template_static_paths_and_health(self):
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "/static/css/styles.css")
+        self.assertNotContains(response, 'id="booking"')
+        self.assertContains(response, "/static/js/admin-mobile-entry.js")
+        self.assertNotContains(response, 'aria-label="Acceso al panel administrativo"')
+        self.assertNotContains(response, 'href="/gestion/"')
+        self.assertNotContains(response, "Acceso administrativo")
+        self.assertContains(response, 'href="/mi-cuenta/"')
+        self.assertContains(response, "/static/js/site-intro.js")
+        booking = self.client.get("/reservar/")
+        self.assertContains(booking, "/static/js/wizard.js")
+        self.assertContains(booking, 'id="payment-proof-form"')
+        self.assertContains(booking, 'id="send-email-verification"')
+        self.assertContains(booking, 'id="email-verification-code"')
+        self.assertContains(booking, 'id="email-notifications-consent" type="checkbox" checked')
+        self.assertContains(booking, 'id="whatsapp-notifications-consent" type="checkbox" checked')
+        self.assertNotContains(response, 'id="google-auth-config"')
+        self.assertNotContains(response, "/static/js/google-auth.js")
+        self.assertNotContains(response, 'id="admin-view"')
+        self.assertNotContains(response, 'id="admin-pin-modal"')
+        self.assertNotContains(response, 'id="new-reservation"')
+        self.assertNotContains(response, "/static/js/private.js")
+        self.assertContains(booking, "0102 - Banco de Venezuela")
+        self.assertContains(booking, "0601 - Instituto Municipal de Crédito Popular")
+        self.assertContains(booking, 'id="payment-evidence"')
+        self.assertContains(booking, 'class="file-upload-zone"')
+        health = self.client.get("/api/v1/health")
+        self.assertEqual(health.status_code, 200)
+        self.assertTrue(health.json()["ok"])
+
+    def test_client_account_page_has_otp_login_and_no_admin_access(self):
+        response = HttpClient().get("/mi-cuenta/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="client-login-email-form"')
+        self.assertContains(response, 'id="client-login-code-form"')
+        self.assertContains(response, 'id="google-signin-button"')
+        self.assertContains(response, "/static/js/google-auth.js")
+        self.assertContains(response, "/static/js/account.js")
+        self.assertNotContains(response, 'aria-label="Acceso al panel administrativo"')
+        self.assertNotContains(response, 'href="/gestion/"')
+        self.assertContains(response, "/static/js/admin-mobile-entry.js")
+
+    def test_admin_login_and_mutations_require_csrf(self):
+        csrf_client = HttpClient(enforce_csrf_checks=True)
+        response = csrf_client.get("/gestion/")
+        self.assertEqual(response.status_code, 200)
+        csrf_token = csrf_client.cookies["csrftoken"].value
+        credentials = json.dumps({"username": "admin", "password": "admin-password"})
+
+        missing_token = csrf_client.post(
+            "/api/v1/admin/login", data=credentials, content_type="application/json"
+        )
+        self.assertEqual(missing_token.status_code, 403)
+        login = csrf_client.post(
+            "/api/v1/admin/login",
+            data=credentials,
+            content_type="application/json",
+            HTTP_X_CSRFTOKEN=csrf_token,
+        )
+        self.assertEqual(login.status_code, 200)
+
+        missing_mutation_token = csrf_client.patch(
+            "/api/v1/admin/appointments/00000000-0000-0000-0000-000000000001/status",
+            data=json.dumps({"status": "CANCELADO"}),
+            content_type="application/json",
+        )
+        self.assertEqual(missing_mutation_token.status_code, 403)
+        missing_assisted_booking_token = csrf_client.post(
+            "/api/v1/admin/appointments/create",
+            data=json.dumps({}),
+            content_type="application/json",
+        )
+        self.assertEqual(missing_assisted_booking_token.status_code, 403)
+        missing_gallery_upload_token = csrf_client.post(
+            "/api/v1/admin/appointments/00000000-0000-0000-0000-000000000001/gallery",
+            data={"expirationDays": "30"},
+        )
+        self.assertEqual(missing_gallery_upload_token.status_code, 403)
+
+    def test_admin_dashboard_is_separate_from_public_booking(self):
+        response = self.client.get("/gestion/")
+        self.assertRedirects(response, "/gestion/resumen/")
+
+        public = self.client.get("/")
+        self.assertContains(public, 'id="site-intro-video"')
+        self.assertContains(public, 'id="site-intro-skip"')
+        self.assertContains(public, "El portafolio estará aquí cuando se sincronicen publicaciones.")
+        self.assertNotContains(public, "photo-1524504388940-b1c1722653e1")
+        self.assertNotContains(public, 'id="admin-login-form"')
+
+        self.client.logout()
+        login = self.client.get("/gestion/")
+        self.assertEqual(login.status_code, 200)
+        self.assertContains(login, 'id="admin-login-form"')
+        self.assertNotContains(login, 'id="site-intro-video"')
+        self.assertNotContains(login, 'id="admin-intro-video"')
+        self.assertContains(login, "/static/js/admin-entry.js")
+        self.assertContains(login, 'class="admin-login-stage is-visible"')
+        self.assertNotContains(login, 'id="admin-view"')
+        self.assertNotContains(login, 'id="payment-kanban"')
+        self.assertNotContains(login, 'id="appointment-search"')
+        self.assertNotContains(login, "/static/js/private.js")
+        self.assertNotContains(login, 'id="payment-proof-form"')
+        self.assertNotContains(login, 'id="wizard-next"')
+        self.assertNotContains(login, 'id="new-reservation"')
+        self.assertNotContains(login, "/static/js/app.js")
+
+    def test_catalog_quote_and_validation(self):
+        catalog = self.client.get("/api/v1/catalog").json()
+        self.assertEqual(len(catalog["services"]), 4)
+        self.assertEqual(len(catalog["addons"]), 4)
+        self.assertEqual(catalog["copPerUsd"], 3500)
+        quote = self.post_json("/api/v1/quote", {"serviceId": "wedding", "selectedHours": 4,
+                                                  "addonIds": ["makeup", "drone"]}).json()
+        self.assertEqual(quote["total"], 650)
+        self.assertEqual(quote["deposit"], 195)
+        self.assertEqual(quote["remainingBalance"], 455)
+        invalid = self.post_json("/api/v1/quote", {"serviceId": "wedding", "selectedHours": 9})
+        self.assertEqual(invalid.status_code, 400)
+
+    def test_calendar_privacy_and_overlapping_slot_reservation(self):
+        payload = self.payload()
+        self.assertEqual(Appointment.objects.count(), 0)
+        created = self.submit_payment_proof(payload, "1111111")
+        self.assertEqual(created.status_code, 201)
+        day = self.client.get(f"/api/v1/calendar?month={payload['date'][:7]}&hours=2").json()
+        selected_day = next(item for item in day["days"] if item["date"] == payload["date"])
+        occupied = next(item for item in selected_day["slots"] if item["timeSlot"] == "15:00")
+        self.assertEqual(occupied["status"], "Bloqueado")
+        self.assertNotIn("client", selected_day)
+        self.assertNotIn("name", selected_day["occupiedRanges"][0])
+        conflict_payload = self.payload(
+            timeSlot="15:00", client={"name": "Otra persona", "email": "other@example.com", "phone": "+584121234568"}
+        )
+        conflict = self.submit_payment_proof(conflict_payload, "2222222")
+        self.assertEqual(conflict.status_code, 409)
+        self.assertEqual(Appointment.objects.count(), 1)
+
+    def test_expired_lock_is_released(self):
+        payload = self.payload()
+        created = self.submit_payment_proof(payload, "3333333")
+        appointment_id = created.json()["appointment"]["id"]
+        expired = timezone.now() - timedelta(seconds=1)
+        Appointment.objects.filter(pk=appointment_id).update(expires_at=expired)
+        SlotLock.objects.filter(appointment_id=appointment_id).update(expires_at=expired)
+        self.client.get(f"/api/v1/slots?date={payload['date']}&hours=4")
+        self.assertEqual(Appointment.objects.get(pk=appointment_id).status, Appointment.Status.CANCELLED)
+        retry = self.submit_payment_proof(self.payload(
+            client={"name": "Otra persona", "email": "retry@example.com", "phone": "+584121234569"}
+        ), "4444444")
+        self.assertEqual(retry.status_code, 201)
+
+    def test_admin_authentication_and_metrics(self):
+        unauthorized = HttpClient().get("/api/v1/admin/appointments")
+        self.assertEqual(unauthorized.status_code, 401)
+        appointments = self.client.get("/api/v1/admin/appointments", **self.admin_headers)
+        self.assertEqual(appointments.status_code, 200)
+        self.assertEqual(appointments.json()["items"], [])
+        self.assertEqual(Appointment.objects.count(), 0)
+        removed_lock_route = self.post_json("/api/v1/booking/lock-slot", self.payload())
+        self.assertEqual(removed_lock_route.status_code, 404)
+        self.assertEqual(Appointment.objects.count(), 0)
+        metrics = self.client.get("/api/v1/admin/kpis", **self.admin_headers).json()
+        self.assertEqual(len(metrics["monthlySeries"]), 6)
+
+    def test_admin_appointment_search_and_status_filters(self):
+        service = Service.objects.get(pk="portrait")
+        matching_client = Client.objects.create(
+            name="Ana Pérez", email="ana-filter@example.com", phone="+584121234567",
+            google_picture_url="https://example.com/ana.jpg",
+        )
+        other_client = Client.objects.create(
+            name="Luis Gómez", email="luis-filter@example.com", phone="+584121234568"
+        )
+        common = {
+            "service": service,
+            "date": timezone.localdate() + timedelta(days=3),
+            "time_slot": "14:00",
+            "selected_hours": 1,
+            "total_amount": 150,
+            "deposit_amount": 45,
+            "balance_due": 105,
+        }
+        Appointment.objects.create(client=matching_client, status=Appointment.Status.CONFIRMED, **common)
+        Appointment.objects.create(
+            client=other_client,
+            status=Appointment.Status.CANCELLED,
+            **{**common, "time_slot": "16:30"},
+        )
+
+        filtered = self.client.get(
+            "/api/v1/admin/appointments?status=CONFIRMADO&search=ana-filter@example.com"
+        )
+        self.assertEqual(filtered.status_code, 200)
+        self.assertEqual(len(filtered.json()["items"]), 1)
+        self.assertEqual(filtered.json()["items"][0]["client"]["email"], matching_client.email)
+        self.assertEqual(filtered.json()["items"][0]["client"]["pictureUrl"], matching_client.google_picture_url)
+
+    def test_photographer_role_cannot_sign_in_to_admin_operations(self):
+        photographer = get_user_model().objects.create_user(
+            username="photographer",
+            email="photographer@example.com",
+            password="photo-password",
+            is_staff=True,
+        )
+        StaffAccount.objects.create(user=photographer, role=StaffAccount.Role.PHOTOGRAPHER)
+        response = self.post_json("/api/v1/admin/login", {
+            "username": "photographer", "password": "photo-password"
+        })
+        self.assertEqual(response.status_code, 403)
+
+    def test_admin_can_create_confirmed_assisted_appointment(self):
+        appointment_date = (timezone.localdate() + timedelta(days=4)).isoformat()
+        payload = {
+            "client": {
+                "name": "Cliente asistido",
+                "email": "assisted@example.com",
+                "phone": "+584121234567",
+                "notificationConsent": {"email": True, "whatsapp": False},
+            },
+            "date": appointment_date,
+            "timeSlot": "14:00",
+            "location": "studio",
+            "pricing": {"serviceId": "portrait", "selectedHours": 2, "addonIds": ["makeup"]},
+            "internalNotes": "Agendada por teléfono, solicitó maquillaje.",
+        }
+        unauthorized = HttpClient().post(
+            "/api/v1/admin/appointments/create",
+            data=json.dumps(payload),
+            content_type="application/json",
+        )
+        self.assertEqual(unauthorized.status_code, 401)
+
+        response = self.post_json("/api/v1/admin/appointments/create", payload)
+        self.assertEqual(response.status_code, 201)
+        appointment = Appointment.objects.get(pk=response.json()["appointment"]["id"])
+        self.assertEqual(appointment.client.email, "assisted@example.com")
+        self.assertEqual(appointment.client.phone, "+584121234567")
+        self.assertIsNotNone(appointment.client.email_notifications_consented_at)
+        self.assertIsNone(appointment.client.whatsapp_notifications_consented_at)
+        self.assertTrue(NotificationDelivery.objects.filter(
+            appointment=appointment,
+            event_type="booking_confirmed",
+            channel=NotificationDelivery.Channel.EMAIL,
+        ).exists())
+        self.assertEqual(appointment.status, Appointment.Status.CONFIRMED)
+        self.assertEqual(appointment.booking_source, Appointment.BookingSource.ADMIN)
+        self.assertEqual(appointment.created_by, get_user_model().objects.get(username="admin"))
+        self.assertEqual(appointment.internal_notes, "Agendada por teléfono, solicitó maquillaje.")
+        self.assertEqual(appointment.total_amount, 260)
+        self.assertEqual(appointment.deposit_amount, 0)
+        self.assertEqual(appointment.balance_due, 260)
+        self.assertTrue(appointment.cash_due_at_session)
+        self.assertFalse(SlotLock.objects.filter(appointment=appointment).exists())
+        self.assertTrue(Payment.objects.filter(
+            appointment=appointment,
+            status=Payment.Status.CASH_PENDING,
+        ).exists())
+
+        assigned = self.post_json(f"/api/v1/admin/appointments/{appointment.id}/assign", {
+            "photographer": "Fotógrafa asignada", "assistant": "Asistente 1", "editor": "Editor 1"
+        })
+        self.assertEqual(assigned.status_code, 200)
+        notes = self.client.patch(
+            f"/api/v1/admin/appointments/{appointment.id}/notes",
+            data=json.dumps({"notes": "Nota interna editada"}),
+            content_type="application/json",
+        )
+        self.assertEqual(notes.status_code, 200)
+        status = self.client.patch(
+            f"/api/v1/admin/appointments/{appointment.id}/status",
+            data=json.dumps({"status": Appointment.Status.IN_SESSION}),
+            content_type="application/json",
+        )
+        self.assertEqual(status.status_code, 200)
+
+        listed = self.client.get("/api/v1/admin/appointments").json()["items"][0]
+        self.assertEqual(listed["assignedStaff"]["photographer"], "Fotógrafa asignada")
+        self.assertEqual(listed["internalNotes"], "Nota interna editada")
+        self.assertEqual(
+            [entry["action"] for entry in listed["history"]],
+            ["status", "note", "assignment", "note", "created"],
+        )
+        self.assertTrue(all(entry["actor"] == "admin" for entry in listed["history"]))
+
+    def test_assisted_appointment_rejects_conflicting_slots(self):
+        appointment_date = (timezone.localdate() + timedelta(days=4)).isoformat()
+        payload = {
+            "client": {"name": "Primer cliente", "email": "first-assisted@example.com", "phone": "+584121234567"},
+            "date": appointment_date,
+            "timeSlot": "14:00",
+            "location": "studio",
+            "pricing": {"serviceId": "portrait", "selectedHours": 2, "addonIds": []},
+        }
+        created = self.post_json("/api/v1/admin/appointments/create", payload)
+        self.assertEqual(created.status_code, 201)
+        payload["client"] = {"name": "Segundo cliente", "email": "second-assisted@example.com", "phone": "+584121234568"}
+        payload["timeSlot"] = "15:00"
+        conflict = self.post_json("/api/v1/admin/appointments/create", payload)
+        self.assertEqual(conflict.status_code, 409)
+        self.assertEqual(Appointment.objects.count(), 1)
+
+    def test_admin_availability_block_closes_public_slots_and_can_be_released(self):
+        blocked_date = (timezone.localdate() + timedelta(days=8)).isoformat()
+        payload = {
+            "date": blocked_date,
+            "timeSlot": "14:00",
+            "durationHours": 2,
+            "reason": "Mantenimiento de estudio",
+        }
+        created = self.post_json("/api/v1/admin/availability-blocks/create", payload)
+        self.assertEqual(created.status_code, 201)
+        block = AvailabilityBlock.objects.get(pk=created.json()["block"]["id"])
+
+        slots = self.client.get(f"/api/v1/slots?date={blocked_date}&hours=1").json()["slots"]
+        self.assertEqual(next(slot for slot in slots if slot["timeSlot"] == "14:00")["status"], "Cerrado")
+        calendar = self.client.get(f"/api/v1/calendar?month={blocked_date[:7]}&hours=1").json()
+        day = next(item for item in calendar["days"] if item["date"] == blocked_date)
+        self.assertEqual(next(slot for slot in day["slots"] if slot["timeSlot"] == "15:00")["status"], "Cerrado")
+
+        reservation = self.payload(date=blocked_date, timeSlot="14:00")
+        conflict = self.submit_payment_proof(reservation, "8888888")
+        self.assertEqual(conflict.status_code, 409)
+        self.assertEqual(Appointment.objects.count(), 0)
+
+        released = self.client.delete(f"/api/v1/admin/availability-blocks/{block.id}")
+        self.assertEqual(released.status_code, 200)
+        self.assertFalse(AvailabilityBlock.objects.filter(pk=block.id).exists())
+        reopened = self.client.get(f"/api/v1/slots?date={blocked_date}&hours=1").json()["slots"]
+        self.assertTrue(next(slot for slot in reopened if slot["timeSlot"] == "14:00")["available"])
+
+    def test_all_day_block_marks_calendar_date_closed_and_rejects_booking(self):
+        blocked_date = (timezone.localdate() + timedelta(days=9)).isoformat()
+        created = self.post_json("/api/v1/admin/availability-blocks/create", {
+            "date": blocked_date,
+            "allDay": True,
+            "reason": "Vacaciones del estudio",
+        })
+        self.assertEqual(created.status_code, 201)
+        self.assertTrue(created.json()["block"]["allDay"])
+
+        public_calendar = self.client.get(f"/api/v1/calendar?month={blocked_date[:7]}&hours=1").json()
+        day = next(item for item in public_calendar["days"] if item["date"] == blocked_date)
+        self.assertEqual(day["status"], "Cerrado")
+        self.assertEqual(day["availableCount"], 0)
+        self.assertTrue(all(not slot["available"] for slot in day["slots"]))
+
+        reservation = self.payload(date=blocked_date, timeSlot="09:00")
+        rejected = self.submit_payment_proof(reservation, "9999991")
+        self.assertEqual(rejected.status_code, 409)
+        self.assertEqual(Appointment.objects.count(), 0)
+
+    def test_admin_cannot_block_a_time_with_an_active_appointment(self):
+        appointment_date = (timezone.localdate() + timedelta(days=4)).isoformat()
+        booked = self.post_json("/api/v1/admin/appointments/create", {
+            "client": {"name": "Cliente reservado", "email": "reserved@example.com", "phone": "+584121234567"},
+            "date": appointment_date,
+            "timeSlot": "14:00",
+            "location": "studio",
+            "pricing": {"serviceId": "portrait", "selectedHours": 2, "addonIds": []},
+        })
+        self.assertEqual(booked.status_code, 201)
+        block = self.post_json("/api/v1/admin/availability-blocks/create", {
+            "date": appointment_date,
+            "timeSlot": "15:00",
+            "durationHours": 1,
+            "reason": "No disponible",
+        })
+        self.assertEqual(block.status_code, 409)
+        self.assertEqual(AvailabilityBlock.objects.count(), 0)
+        whole_day = self.post_json("/api/v1/admin/availability-blocks/create", {
+            "date": appointment_date,
+            "allDay": True,
+            "reason": "No disponible",
+        })
+        self.assertEqual(whole_day.status_code, 409)
+
+    def test_manual_pago_movil_stays_pending_until_admin_approval(self):
+        reservation = self.payload()
+        self.assertEqual(Appointment.objects.count(), 0)
+        available_before_proof = self.client.get(
+            f"/api/v1/slots?date={reservation['date']}&hours=4"
+        ).json()["slots"]
+        self.assertTrue(next(slot for slot in available_before_proof if slot["timeSlot"] == "14:00")["available"])
+        incomplete = self.client.post("/api/v1/payments/submit", {
+            "reservation": json.dumps(reservation),
+            "reference": "987654321",
+            "amount": "19.500,50",
+            "senderPhone": "+584121234567",
+            "senderBank": "0105 - Banco Mercantil",
+        })
+        self.assertEqual(incomplete.status_code, 400)
+        self.assertEqual(Appointment.objects.count(), 0)
+        unverified = self.client.post("/api/v1/payments/submit", {
+            "reservation": json.dumps(reservation),
+            "reference": "987654321",
+            "amount": "19.500,50",
+            "senderPhone": "+584121234567",
+            "senderBank": "0105 - Banco Mercantil",
+            "evidence": SimpleUploadedFile(
+                "unverified.png", b"\x89PNG\r\n\x1a\nproof", content_type="image/png"
+            ),
+        })
+        self.assertEqual(unverified.status_code, 403)
+        self.assertEqual(Appointment.objects.count(), 0)
+        verification_token = self.email_verification_token(reservation["client"]["email"])
+        invalid_reference = self.submit_payment_proof(
+            reservation, "12AB", verification_token=verification_token
+        )
+        self.assertEqual(invalid_reference.status_code, 400)
+        self.assertEqual(Appointment.objects.count(), 0)
+        proof = self.submit_payment_proof(
+            reservation, "987654321", verification_token=verification_token
+        )
+
+        self.assertEqual(proof.status_code, 201)
+        appointment_id = proof.json()["appointment"]["id"]
+        self.assertEqual(Appointment.objects.count(), 1)
+        reused_verification = self.submit_payment_proof(
+            self.payload(timeSlot="15:00"), "1122334455", verification_token=verification_token
+        )
+        self.assertEqual(reused_verification.status_code, 403)
+        self.assertEqual(Appointment.objects.count(), 1)
+        appointment = Appointment.objects.get(pk=appointment_id)
+        payment = Payment.objects.get(pk=proof.json()["paymentId"])
+        self.assertEqual(appointment.status, Appointment.Status.PENDING)
+        self.assertEqual(payment.status, Payment.Status.REVIEW)
+        self.assertEqual(payment.reported_amount, 19500.50)
+        reused_token = self.submit_payment_proof(
+            self.payload(timeSlot="15:00"), "1122334455", verification_token=verification_token
+        )
+        self.assertEqual(reused_token.status_code, 403)
+        self.assertEqual(Appointment.objects.count(), 1)
+        public_calendar = self.client.get(f"/api/v1/calendar?month={reservation['date'][:7]}&hours=4").json()
+        public_day = next(day for day in public_calendar["days"] if day["date"] == reservation["date"])
+        public_slot = next(slot for slot in public_day["slots"] if slot["timeSlot"] == "14:00")
+        self.assertEqual(public_slot["status"], "Bloqueado")
+        self.assertNotIn("client", public_day)
+        listed = self.client.get("/api/v1/admin/appointments", **self.admin_headers).json()["items"][0]
+        self.assertEqual(listed["payments"][0]["reportedAmount"], "19500.50")
+        self.assertGreater(payment.appointment.expires_at, timezone.now() + timedelta(hours=47))
+        bypass = self.client.patch(
+            f"/api/v1/admin/appointments/{appointment_id}/status",
+            data=json.dumps({"status": Appointment.Status.CONFIRMED}),
+            content_type="application/json",
+            **self.admin_headers,
+        )
+        self.assertEqual(bypass.status_code, 409)
+
+        private_evidence = HttpClient().get(f"/api/v1/admin/payments/{payment.id}/evidence")
+        self.assertEqual(private_evidence.status_code, 401)
+        private_evidence = self.client.get(f"/api/v1/admin/payments/{payment.id}/evidence", **self.admin_headers)
+        self.assertEqual(private_evidence.status_code, 200)
+        self.assertEqual(private_evidence["Content-Type"], "image/png")
+        private_evidence.close()
+
+        approved = self.post_json(f"/api/v1/admin/payments/{payment.id}/review", {"decision": "approve"},
+                                  **self.admin_headers)
+        self.assertEqual(approved.status_code, 200)
+        appointment.refresh_from_db()
+        payment.refresh_from_db()
+        self.assertEqual(appointment.status, Appointment.Status.CONFIRMED)
+        self.assertEqual(payment.status, Payment.Status.SUCCEEDED)
+        self.assertEqual(payment.amount, appointment.deposit_amount)
+        self.assertFalse(SlotLock.objects.filter(appointment=appointment).exists())
+        payment.evidence.storage.delete(payment.evidence.name)
+
+    def test_rejected_proof_keeps_a_short_hold_and_reference_cannot_be_reused(self):
+        first = self.submit_payment_proof(self.payload(), "7654321", amount="19500")
+        first_id = first.json()["appointment"]["id"]
+        submitted = first
+        self.assertEqual(submitted.status_code, 201)
+        payment = Payment.objects.get(pk=submitted.json()["paymentId"])
+
+        other_date = (timezone.localdate() + timedelta(days=5)).isoformat()
+        second_payload = self.payload(
+            date=other_date,
+            client={"name": "Otra persona", "email": "other@example.com", "phone": "+584121234568"},
+        )
+        second = self.submit_payment_proof(second_payload, "7654322", amount="19500")
+        self.assertEqual(second.status_code, 201)
+        duplicate = self.submit_payment_proof(self.payload(
+            date=(timezone.localdate() + timedelta(days=6)).isoformat(),
+            client={"name": "Una tercera persona", "email": "third@example.com", "phone": "+584121234570"},
+        ), "7654321", amount="19500")
+        self.assertEqual(duplicate.status_code, 409)
+        self.assertEqual(Appointment.objects.count(), 2)
+
+        missing_reason = self.post_json(f"/api/v1/admin/payments/{payment.id}/review", {
+            "decision": "reject"
+        }, **self.admin_headers)
+        self.assertEqual(missing_reason.status_code, 409)
+        rejected = self.post_json(f"/api/v1/admin/payments/{payment.id}/review", {
+            "decision": "reject", "note": "La referencia no coincide"
+        }, **self.admin_headers)
+        self.assertEqual(rejected.status_code, 200)
+        payment.refresh_from_db()
+        first_appointment = Appointment.objects.get(pk=first_id)
+        self.assertEqual(payment.status, Payment.Status.FAILED)
+        self.assertEqual(first_appointment.status, Appointment.Status.PENDING)
+        self.assertGreater(first_appointment.expires_at, timezone.now() + timedelta(minutes=29))
+
+        retry = self.submit_payment_proof(self.payload(
+            client={"name": "Persona de prueba", "email": "retry-again@example.com", "phone": "+584121234567"}
+        ), "87654321", amount="19500")
+        self.assertEqual(retry.status_code, 409)
+        self.assertEqual(Appointment.objects.count(), 2)
+        for item in Payment.objects.filter(appointment_id=first_id):
+            if item.evidence:
+                item.evidence.storage.delete(item.evidence.name)
+
+    def test_gallery_pin_is_hashed_and_validates_access(self):
+        reservation = self.payload()
+        reservation["client"]["notificationConsent"] = {"email": True, "whatsapp": False}
+        created = self.submit_payment_proof(reservation, "5555555")
+        with override_settings(PUBLIC_SITE_URL="https://studio.example"):
+            gallery_response = self.post_json("/api/v1/admin/galleries/create", {
+                "appointmentId": created.json()["appointment"]["id"], "imageKeys": ["portrait/one.jpg"]
+            }, **self.admin_headers)
+        self.assertEqual(gallery_response.status_code, 201)
+        gallery_data = gallery_response.json()["gallery"]
+        gallery = Gallery.objects.get(pk=gallery_data["id"])
+        self.assertNotEqual(gallery.access_pin, gallery_data["pin"])
+        notification = NotificationDelivery.objects.get(event_type="gallery_ready")
+        self.assertIn("https://studio.example/mi-cuenta/", notification.payload["galleryUrl"])
+        self.assertIsNone(gallery.expires_at)
+        self.assertFalse(NotificationDelivery.objects.filter(event_type="gallery_expiring").exists())
+        access = self.post_json("/api/v1/gallery/access", {
+            "galleryId": gallery_data["id"], "pin": gallery_data["pin"]
+        })
+        self.assertEqual(access.status_code, 200)
+        self.assertEqual(len(access.json()["photos"]), 1)
+
+    def test_expired_gallery_rejects_pin_and_image_requests(self):
+        appointment = Appointment.objects.create(
+            client=Client.objects.create(name="Galería vencida", email="expired-gallery@example.com"),
+            service=Service.objects.get(pk="portrait"),
+            date=timezone.localdate() - timedelta(days=45),
+            time_slot="14:00",
+            selected_hours=1,
+            status=Appointment.Status.DELIVERED,
+            total_amount=150,
+            deposit_amount=45,
+            balance_due=105,
+        )
+        gallery = Gallery.objects.create(
+            appointment=appointment,
+            access_pin=make_password("1234"),
+            client_name="Galería vencida",
+            expires_at=timezone.now() - timedelta(seconds=1),
+        )
+        image = GalleryImage.objects.create(gallery=gallery, storage_key="galleries/expired/photo.jpg")
+
+        expired_access = self.post_json("/api/v1/gallery/access", {
+            "galleryId": str(gallery.pk), "pin": "1234",
+        })
+        self.assertEqual(expired_access.status_code, 410)
+        expired_photo = self.client.get(f"/api/v1/gallery/photo/{gallery.pk}/{image.pk}")
+        self.assertEqual(expired_photo.status_code, 404)
+
+    def test_gallery_uploads_are_private_thumbnailable_downloadable_and_expiring(self):
+        client_record = Client.objects.create(name="Dueña de álbum", email="gallery-owner@example.com")
+        owner_user = get_user_model().objects.create_user(
+            username="gallery-owner",
+            email=client_record.email,
+            password=None,
+        )
+        client_record.user = owner_user
+        client_record.save(update_fields=["user"])
+        appointment = Appointment.objects.create(
+            client=client_record,
+            service=Service.objects.get(pk="portrait"),
+            date=timezone.localdate() + timedelta(days=4),
+            time_slot="14:00",
+            selected_hours=1,
+            status=Appointment.Status.CONFIRMED,
+            total_amount=150,
+            deposit_amount=45,
+            balance_due=105,
+        )
+
+        def image_upload(name, color):
+            buffer = BytesIO()
+            Image.new("RGB", (12, 8), color=color).save(buffer, format="JPEG")
+            return SimpleUploadedFile(name, buffer.getvalue(), content_type="image/jpeg")
+
+        unauthorized = HttpClient().post(f"/api/v1/admin/appointments/{appointment.id}/gallery", {
+            "expirationDays": "45",
+            "images": [image_upload("unauthorized.jpg", (40, 100, 160))],
+        })
+        self.assertEqual(unauthorized.status_code, 401)
+        response = self.client.post(f"/api/v1/admin/appointments/{appointment.id}/gallery", {
+            "expirationDays": "45",
+            "images": [image_upload("portrait-1.jpg", (40, 100, 160)), image_upload("portrait-2.jpg", (180, 90, 40))],
+        })
+        self.assertEqual(response.status_code, 201, response.content)
+        gallery = Gallery.objects.get(pk=response.json()["gallery"]["id"])
+        self.assertRegex(response.json()["gallery"]["pin"], r"^[0-9]{4}$")
+        self.assertTrue(AppointmentAuditLog.objects.filter(
+            appointment=appointment,
+            action="gallery",
+            details__galleryId=str(gallery.pk),
+        ).exists())
+        self.assertIsNone(gallery.expires_at)
+        images = list(gallery.images.all())
+        self.assertEqual([image.sort_order for image in images], [0, 1])
+        self.assertTrue(all(image.thumbnail_key for image in images))
+        admin_appointment = self.client.get("/api/v1/admin/appointments").json()["items"][0]
+        self.assertEqual(len(admin_appointment["galleries"]), 1)
+        self.assertEqual(len(admin_appointment["galleries"][0]["images"]), 2)
+
+        photo_url = f"/api/v1/gallery/photo/{gallery.id}/{images[0].id}"
+        self.assertEqual(HttpClient().get(photo_url).status_code, 404)
+        thumbnail = self.client.get(f"{photo_url}?variant=thumbnail")
+        self.assertEqual(thumbnail.status_code, 200)
+        self.assertEqual(thumbnail["Content-Type"], "image/jpeg")
+        self.assertIn("inline", thumbnail["Content-Disposition"])
+        thumbnail.close()
+
+        owner_http = HttpClient()
+        owner_http.force_login(owner_user)
+        owner_thumbnail = owner_http.get(f"{photo_url}?variant=thumbnail")
+        self.assertEqual(owner_thumbnail.status_code, 200)
+        owner_thumbnail.close()
+        original = owner_http.get(f"{photo_url}?download=1")
+        self.assertEqual(original.status_code, 200)
+        self.assertIn("attachment", original["Content-Disposition"])
+        self.assertEqual(original["Cache-Control"], "private, no-store")
+        original.close()
+
+        other_user = get_user_model().objects.create_user(username="not-gallery-owner", password=None)
+        other_http = HttpClient()
+        other_http.force_login(other_user)
+        self.assertEqual(other_http.get(f"{photo_url}?variant=thumbnail").status_code, 404)
+
+        images[0].thumbnail_key.storage.delete(images[0].thumbnail_key.name)
+        GalleryImage.objects.filter(pk=images[0].pk).update(thumbnail_key="")
+        owner_thumbnail = owner_http.get(f"{photo_url}?variant=thumbnail")
+        self.assertEqual(owner_thumbnail.status_code, 200)
+        owner_thumbnail.close()
+        images[0].refresh_from_db()
+        self.assertTrue(images[0].thumbnail_key)
+
+    def test_gallery_upload_corrects_client_contact_and_delivers_original_to_portal(self):
+        client_record = Client.objects.create(
+            name="Cliente por corregir",
+            email="old-gallery-owner@example.com",
+            email_notifications_consented_at=timezone.now(),
+        )
+        owner_user = get_user_model().objects.create_user(
+            username="corrected-gallery-owner",
+            email=client_record.email,
+            password=None,
+        )
+        client_record.user = owner_user
+        client_record.save(update_fields=["user"])
+        appointment = Appointment.objects.create(
+            client=client_record,
+            service=Service.objects.get(pk="portrait"),
+            date=timezone.localdate() + timedelta(days=4),
+            time_slot="14:00",
+            selected_hours=1,
+            status=Appointment.Status.CONFIRMED,
+            total_amount=150,
+            deposit_amount=45,
+            balance_due=105,
+        )
+        original_bytes = BytesIO()
+        Image.new("RGB", (12, 8), color=(41, 103, 167)).save(original_bytes, format="JPEG")
+        original_bytes = original_bytes.getvalue()
+
+        response = self.client.post(f"/api/v1/admin/appointments/{appointment.id}/gallery", {
+            "recipientEmail": "corrected-gallery-owner@example.com",
+            "recipientPhone": "+584121234567",
+            "images": [SimpleUploadedFile("original.jpg", original_bytes, content_type="image/jpeg")],
+        })
+
+        self.assertEqual(response.status_code, 201, response.content)
+        client_record.refresh_from_db()
+        owner_user.refresh_from_db()
+        self.assertEqual(client_record.email, "corrected-gallery-owner@example.com")
+        self.assertEqual(client_record.phone, "+584121234567")
+        self.assertEqual(owner_user.email, client_record.email)
+        notification = NotificationDelivery.objects.get(event_type="gallery_ready")
+        self.assertEqual(notification.recipient, client_record.email)
+
+        self.client.force_login(owner_user)
+        dashboard = self.client.get("/api/v1/client/dashboard")
+        self.assertEqual(dashboard.status_code, 200)
+        photo = dashboard.json()["appointments"][0]["galleries"][0]["photos"][0]
+        delivered = self.client.get(f"{photo['url']}?download=1")
+        self.assertEqual(delivered.status_code, 200)
+        self.assertEqual(b"".join(delivered.streaming_content), original_bytes)
+        delivered.close()
+
+    def test_manual_gallery_without_appointment_is_permanent_and_visible_to_client(self):
+        original_bytes_buffer = BytesIO()
+        Image.new("RGB", (12, 8), color=(61, 124, 184)).save(original_bytes_buffer, format="JPEG")
+        original_bytes = original_bytes_buffer.getvalue()
+        response = self.client.post("/api/v1/admin/galleries/manual", {
+            "recipientName": "Cliente sin reserva",
+            "recipientEmail": "manual-album@example.com",
+            "recipientPhone": "+584121234567",
+            "albumTitle": "Retratos de otoño",
+            "images": [SimpleUploadedFile("manual.jpg", original_bytes, content_type="image/jpeg")],
+        })
+
+        self.assertEqual(response.status_code, 201, response.content)
+        gallery = Gallery.objects.get(pk=response.json()["gallery"]["id"])
+        self.assertIsNone(gallery.appointment_id)
+        self.assertEqual(gallery.client.email, "manual-album@example.com")
+        self.assertEqual(gallery.title, "Retratos de otoño")
+        self.assertIsNone(gallery.expires_at)
+        catalog = self.client.get("/api/v1/admin/galleries")
+        self.assertEqual(catalog.status_code, 200)
+        self.assertEqual(catalog.json()["items"][0]["id"], str(gallery.id))
+
+        sent = self.post_json("/api/v1/client/login/send", {"email": gallery.client.email})
+        self.assertEqual(sent.status_code, 200)
+        code = re.search(r"\b\d{6}\b", mail.outbox[-1].body).group()
+        verified = self.post_json("/api/v1/client/login/verify", {"email": gallery.client.email, "code": code})
+        self.assertEqual(verified.status_code, 200)
+        account_page = self.client.get("/mi-cuenta/")
+        self.assertContains(account_page, 'id="client-album-detail"')
+        self.assertContains(account_page, 'id="client-photo-preview"')
+        self.assertContains(account_page, 'id="client-photo-preview-print"')
+        dashboard = self.client.get("/api/v1/client/dashboard")
+        self.assertEqual(dashboard.status_code, 200)
+        manual_album = dashboard.json()["manualGalleries"][0]
+        self.assertEqual(manual_album["title"], "Retratos de otoño")
+        self.assertIsNone(manual_album["expiresAt"])
+        delivered = self.client.get(f"{manual_album['photos'][0]['url']}?download=1")
+        self.assertEqual(delivered.status_code, 200)
+        self.assertEqual(b"".join(delivered.streaming_content), original_bytes)
+        delivered.close()
+
+    def test_admin_can_append_replace_and_delete_photos_visible_to_client(self):
+        client_record = Client.objects.create(
+            name="Cliente álbum editable",
+            email="editable-album@example.com",
+            email_notifications_consented_at=timezone.now(),
+        )
+        owner_user = get_user_model().objects.create_user(
+            username="editable-album-owner",
+            email=client_record.email,
+            password=None,
+        )
+        client_record.user = owner_user
+        client_record.save(update_fields=["user"])
+        appointment = Appointment.objects.create(
+            client=client_record,
+            service=Service.objects.get(pk="portrait"),
+            date=timezone.localdate() + timedelta(days=4),
+            time_slot="14:00",
+            selected_hours=1,
+            status=Appointment.Status.CONFIRMED,
+            total_amount=150,
+            deposit_amount=45,
+            balance_due=105,
+        )
+
+        def jpeg_upload(name, color):
+            content = BytesIO()
+            Image.new("RGB", (12, 8), color=color).save(content, format="JPEG")
+            return SimpleUploadedFile(name, content.getvalue(), content_type="image/jpeg")
+
+        published = self.client.post(f"/api/v1/admin/appointments/{appointment.id}/gallery", {
+            "images": [jpeg_upload("cover.jpg", (40, 100, 160))],
+        })
+        self.assertEqual(published.status_code, 201, published.content)
+        gallery = Gallery.objects.get(pk=published.json()["gallery"]["id"])
+        first_image = gallery.images.get()
+        self.assertEqual(HttpClient().get("/api/v1/admin/galleries").status_code, 401)
+        catalog = self.client.get("/api/v1/admin/galleries")
+        self.assertEqual(catalog.status_code, 200)
+        self.assertEqual(catalog.json()["items"][0]["id"], str(gallery.id))
+
+        unauthorized = HttpClient().post(
+            f"/api/v1/admin/galleries/{gallery.id}/images",
+            {"images": [jpeg_upload("blocked.jpg", (1, 2, 3))]},
+        )
+        self.assertEqual(unauthorized.status_code, 401)
+        appended = self.client.post(f"/api/v1/admin/galleries/{gallery.id}/images", {
+            "images": [jpeg_upload("second.jpg", (180, 90, 40))],
+        })
+        self.assertEqual(appended.status_code, 201, appended.content)
+        second_image = GalleryImage.objects.get(gallery=gallery, sort_order=1)
+        self.assertEqual(
+            NotificationDelivery.objects.filter(appointment=appointment, event_type="gallery_ready").count(),
+            2,
+        )
+
+        owner_http = HttpClient()
+        owner_http.force_login(owner_user)
+        dashboard = owner_http.get("/api/v1/client/dashboard").json()
+        self.assertEqual(len(dashboard["appointments"][0]["galleries"][0]["photos"]), 2)
+
+        replacement_bytes = BytesIO()
+        Image.new("RGB", (12, 8), color=(12, 140, 210)).save(replacement_bytes, format="JPEG")
+        replacement_bytes = replacement_bytes.getvalue()
+        replaced = self.client.post(
+            f"/api/v1/admin/galleries/{gallery.id}/images/{first_image.id}/replace",
+            {"image": SimpleUploadedFile("replacement.jpg", replacement_bytes, content_type="image/jpeg")},
+        )
+        self.assertEqual(replaced.status_code, 200, replaced.content)
+        current_photo_url = replaced.json()["image"]["url"]
+        delivered = owner_http.get(f"{current_photo_url}?download=1")
+        self.assertEqual(delivered.status_code, 200)
+        self.assertEqual(b"".join(delivered.streaming_content), replacement_bytes)
+        delivered.close()
+
+        removed = self.client.delete(f"/api/v1/admin/galleries/{gallery.id}/images/{second_image.id}")
+        self.assertEqual(removed.status_code, 200, removed.content)
+        updated = owner_http.get("/api/v1/client/dashboard").json()
+        self.assertEqual(len(updated["appointments"][0]["galleries"][0]["photos"]), 1)
+
+        deleted = self.client.delete(f"/api/v1/admin/galleries/{gallery.id}")
+        self.assertEqual(deleted.status_code, 200, deleted.content)
+        self.assertFalse(Gallery.objects.filter(pk=gallery.pk).exists())
+        self.assertTrue(Appointment.objects.filter(pk=appointment.pk).exists())
+        updated = owner_http.get("/api/v1/client/dashboard").json()
+        self.assertEqual(updated["appointments"][0]["galleries"], [])
+
+    def test_s3_gallery_storage_requires_credentials_and_keeps_bucket_private(self):
+        with override_settings(
+            GALLERY_STORAGE_BACKEND="s3",
+            GALLERY_S3_BUCKET="private-gallery-test",
+            GALLERY_S3_REGION="auto",
+            GALLERY_S3_ENDPOINT_URL="https://objects.example.test",
+            GALLERY_S3_ACCESS_KEY="access-key",
+            GALLERY_S3_SECRET_KEY="secret-key",
+            GALLERY_S3_PREFIX="private-galleries",
+        ):
+            storage = PrivateGalleryStorage()
+            self.assertEqual(storage.backend.bucket_name, "private-gallery-test")
+            self.assertIsNone(storage.backend.default_acl)
+            self.assertTrue(storage.backend.querystring_auth)
+
+        with override_settings(
+            GALLERY_STORAGE_BACKEND="s3",
+            GALLERY_S3_BUCKET="",
+            GALLERY_S3_ACCESS_KEY="",
+            GALLERY_S3_SECRET_KEY="",
+        ), self.assertRaises(ImproperlyConfigured):
+            PrivateGalleryStorage()
+
+    def test_private_data_purge_defaults_to_dry_run_and_keeps_gallery_audit(self):
+        appointment = Appointment.objects.create(
+            client=Client.objects.create(name="Retención", email="retention@example.com"),
+            service=Service.objects.get(pk="portrait"),
+            date=timezone.localdate() - timedelta(days=100),
+            time_slot="14:00",
+            selected_hours=1,
+            status=Appointment.Status.DELIVERED,
+            total_amount=150,
+            deposit_amount=45,
+            balance_due=105,
+        )
+        gallery = Gallery.objects.create(
+            appointment=appointment,
+            access_pin=make_password("1234"),
+            client_name="Retención",
+            expires_at=timezone.now() - timedelta(days=100),
+        )
+        verification = EmailVerification.objects.create(
+            email="old-verification@example.com",
+            code_hash=make_password("123456"),
+            expires_at=timezone.now() - timedelta(days=10),
+        )
+        bucket = RateLimitBucket.objects.create(
+            key_hash="a" * 64,
+            window_started_at=timezone.now() - timedelta(days=2),
+            request_count=3,
+            expires_at=timezone.now() - timedelta(days=1),
+        )
+        output = StringIO()
+        with patch("apps.core.management.commands.purge_private_data.delete_gallery_files") as delete_files:
+            call_command("purge_private_data", stdout=output)
+            delete_files.assert_not_called()
+        gallery.refresh_from_db()
+        self.assertEqual(gallery.status, Gallery.Status.ACTIVE)
+        self.assertTrue(EmailVerification.objects.filter(pk=verification.pk).exists())
+        self.assertTrue(RateLimitBucket.objects.filter(pk=bucket.pk).exists())
+        self.assertIn("Simulación solamente", output.getvalue())
+
+        with patch("apps.core.management.commands.purge_private_data.delete_gallery_files") as delete_files:
+            call_command("purge_private_data", apply=True, stdout=StringIO())
+            delete_files.assert_called_once()
+        gallery.refresh_from_db()
+        self.assertEqual(gallery.status, Gallery.Status.EXPIRED)
+        self.assertEqual(gallery.access_pin, "")
+        self.assertFalse(EmailVerification.objects.filter(pk=verification.pk).exists())
+        self.assertFalse(RateLimitBucket.objects.filter(pk=bucket.pk).exists())
+        self.assertTrue(AppointmentAuditLog.objects.filter(
+            appointment=appointment,
+            summary="Archivos de galería eliminados por política de retención.",
+        ).exists())
+
+
+class LegacyImportTests(TestCase):
+    def test_imports_existing_sqlite_records_idempotently(self):
+        sqlite_path = Path(__file__).resolve().parents[2] / "data" / "eusnolia.db"
+        source = sqlite3.connect(sqlite_path)
+        expected = {
+            "clients": source.execute("SELECT COUNT(*) FROM Users").fetchone()[0],
+            "appointments": source.execute("SELECT COUNT(*) FROM Appointments").fetchone()[0],
+            "payments": source.execute("SELECT COUNT(*) FROM Payments").fetchone()[0],
+            "galleries": source.execute("SELECT COUNT(*) FROM Galleries").fetchone()[0],
+            "images": source.execute("SELECT COUNT(*) FROM GalleryImages").fetchone()[0],
+        }
+        source.close()
+
+        output = StringIO()
+        call_command("import_legacy_sqlite", sqlite_path=str(sqlite_path), stdout=output)
+        call_command("import_legacy_sqlite", sqlite_path=str(sqlite_path), stdout=StringIO())
+
+        self.assertEqual(Client.objects.count(), expected["clients"])
+        self.assertEqual(Appointment.objects.count(), expected["appointments"])
+        self.assertEqual(Payment.objects.count(), expected["payments"])
+        self.assertEqual(Gallery.objects.count(), expected["galleries"])
+        self.assertEqual(AddOn.objects.count(), 4)
+        self.assertEqual(Service.objects.count(), 4)
+        self.assertIn("Importación completada", output.getvalue())

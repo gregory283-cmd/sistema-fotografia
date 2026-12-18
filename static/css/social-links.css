@@ -1,0 +1,17 @@
+.social-contact-links { position: fixed; right: 20px; bottom: 20px; z-index: 90; display: grid; justify-items: end; gap: 8px; width: 48px; }
+.social-contact-options { position: absolute; right: 0; bottom: calc(100% + 8px); display: grid; justify-items: end; gap: 8px; opacity: 0; transform: translateY(8px) scale(.96); transform-origin: bottom right; visibility: hidden; pointer-events: none; transition: opacity .2s ease, transform .2s ease, visibility .2s; }
+.social-contact-links:hover .social-contact-options, .social-contact-links:focus-within .social-contact-options, .social-contact-links.is-open .social-contact-options { opacity: 1; transform: translateY(0) scale(1); visibility: visible; pointer-events: auto; }
+.social-contact-links a { display: inline-flex; min-height: 48px; align-items: center; gap: 10px; padding: 5px 15px 5px 6px; border: 1px solid rgba(220,232,224,.2); border-radius: 999px; background: rgba(8,18,19,.94); color: #f2f5f1; font-size: 11px; font-weight: 600; text-decoration: none; box-shadow: 0 8px 26px rgba(0,0,0,.24); backdrop-filter: blur(10px); transition: transform .18s ease, border-color .18s ease, background .18s ease; }
+.social-contact-links a:hover, .social-contact-links a:focus-visible { transform: translateX(-3px); border-color: rgba(255,255,255,.4); background: rgba(14,29,29,.98); }
+.social-contact-trigger { display: grid; width: 46px; height: 46px; place-items: center; padding: 0; border: 1px solid rgba(220,232,224,.24); border-radius: 50%; background: rgba(8,18,19,.96); color: #f3eee8; box-shadow: 0 6px 20px rgba(0,0,0,.24); backdrop-filter: blur(10px); cursor: pointer; transition: transform .2s ease, border-color .2s ease, background .2s ease; }
+.social-contact-trigger:hover, .social-contact-trigger:focus-visible, .social-contact-links.is-open .social-contact-trigger { transform: scale(1.05); border-color: var(--season-accent, #d1b58d); background: rgba(24,18,22,.98); }
+.social-contact-trigger svg { width: 19px; height: 19px; }
+.social-contact-icon { position: relative; display: grid; flex: 0 0 38px; width: 38px; height: 38px; place-items: center; border-radius: 50%; color: #fff; }
+.social-contact-links [data-social="instagram"] .social-contact-icon { background: linear-gradient(140deg, #f3a342, #dc4c78 58%, #8054bd); }
+.social-contact-links [data-social="whatsapp"] .social-contact-icon { background: #168d5a; }
+.social-contact-icon > svg { width: 20px; height: 20px; stroke-width: 2; }
+.social-contact-icon > .social-contact-phone { position: absolute; right: 8px; bottom: 8px; width: 10px; height: 10px; padding: 1px; border-radius: 50%; background: #168d5a; stroke-width: 2.5; }
+html[data-theme="light"] .social-contact-links a { border-color: rgba(37,54,44,.2); background: rgba(247,248,243,.96); color: #293a31; }
+html[data-theme="light"] .social-contact-links a:hover, html[data-theme="light"] .social-contact-links a:focus-visible { background: #fffefa; }
+@media (max-width: 600px) { .social-contact-links { right: 12px; bottom: 12px; gap: 7px; } .social-contact-options { gap: 7px; } .social-contact-links a { min-height: 46px; padding-right: 12px; } .social-contact-trigger { width: 44px; height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .social-contact-options, .social-contact-links a, .social-contact-trigger { transition: none; } }

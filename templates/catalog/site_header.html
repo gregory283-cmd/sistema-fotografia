@@ -1,0 +1,27 @@
+{% load static %}
+<header class="topbar">
+  <a class="brand" href="{% url 'home' %}" aria-label="Eusnolia Fotografía, inicio">
+    <img class="brand-logo" src="{% static 'images/logo dorado.png' %}" data-light-src="{% static 'images/negro.png' %}" data-dark-src="{% static 'images/logo dorado.png' %}" alt="Eusnolia Fotografía">
+  </a>
+  <button class="mobile-nav-toggle" type="button" data-mobile-nav-toggle aria-controls="site-main-nav" aria-expanded="false" aria-label="Abrir menú de navegación" title="Abrir menú de navegación"><i data-lucide="menu"></i></button>
+  <nav id="site-main-nav" class="main-nav" aria-label="Navegación principal">
+    <a href="{% url 'portfolio' %}">Portafolio</a>
+    <a href="{% url 'booking' %}#booking">Reservar</a>
+    <a href="{% url 'home' %}#experience">Experiencia</a>
+  </nav>
+  <div class="top-actions">
+    <button class="theme-toggle" type="button" data-theme-toggle aria-label="Cambiar tema" title="Cambiar tema"><i data-lucide="sun"></i></button>
+    {% if booking_page %}
+      <button class="header-calendar-button" id="open-public-calendar"><i data-lucide="calendar-days"></i><span>Consultar agenda</span></button>
+    {% else %}
+      <a class="header-calendar-button" href="{% url 'booking' %}"><i data-lucide="calendar-days"></i><span>Reservar sesión</span></a>
+    {% endif %}
+    {% if client_account %}
+      {% include 'catalog/client_account_menu.html' %}
+    {% else %}
+      <a class="header-calendar-button" href="{% url 'client_account' %}" aria-label="Mi cuenta" title="Mi cuenta"><i data-lucide="circle-user-round"></i><span>Mi cuenta</span></a>
+    {% endif %}
+  </div>
+</header>
+{% if has_admin_access %}{% include 'catalog/site_switch.html' with switch_to_admin=True %}{% endif %}
+{% include 'catalog/access_transition.html' %}

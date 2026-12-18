@@ -1,0 +1,606 @@
+:root { color-scheme: dark; }
+html[data-season="classic"] { --season-accent: #d1b58d; --season-support: #82b8a5; --season-highlight: #c9a778; --season-wallpaper: url("../images/classic-background.png"); --season-background-wash: rgba(7,13,13,.9); --season-display-font: "Cormorant Garamond", Georgia, serif; }
+html[data-season="halloween"] { --season-accent: #e0a06a; --season-support: #9d5148; --season-highlight: #c18b5a; --season-wallpaper: url("https://images.unsplash.com/photo-1509557965875-b88c97052f0e?auto=format&fit=crop&w=1800&q=85"); --season-background-wash: rgba(13,9,10,.89); --season-display-font: "Cormorant Garamond", Georgia, serif; }
+html[data-season="christmas"] { --season-accent: #d7bd77; --season-support: #b54d48; --season-highlight: #238452; --season-wallpaper: url("https://images.unsplash.com/photo-1512389142860-9c449e58a543?auto=format&fit=crop&w=1800&q=85"); --season-background-wash: rgba(8,19,14,.87); --season-display-font: "Playfair Display", Georgia, serif; }
+html[data-season="easter"] { --season-accent: #d5c27c; --season-support: #7d9a83; --season-highlight: #a68cad; --season-wallpaper: url("https://images.unsplash.com/photo-1490750967868-88aa4486c946?auto=format&fit=crop&w=1800&q=85"); --season-background-wash: rgba(18,18,13,.88); --season-display-font: "DM Sans", sans-serif; }
+html[data-season="amor-amistad"] { --season-accent: #e99aaa; --season-support: #78a98a; --season-highlight: #e8c77d; --season-wallpaper: url("../images/amor-amistad-background.webp"); --season-background-wash: rgba(23,11,18,.9); --season-display-font: "Playfair Display", Georgia, serif; }
+html[data-season="amor-amistad"] body.account-page { isolation: isolate; }
+html[data-season="amor-amistad"] .account-page .account-panel { position: relative; isolation: isolate; }
+html[data-season="amor-amistad"] .account-page .account-panel::after { position: absolute; z-index: 0; right: 3%; bottom: 4%; width: min(52%, 340px); height: min(38vh, 300px); background: url("../images/valentines-hearts.svg") center / contain no-repeat; content: ""; opacity: .075; pointer-events: none; }
+html[data-season="amor-amistad"] .account-page .account-panel > * { position: relative; z-index: 1; }
+html[data-season="amor-amistad"] .admin-login-page,
+html[data-season="amor-amistad"] .admin-entry-page { isolation: isolate; }
+html[data-season="amor-amistad"] .admin-login-panel { position: relative; isolation: isolate; overflow: hidden; }
+html[data-season="amor-amistad"] .admin-login-panel::after { position: absolute; z-index: 0; right: -24px; bottom: -34px; width: min(68%, 390px); height: 280px; background: url("../images/valentines-hearts.svg") center / contain no-repeat; content: ""; opacity: .07; pointer-events: none; }
+html[data-season="amor-amistad"] .admin-login-panel > * { position: relative; z-index: 1; }
+html[data-season="halloween"] .admin-module-page .admin-header .admin-eyebrow,
+html[data-season="halloween"] .admin-module-page .admin-sidebar nav a.active { color: #e9a364; }
+html[data-season="christmas"] .admin-module-page .admin-header .admin-eyebrow,
+html[data-season="christmas"] .admin-module-page .admin-sidebar nav a.active { color: #91c9a0; }
+html[data-season="easter"] .admin-module-page .admin-header .admin-eyebrow,
+html[data-season="easter"] .admin-module-page .admin-sidebar nav a.active { color: #d8c986; }
+html[data-season="amor-amistad"] .admin-module-page .admin-header .admin-eyebrow,
+html[data-season="amor-amistad"] .admin-module-page .admin-sidebar nav a.active { color: #efa7b4; }
+html[data-season="halloween"] .admin-module-page .admin-sidebar nav a.active { background: rgba(229,139,72,.12); }
+html[data-season="christmas"] .admin-module-page .admin-sidebar nav a.active { background: rgba(128,185,148,.12); }
+html[data-season="easter"] .admin-module-page .admin-sidebar nav a.active { background: rgba(213,194,124,.12); }
+html[data-season="amor-amistad"] .admin-module-page .admin-sidebar nav a.active { background: rgba(233,154,170,.12); }
+html[data-season="halloween"] .admin-module-page .today-button:hover { border-color: rgba(229,139,72,.65); }
+html[data-season="christmas"] .admin-module-page .today-button:hover { border-color: rgba(128,185,148,.65); }
+html[data-season="easter"] .admin-module-page .today-button:hover { border-color: rgba(213,194,124,.65); }
+html[data-theme="dark"] { color-scheme: dark; }
+html[data-theme="light"] {
+  color-scheme: light;
+  --bg: #e6e7e1;
+  --panel: #f0efe9;
+  --line: rgba(37, 43, 39, .17);
+  --text: #252b27;
+  --muted: #5d675f;
+  --gold: #986844;
+  --gold-light: #765338;
+  --green: #496b55;
+}
+
+html[data-theme="light"] body {
+  color: var(--text);
+  background: #e6e7e1;
+}
+
+html[data-theme="light"] .ambient { display: none; }
+html[data-theme="light"] .topbar {
+  border-color: var(--line);
+  background: rgba(230, 231, 225, .96);
+}
+html[data-theme="light"] .header-calendar-button {
+  border-color: #b6a48b;
+  background: #e8dfd1;
+  color: #3a342c;
+  box-shadow: none;
+  animation: none;
+}
+html[data-theme="light"] .header-calendar-button:hover {
+  border-color: #897454;
+  background: #ded1bd;
+  color: #28251f;
+}
+html[data-theme="light"] .brand,
+html[data-theme="light"] .brand b,
+html[data-theme="light"] .main-nav button,
+html[data-theme="light"] .admin-button { color: var(--text); }
+html[data-theme="light"] .brand small,
+html[data-theme="light"] .eyebrow,
+html[data-theme="light"] .section-heading p,
+html[data-theme="light"] .section-copy,
+html[data-theme="light"] .muted,
+html[data-theme="light"] .chart-range-label { color: var(--muted); }
+html[data-theme="light"] .main-nav button:hover { color: #885d3c; }
+
+html[data-theme="light"] .glass,
+html[data-theme="light"] .config-block,
+html[data-theme="light"] .summary-card,
+html[data-theme="light"] .chart-panel,
+html[data-theme="light"] .reservations-panel,
+html[data-theme="light"] .master-calendar-panel,
+html[data-theme="light"] .payment-kanban,
+html[data-theme="light"] .payment-lane,
+html[data-theme="light"] .payment-kanban-card,
+html[data-theme="light"] .modal {
+  border-color: var(--line);
+  background: #f2f1eb;
+  color: var(--text);
+  box-shadow: 0 12px 36px rgba(34, 41, 36, .07);
+}
+html[data-theme="light"] .service-card {
+  border-color: rgba(255,255,255,.25);
+  color: #fffefa;
+}
+html[data-theme="light"] .client-field,
+html[data-theme="light"] input,
+html[data-theme="light"] select,
+html[data-theme="light"] textarea,
+html[data-theme="light"] .table-tools select,
+html[data-theme="light"] .search-box input {
+  border-color: rgba(37, 43, 39, .2);
+  background-color: #f6f5ef;
+  color: #252b27;
+  color-scheme: light;
+}
+html[data-theme="light"] .client-field::placeholder,
+html[data-theme="light"] input::placeholder,
+html[data-theme="light"] textarea::placeholder { color: #858c86; }
+html[data-theme="light"] select option { background: #f6f5ef; color: #252b27; }
+html[data-theme="light"] input[type="range"]::-webkit-slider-thumb { border-color: #986844; }
+html[data-theme="light"] input[type="checkbox"],
+html[data-theme="light"] input[type="radio"] { accent-color: #496b55; }
+
+html[data-theme="light"] .admin-sidebar {
+  border-color: var(--line);
+  background: #dfe1da;
+}
+html[data-theme="light"] .admin-sidebar nav button,
+html[data-theme="light"] .admin-sidebar nav a,
+html[data-theme="light"] .admin-profile,
+html[data-theme="light"] .admin-profile span,
+html[data-theme="light"] .admin-content,
+html[data-theme="light"] .admin-header,
+html[data-theme="light"] .admin-header p,
+html[data-theme="light"] .panel-heading p,
+html[data-theme="light"] .calendar-kicker,
+html[data-theme="light"] .calendar-day-message,
+html[data-theme="light"] .payment-kanban-header p,
+html[data-theme="light"] .payment-lane-empty,
+html[data-theme="light"] .payment-kanban-card span,
+html[data-theme="light"] .payment-review-item p,
+html[data-theme="light"] .appointment-history-item,
+html[data-theme="light"] .appointment-history-item small,
+html[data-theme="light"] .availability-block-item span { color: var(--muted); }
+html[data-theme="light"] .admin-sidebar nav button.active {
+  background: rgba(73, 107, 85, .12);
+  color: #314b39;
+}
+html[data-theme="light"] .admin-sidebar nav a:hover,
+html[data-theme="light"] .admin-sidebar nav a.active {
+  background: rgba(73, 107, 85, .12);
+  color: #314b39;
+}
+html[data-theme="light"] .admin-header h1,
+html[data-theme="light"] .admin-header h2,
+html[data-theme="light"] .panel-heading h2,
+html[data-theme="light"] .payment-kanban-header h2,
+html[data-theme="light"] .payment-lane-heading h3,
+html[data-theme="light"] .kpi,
+html[data-theme="light"] .kpi strong,
+html[data-theme="light"] .modal-heading h2,
+html[data-theme="light"] .assisted-booking-form label,
+html[data-theme="light"] .admin-appointment-filters label,
+html[data-theme="light"] .appointment-operation-grid label,
+html[data-theme="light"] .appointment-notes label,
+html[data-theme="light"] .gallery-upload-form label,
+html[data-theme="light"] .availability-block-form label { color: var(--text); }
+html[data-theme="light"] .payment-lane-count { background: #e9ece7; color: #415248; }
+html[data-theme="light"] .payment-lane.is-drop-target { background: #edf2eb; }
+html[data-theme="light"] .payment-board-notice { background: #e7f1e8; color: #365b40; }
+html[data-theme="light"] .payment-board-notice a { color: #765338; }
+html[data-theme="light"] .payment-kanban-card button,
+html[data-theme="light"] .gallery-admin-photo { color: #765338; }
+html[data-theme="light"] .table-tools select { color: var(--text); }
+html[data-theme="light"] .table-wrap table,
+html[data-theme="light"] table { color: var(--text); }
+html[data-theme="light"] thead,
+html[data-theme="light"] th { background: #e9ece7; color: #38443b; }
+html[data-theme="light"] table td { color: #3b463e !important; }
+html[data-theme="light"] table th { color: #314238 !important; }
+html[data-theme="light"] th,
+html[data-theme="light"] td { border-color: var(--line); }
+html[data-theme="light"] tbody tr:nth-child(even) { background: rgba(73, 107, 85, .035); }
+html[data-theme="light"] tbody tr:hover { background: rgba(73, 107, 85, .08); }
+
+html[data-theme="light"] .calendar-day {
+  border-color: rgba(37, 43, 39, .12);
+  color: var(--text);
+}
+html[data-theme="light"] .calendar-weekdays span,
+html[data-theme="light"] .calendar-day > span { color: var(--muted); }
+html[data-theme="light"] .calendar-day.today,
+html[data-theme="light"] .calendar-day:hover { background: rgba(73, 107, 85, .06); }
+html[data-theme="light"] .calendar-event {
+  border-left-color: #986844;
+  background: #f0e9df;
+  color: #44392e;
+}
+html[data-theme="light"] .calendar-event span { color: #766b5f; }
+html[data-theme="light"] .calendar-event.confirmado { background: #e7f0e8; color: #345640; }
+html[data-theme="light"] .calendar-event.en_edicion { background: #efebf5; color: #51486b; }
+html[data-theme="light"] .calendar-event.entregado { background: #e8eef4; color: #3d566d; }
+html[data-theme="light"] .calendar-event.cancelado { background: #ecece8; color: #6f716c; }
+html[data-theme="light"] .calendar-toolbar h2 { color: var(--text); }
+html[data-theme="light"] .calendar-filters button { color: #69736b; }
+html[data-theme="light"] .calendar-filters button.active { background: #e9ece7; color: #354d3c; }
+html[data-theme="light"] .calendar-controls .icon-button,
+html[data-theme="light"] .calendar-controls .today-button { border-color: var(--line); background: #fffefa; color: #35443a; }
+html[data-theme="light"] .calendar-date,
+html[data-theme="light"] .wizard-calendar-grid .calendar-date,
+html[data-theme="light"] .public-calendar-grid .calendar-date { color: var(--text); }
+html[data-theme="light"] .wizard-time-slot,
+html[data-theme="light"] .readonly-time-slot,
+html[data-theme="light"] .location-option { border-color: var(--line); background: #fffefa; color: var(--text); }
+html[data-theme="light"] .wizard-time-slot.selected,
+html[data-theme="light"] .wizard-time-slot:hover { background: #f0e9df; color: #44392e; }
+html[data-theme="light"] .booking-date-summary { background: #f5f0e8; }
+html[data-theme="light"] .booking-date-summary-copy > span,
+html[data-theme="light"] .booking-date-summary-copy small { color: var(--muted); }
+html[data-theme="light"] .booking-date-summary-copy strong { color: var(--text); }
+
+html[data-theme="light"] .account-page:not(.client-dashboard-page) { color: #f4f1ec; }
+html[data-theme="light"] .account-page:not(.client-dashboard-page) .account-panel { color: #252b27; }
+html[data-theme="light"] .account-page:not(.client-dashboard-page) .account-panel h2 { color: #252b27; }
+html[data-theme="light"] .account-page:not(.client-dashboard-page) .account-description,
+html[data-theme="light"] .account-page:not(.client-dashboard-page) .account-profile span,
+html[data-theme="light"] .account-page:not(.client-dashboard-page) .account-back { color: #6d766f; }
+html[data-theme="light"] body.account-page:not(.client-dashboard-page) { background: #e6e7e1; }
+html[data-theme="light"] body.account-page.client-dashboard-page { background: var(--client-paper); }
+html[data-theme="light"] .account-form label,
+html[data-theme="light"] .notification-preferences-form label { color: #414a43; }
+
+html[data-theme="light"] .pin-modal,
+html[data-theme="light"] .phone-modal { border-color: var(--line); background: #fffefa; color: var(--text); }
+html[data-theme="light"] .pin-modal h2,
+html[data-theme="light"] .phone-modal h2 { color: var(--text); }
+html[data-theme="light"] .pin-modal > p:not(.calendar-kicker):not(.pin-error),
+html[data-theme="light"] .phone-modal p { color: var(--muted); }
+html[data-theme="light"] .phone-modal .eyebrow { color: #986844; }
+html[data-theme="light"] .phone-setup-form label,
+html[data-theme="light"] .phone-setup-form .phone-consent { color: #414a43; }
+html[data-theme="light"] .modal-backdrop { background: rgba(28, 33, 29, .48); }
+
+html[data-theme="light"] .client-dashboard-page {
+  --client-ink: #252b27;
+  --client-muted: #59645d;
+  --client-line: rgba(37, 43, 39, .18);
+  --client-paper: #e5e6e0;
+  --client-surface: #f0efe8;
+  --client-green: #496b55;
+  --client-copper: #986844;
+  --client-card-head: #e1e3dc;
+  --client-detail-surface: #e9eae4;
+  --client-date-surface: #d7e0d7;
+}
+html[data-theme="dark"] .client-dashboard-page {
+  --client-ink: #f4f1ec;
+  --client-muted: #aaa69f;
+  --client-line: rgba(255, 255, 255, .12);
+  --client-paper: #09090b;
+  --client-surface: #141416;
+  --client-green: #91b79d;
+  --client-copper: #d1b58d;
+  --client-card-head: #191a1c;
+  --client-detail-surface: #111214;
+  --client-date-surface: #28352d;
+  background: var(--client-paper);
+  color: var(--client-ink);
+}
+html[data-theme="dark"] .client-dashboard-page .client-metric-featured,
+html[data-theme="dark"] .client-dashboard-page .client-upcoming-date { background: #202a23; }
+html[data-theme="light"] .client-dashboard-page .client-metric-featured,
+html[data-theme="light"] .client-dashboard-page .client-upcoming-date { background: #dce1d9; }
+html[data-theme="dark"] .client-dashboard-page .client-album-cover { background: #202225; color: #a4aaa4; }
+html[data-theme="dark"] .client-dashboard-page .client-album-status { background: #252628; color: #c2c2bd; }
+html[data-theme="dark"] .client-dashboard-page .client-album-status.is-available { background: #203126; color: #a8d2b2; }
+html[data-theme="dark"] .client-dashboard-page .session-status { background: rgba(209,181,141,.1); color: #ead4b4; }
+html[data-theme="dark"] .client-dashboard-page .client-demo-delete-button { border-color: rgba(230, 133, 124, .34); background: rgba(230, 133, 124, .1); color: #f0aaa2; }
+html[data-theme="dark"] .client-dashboard-page .client-demo-badge { border-color: rgba(209,181,141,.28); background: rgba(209,181,141,.1); color: #ead4b4; }
+html[data-theme="dark"] .client-dashboard-page .notification-preferences-form input.settings-phone-input { background: #111114; color: var(--client-ink); }
+html[data-theme="dark"] .client-dashboard-page .notification-preferences-form .today-button { background: #31483a; color: #eef4ef; }
+
+.theme-toggle {
+  display: inline-grid;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--text);
+  cursor: pointer;
+  transition: background-color .18s ease, border-color .18s ease, transform .18s ease;
+}
+.theme-toggle:hover { transform: translateY(-1px); border-color: var(--gold); }
+.theme-toggle svg { width: 17px; height: 17px; }
+.account-theme-toggle { position: absolute; z-index: 3; top: 20px; right: 24px; }
+html[data-theme="light"] .theme-toggle { border-color: rgba(37,43,39,.2); background: #fffefa; color: #37433a; }
+html[data-theme="dark"] .client-dashboard-page .theme-toggle { border-color: var(--client-line); background: #141416; color: var(--client-ink); }
+
+@media (max-width: 760px) {
+  .theme-toggle { width: 38px; height: 38px; flex-basis: 38px; }
+  .account-theme-toggle { top: 14px; right: 16px; }
+  .admin-header-actions .theme-toggle { margin-left: auto; }
+}
+
+html[data-theme="light"] .header-calendar-button,
+html[data-theme="light"] .booking-availability {
+  border-color: #9c805e;
+  background: #e8dfd1;
+  color: #382f25;
+  box-shadow: none;
+  animation: none;
+}
+
+html[data-season="halloween"] { --gold: #e58b48; --gold-light: #f0b879; --green: #83a889; }
+html[data-season="christmas"] { --gold: #d7bd77; --gold-light: #f0d998; --green: #238452; }
+html[data-season="easter"] { --gold: #cbb66b; --gold-light: #e5d79d; --green: #829b71; }
+html[data-season="amor-amistad"] { --gold: #e99aaa; --gold-light: #ffd2d8; --green: #78a98a; }
+html[data-theme="dark"] body.home-page,
+html[data-theme="dark"] body.portfolio-page,
+html[data-theme="dark"] body.booking-page,
+html[data-theme="dark"] body.admin-module-page,
+html[data-theme="dark"] body.admin-agenda-page,
+html[data-theme="dark"] body.account-page,
+html[data-theme="dark"] body.admin-entry-page {
+  background-image: linear-gradient(125deg, var(--season-background-wash), rgba(8,12,12,.72)), var(--season-wallpaper);
+  background-position: center;
+  background-size: cover;
+  background-attachment: fixed;
+}
+html[data-theme="light"][data-season] body.home-page,
+html[data-theme="light"][data-season] body.portfolio-page,
+html[data-theme="light"][data-season] body.booking-page,
+html[data-theme="light"][data-season] body.admin-module-page,
+html[data-theme="light"][data-season] body.admin-agenda-page,
+html[data-theme="light"][data-season] body.account-page:not(.client-dashboard-page),
+html[data-theme="light"][data-season] body.account-page.client-dashboard-page {
+  background-image: linear-gradient(125deg, rgba(242,245,239,.94), rgba(242,245,239,.88)), var(--season-wallpaper);
+  background-position: center;
+  background-size: cover;
+  background-attachment: fixed;
+}
+html[data-theme="light"][data-season] body.admin-module-page,
+html[data-theme="light"][data-season] body.admin-agenda-page,
+html[data-theme="light"][data-season] body.account-page { background-image: linear-gradient(125deg, rgba(242,245,239,.94), rgba(242,245,239,.88)), var(--season-wallpaper) !important; }
+html[data-season] .hero h1,
+html[data-season] .portfolio-page-intro h1,
+html[data-season] .booking-header h1,
+html[data-season] .admin-module-page .admin-header h1,
+html[data-season] .admin-agenda-page .admin-header h1,
+html[data-season] .admin-brand-glass h1,
+html[data-season] .admin-login-card h2,
+html[data-season] .account-image h1 { font-family: var(--season-display-font); }
+html[data-season="halloween"] .primary-button { background: #9c4e37; }
+html[data-season="christmas"] .primary-button { background: #1d7147; }
+html[data-season="christmas"] .primary-button:hover { background: #27885a; }
+html[data-season="amor-amistad"] .primary-button { background: linear-gradient(125deg, #a84461, #773858 72%, #57324e); color: #fff6f5; }
+html[data-season="amor-amistad"] .primary-button:hover { background: linear-gradient(125deg, #bd536e, #8b4264 72%, #67405e); }
+html[data-season="christmas"] .admin-module-page .admin-sidebar nav a.active { border-left-color: #c94648; }
+html[data-season="christmas"] .calendar-event.confirmado { border-left-color: #238452; background: rgba(35,132,82,.2); }
+html[data-season="christmas"] .calendar-event.pendiente_pago { border-left-color: #b54d48; background: rgba(181,77,72,.19); }
+html[data-season="easter"] .primary-button { background: #78834d; }
+html[data-season="easter"] .admin-module-page .admin-sidebar nav a.active { border-left-color: #a68cad; }
+html[data-season="amor-amistad"] .admin-module-page .admin-sidebar nav a.active { border-left-color: #e99aaa; }
+html[data-theme="light"] { --season-background-wash: rgba(242,245,239,.92); }
+html[data-theme="light"][data-season="classic"] body.home-page,
+html[data-theme="light"][data-season="classic"] body.portfolio-page,
+html[data-theme="light"][data-season="classic"] body.booking-page,
+html[data-theme="light"][data-season="classic"] body.admin-module-page,
+html[data-theme="light"][data-season="classic"] body.admin-agenda-page,
+html[data-theme="light"][data-season="classic"] body.account-page {
+  background-image: linear-gradient(125deg, rgba(242,245,239,.82), rgba(242,245,239,.72)), var(--season-wallpaper) !important;
+}
+html[data-season="halloween"] .topbar { border-color: rgba(229,139,72,.25); }
+html[data-season="christmas"] .topbar { border-color: rgba(128,185,148,.24); }
+html[data-season="easter"] .topbar { border-color: rgba(213,194,124,.24); }
+html[data-season="amor-amistad"] .topbar { border-color: rgba(233,154,170,.28); }
+html[data-season="halloween"] .portfolio-filters button.active,
+html[data-season="christmas"] .portfolio-filters button.active,
+html[data-season="easter"] .portfolio-filters button.active { border-color: var(--gold); color: var(--gold-light); }
+html[data-season="halloween"] .admin-module-page .admin-sidebar nav a.active { box-shadow: inset 2px 0 #e58b48; }
+html[data-season="christmas"] .admin-module-page .admin-sidebar nav a.active { box-shadow: inset 2px 0 #65a77b; }
+html[data-season="easter"] .admin-module-page .admin-sidebar nav a.active { box-shadow: inset 2px 0 #cbb66b; }
+html[data-season="halloween"] .ambient,
+html[data-season="christmas"] .ambient,
+html[data-season="easter"] .ambient { display: none; }
+.season-ornament { display: inline-flex; width: 14px; height: 14px; margin-right: 4px; color: var(--gold); vertical-align: -2px; }
+.season-ornament svg { width: 14px; height: 14px; }
+html[data-season="christmas"] .hero h1 em { color: #b54d48; }
+html[data-season="christmas"] .portfolio-preview-heading { border-bottom: 1px solid rgba(181,77,72,.42); }
+html[data-season="christmas"] .portfolio-preview-more { color: #91c9a0; }
+html[data-theme="dark"][data-season="christmas"] body.home-page { background-image: linear-gradient(90deg, rgba(5,15,10,.76) 0%, rgba(5,15,10,.52) 48%, rgba(5,15,10,.68) 100%), url("/static/images/christmas-frame.png"); background-position: center; background-size: cover; background-attachment: fixed; }
+html[data-theme="dark"][data-season="halloween"] body.home-page { background-image: radial-gradient(ellipse at 74% 41%, rgba(165,64,45,.16), transparent 40%), linear-gradient(125deg, rgba(13,8,11,.88), rgba(8,10,12,.68)), var(--season-wallpaper); background-position: center; background-size: cover; background-attachment: fixed; }
+html[data-theme="light"][data-season="christmas"] body.home-page { background-image: linear-gradient(90deg, rgba(244,247,239,.96), rgba(244,247,239,.92) 50%, rgba(244,247,239,.95)), url("/static/images/christmas-frame.png"); background-position: center; background-size: cover; background-attachment: fixed; }
+html[data-theme="light"][data-season="christmas"] body.home-page .hero-description { color: #405448; }
+html[data-season="christmas"] .home-page .hero-copy { position: relative; isolation: isolate; }
+html[data-theme="dark"][data-season="christmas"] .home-page .hero-copy::before { position: absolute; z-index: -1; inset: -22px -28px; background: radial-gradient(ellipse at 42% 50%, rgba(3,14,9,.8), rgba(3,14,9,.48) 58%, transparent 100%); content: ""; filter: blur(7px); pointer-events: none; }
+html[data-theme="light"][data-season="christmas"] .home-page .hero-copy::before { position: absolute; z-index: -1; inset: -22px -28px; background: radial-gradient(ellipse at 42% 50%, rgba(248,250,245,.94), rgba(248,250,245,.75) 58%, transparent 100%); content: ""; filter: blur(7px); pointer-events: none; }
+html[data-season="christmas"] .home-page .christmas-hero-tree { position: absolute; z-index: 5; bottom: 10px; left: 10px; display: block; width: clamp(72px, 6.2vw, 104px); height: auto; filter: drop-shadow(0 8px 18px rgba(0,0,0,.45)); pointer-events: none; transform-origin: bottom center; animation: seasonal-tree-sway 5s ease-in-out infinite; }
+.home-page .christmas-hero-tree, .home-page .christmas-booking-icon { display: none; }
+html[data-season="christmas"] body.home-page .hero-visual::before,
+html[data-season="christmas"] body.home-page .hero-visual::after { content: none; }
+html[data-season="christmas"] .home-page .christmas-hero-snowcap { position: absolute; z-index: 4; top: 0; right: 0; left: 0; height: 22px; background: radial-gradient(ellipse 26px 13px at 7% 0, rgba(255,255,255,.98) 0 58%, transparent 66%), radial-gradient(ellipse 34px 15px at 22% 0, rgba(241,248,255,.96) 0 59%, transparent 67%), radial-gradient(ellipse 28px 12px at 39% 0, rgba(255,255,255,.94) 0 58%, transparent 66%), radial-gradient(ellipse 38px 16px at 58% 0, rgba(242,248,255,.98) 0 59%, transparent 67%), radial-gradient(ellipse 30px 13px at 77% 0, rgba(255,255,255,.95) 0 57%, transparent 65%), radial-gradient(ellipse 34px 14px at 94% 0, rgba(245,250,255,.98) 0 58%, transparent 66%), linear-gradient(to bottom, rgba(248,252,255,.92), rgba(232,242,249,.42) 8px, transparent 17px); filter: drop-shadow(0 3px 4px rgba(5,18,12,.2)); pointer-events: none; }
+html[data-season="christmas"] .home-page .hero-copy .primary-button { min-height: 62px; gap: 11px; padding: 0 22px 0 14px; border: 1px solid rgba(239,215,155,.78); border-radius: 8px; background: linear-gradient(135deg, #267b4e, #145433 74%, #10452f); color: #fff8e6; font: 600 17px/1 "Playfair Display", Georgia, serif; text-decoration: none; box-shadow: 0 8px 24px rgba(10,65,39,.32), inset 0 1px rgba(255,255,255,.2); }
+html[data-season="christmas"] .home-page .hero-copy .primary-button:hover { background: linear-gradient(135deg, #318b5a, #17633e 74%, #12543a); box-shadow: 0 12px 30px rgba(10,65,39,.42), 0 0 18px rgba(215,189,119,.2); }
+html[data-season="christmas"] .home-page .christmas-booking-icon { display: block; width: 35px; height: 47px; object-fit: contain; filter: drop-shadow(0 2px 3px rgba(0,0,0,.28)); }
+html[data-season="christmas"] .home-page .hero-copy .primary-button svg { width: 18px; height: 18px; }
+html[data-season="christmas"] .seasonal-snowfall { position: fixed; z-index: 0; inset: 0; overflow: hidden; pointer-events: none; mix-blend-mode: screen; background-image: radial-gradient(ellipse 45% 88px at 4% 100%, rgba(250,253,255,.94) 0 44%, rgba(231,241,248,.82) 62%, transparent 100%), radial-gradient(ellipse 34% 64px at 27% 100%, rgba(249,252,255,.88) 0 45%, rgba(225,237,246,.72) 68%, transparent 100%), radial-gradient(ellipse 42% 82px at 57% 100%, rgba(250,253,255,.93) 0 43%, rgba(228,240,248,.78) 65%, transparent 100%), radial-gradient(ellipse 38% 70px at 91% 100%, rgba(248,252,255,.9) 0 45%, rgba(222,236,246,.74) 66%, transparent 100%), linear-gradient(to top, rgba(236,245,251,.76), rgba(233,242,249,.42) 26px, transparent 104px); background-repeat: no-repeat; }
+html[data-season="christmas"] body.home-page #client-view,
+html[data-season="christmas"] body.portfolio-page .portfolio-page-main { position: relative; z-index: 1; }
+html[data-season="christmas"] .seasonal-snowfall::before,
+html[data-season="christmas"] .seasonal-snowfall::after { position: absolute; top: -100vh; left: 0; width: 100%; height: 200vh; background-repeat: repeat; content: ""; pointer-events: none; transform: translate3d(0,0,0); will-change: transform; }
+html[data-season="christmas"] .seasonal-snowfall::before { opacity: .68; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='104' height='152' viewBox='0 0 104 152'%3E%3Cg fill='none' stroke='%23fff' stroke-linecap='round' stroke-width='1'%3E%3Cpath d='M18 9v12m-5-9 5 3 5-3m-5 6-4 3m4-3 4 3' opacity='.82'/%3E%3Cpath d='M72 48v9m-4-7 4 2 4-2m-4 5-3 2m3-2 3 2' opacity='.56'/%3E%3Cpath d='M31 110v7m-3-5 3 2 3-2m-3 3-2 2m2-2 2 2' opacity='.7'/%3E%3C/g%3E%3Ccircle cx='48' cy='28' r='1' fill='%23f3d37e' opacity='.65'/%3E%3C/svg%3E"); animation: seasonal-snow-drift 23s linear infinite; }
+html[data-season="christmas"] .seasonal-snowfall::after { opacity: .48; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='168' height='208' viewBox='0 0 168 208'%3E%3Cg fill='none' stroke='%23fff' stroke-linecap='round' stroke-width='1.2'%3E%3Cpath d='M37 18v15m-6-11 6 3 6-3m-6 8-5 3m5-3 5 3' opacity='.78'/%3E%3Cpath d='M124 76v12m-5-9 5 3 5-3m-5 6-4 3m4-3 4 3' opacity='.62'/%3E%3Cpath d='M61 159v10m-4-8 4 2 4-2m-4 6-3 2m3-2 3 2' opacity='.84'/%3E%3C/g%3E%3Ccircle cx='88' cy='41' r='1.5' fill='%23f3d37e' opacity='.72'/%3E%3C/svg%3E"); animation: seasonal-snow-drift-soft 31s linear infinite; }
+html[data-season="christmas"] .seasonal-snowfall::before { background-image: url("../images/christmas-snowflakes.svg"); background-position: 0 0; background-size: 132px 176px; opacity: .78; }
+html[data-season="christmas"] .seasonal-snowfall::after { background-image: url("../images/christmas-snowflakes.svg"); background-position: 47px 63px; background-size: 198px 264px; opacity: .42; }
+html[data-season="christmas"] .topbar { border-color: rgba(215,189,119,.34); box-shadow: 0 1px 18px rgba(35,132,82,.08); }
+html[data-season="christmas"] .topbar::before { position: absolute; z-index: 1; top: 0; right: clamp(24px, 5vw, 72px); left: clamp(24px, 5vw, 72px); height: 14px; background: radial-gradient(circle, #f3d37e 0 2px, transparent 3px) 5px 3px / 64px 14px repeat-x, radial-gradient(circle, #c94648 0 1.7px, transparent 2.8px) 34px 7px / 82px 14px repeat-x, linear-gradient(178deg, transparent 45%, rgba(215,189,119,.5) 48% 51%, transparent 55%) 0 0 / 100% 14px no-repeat; content: ""; opacity: .82; pointer-events: none; animation: seasonal-garland-glow 5s ease-in-out infinite; }
+html[data-season="christmas"] .topbar::after { position: absolute; right: 0; bottom: -2px; left: 0; height: 7px; background: radial-gradient(ellipse 18px 7px at 20px 0, rgba(248,251,255,.88) 0 53%, transparent 60%) 0 0 / 42px 7px repeat-x, linear-gradient(to bottom, rgba(248,251,255,.12), transparent); content: ""; pointer-events: none; }
+html[data-season="christmas"] .home-page .hero-image { position: relative; isolation: isolate; overflow: hidden; }
+html[data-season="christmas"] .home-page .hero-image::before { position: absolute; z-index: 3; right: 17px; bottom: 10px; width: 27px; height: 22px; background: radial-gradient(ellipse 5px 3px at 36% 0, #f0d998 85%, transparent 100%), radial-gradient(ellipse 5px 3px at 64% 0, #f0d998 85%, transparent 100%), linear-gradient(90deg, transparent 42%, #f0d998 43% 57%, transparent 58%), linear-gradient(0deg, transparent 70%, #f0d998 71% 80%, transparent 81%), linear-gradient(135deg, #c64b4b, #812b35); box-shadow: 0 5px 14px rgba(0,0,0,.24); content: ""; pointer-events: none; }
+html[data-season="christmas"] .home-page .hero-image::after { position: absolute; z-index: 4; right: 0; bottom: 0; left: 0; height: 11px; background: radial-gradient(ellipse 28px 10px at 12% 100%, rgba(249,252,255,.9) 0 58%, transparent 64%) 0 0 / 68px 11px repeat-x, linear-gradient(to bottom, rgba(249,252,255,.76), rgba(232,242,249,.4)); clip-path: polygon(0 34%, 8% 19%, 17% 43%, 28% 16%, 38% 36%, 49% 11%, 61% 38%, 73% 16%, 84% 38%, 94% 19%, 100% 31%, 100% 100%, 0 100%); content: ""; pointer-events: none; }
+html[data-season="christmas"] .primary-button { border-top: 1px solid rgba(255,255,255,.38); box-shadow: 0 7px 22px rgba(20,104,64,.2); }
+html[data-season="christmas"] .primary-button:hover { box-shadow: 0 10px 28px rgba(20,104,64,.32), 0 0 18px rgba(215,189,119,.16); }
+html[data-season="christmas"] .portfolio-item:hover { box-shadow: 0 0 0 1px rgba(215,189,119,.48), 0 12px 32px rgba(15,76,48,.25); }
+html[data-season="christmas"] body.home-page .hero-visual::after { position: absolute; z-index: 2; bottom: 12px; left: 12px; width: clamp(60px, 6vw, 82px); height: clamp(98px, 10vw, 128px); border-radius: 2px; background: radial-gradient(circle at 35% 48%, #d7bd77 0 3px, transparent 4px), radial-gradient(circle at 66% 63%, #c94648 0 4px, transparent 5px), radial-gradient(circle at 47% 76%, #d7bd77 0 3px, transparent 4px), radial-gradient(circle at 60% 32%, #c94648 0 3px, transparent 4px), linear-gradient(#75442c,#75442c) 50% 96% / 13% 17% no-repeat, linear-gradient(135deg,#237a4d,#0c4934); clip-path: polygon(50% 0, 42% 23%, 51% 23%, 34% 43%, 44% 43%, 24% 64%, 40% 64%, 9% 88%, 42% 88%, 42% 100%, 58% 100%, 58% 88%, 91% 88%, 60% 64%, 76% 64%, 56% 43%, 66% 43%, 49% 23%, 58% 23%); content: ""; filter: drop-shadow(0 10px 24px rgba(0,0,0,.4)); transform-origin: bottom center; animation: seasonal-tree-sway 5s ease-in-out infinite; }
+html[data-season="christmas"] body.home-page .hero-visual::before { position: absolute; z-index: 3; bottom: calc(clamp(98px, 10vw, 128px) + 10px); left: clamp(33px, calc(2vw + 22px), 45px); width: 18px; height: 18px; background: #f3d37e; clip-path: polygon(50% 0, 62% 35%, 100% 38%, 72% 61%, 80% 100%, 50% 78%, 20% 100%, 28% 61%, 0 38%, 38% 35%); content: ""; filter: drop-shadow(0 0 12px rgba(243,211,126,.8)); animation: seasonal-star-glow 2.4s ease-in-out infinite alternate; }
+html[data-season="halloween"] .home-page .hero-copy { position: relative; isolation: isolate; }
+html[data-theme="dark"][data-season="halloween"] .home-page .hero-copy::before { position: absolute; z-index: -1; inset: -22px -28px; background: radial-gradient(ellipse at 42% 50%, rgba(13,8,12,.82), rgba(13,8,12,.48) 58%, transparent 100%); content: ""; filter: blur(7px); pointer-events: none; }
+html[data-theme="light"][data-season="halloween"] .home-page .hero-copy::before { position: absolute; z-index: -1; inset: -22px -28px; background: radial-gradient(ellipse at 42% 50%, rgba(244,242,235,.96), rgba(244,242,235,.78) 58%, transparent 100%); content: ""; filter: blur(7px); pointer-events: none; }
+html[data-theme="light"][data-season="halloween"] .home-page .hero-copy .eyebrow { color: #74513a; }
+html[data-theme="light"][data-season="halloween"] .home-page .hero-description { color: #455148; }
+html[data-season="halloween"] .hero h1 em { color: #bf705d; }
+html[data-season="halloween"] .home-page .hero-image { position: relative; isolation: isolate; overflow: hidden; border: 1px solid rgba(219,142,91,.62); box-shadow: 0 18px 54px rgba(0,0,0,.42), 0 0 0 5px rgba(34,20,24,.38), 0 0 30px rgba(177,77,52,.16); }
+html[data-season="halloween"] .home-page .hero-image::after { position: absolute; z-index: 2; inset: 0; border: 1px solid rgba(245,190,133,.18); background: linear-gradient(135deg, rgba(231,134,74,.12), transparent 34%, transparent 70%, rgba(94,24,34,.18)); content: ""; pointer-events: none; }
+html[data-season="halloween"] .home-page .hero-copy .primary-button { min-height: 58px; gap: 10px; padding: 0 20px; border: 1px solid rgba(231,166,111,.68); border-radius: 7px; background: linear-gradient(135deg, #8e433b, #542831 84%); color: #fff3e8; font: 600 17px/1 "Cormorant Garamond", Georgia, serif; text-decoration: none; box-shadow: 0 8px 24px rgba(62,23,29,.34), inset 0 1px rgba(255,235,204,.14); }
+html[data-season="halloween"] .home-page .hero-copy .primary-button:hover { background: linear-gradient(135deg, #a65243, #672d35 84%); box-shadow: 0 11px 28px rgba(62,23,29,.42), 0 0 18px rgba(224,160,106,.18); }
+html.theme-halloween { --season-accent: #FF6B00; --season-support: #1A0B2E; --season-highlight: #39FF14; --gold: #FF6B00; --gold-light: #FFC078; --line: rgba(255,107,0,.18); --season-display-font: "Cormorant Garamond", Georgia, serif; }
+html.theme-halloween body.home-page,
+html.theme-halloween body.portfolio-page,
+html.theme-halloween body.booking-page { isolation: isolate; background-image: radial-gradient(ellipse at 76% 34%, rgba(255,107,0,.14), transparent 39%), linear-gradient(125deg, rgba(10,7,17,.91), rgba(11,8,18,.75)), var(--season-wallpaper); background-position: center; background-size: cover; background-attachment: fixed; }
+html.theme-halloween body.home-page,
+html.theme-halloween body.portfolio-page,
+html.theme-halloween body.booking-page { position: relative; }
+html.theme-halloween body.home-page > #client-view,
+html.theme-halloween body.portfolio-page > main,
+html.theme-halloween body.booking-page > #client-view { position: relative; z-index: 1; }
+html.theme-halloween .halloween-atmosphere { position: fixed; z-index: 0; inset: 0; display: block; opacity: .92; mix-blend-mode: screen; pointer-events: none; }
+html.theme-halloween .admin-layout { position: relative; z-index: 1; }
+html.theme-halloween .topbar { border-color: rgba(255,107,0,.38); box-shadow: 0 1px 22px rgba(255,107,0,.08); }
+html.theme-halloween .main-nav a:hover,
+html.theme-halloween .main-nav a:focus-visible { color: #FF6B00; }
+html.theme-halloween :is(a, button):focus-visible { outline: 2px solid rgba(57,255,20,.68); outline-offset: 3px; }
+html.theme-halloween .header-calendar-button,
+html.theme-halloween .booking-availability,
+html.theme-halloween .today-button,
+html.theme-halloween .theme-toggle { border-color: rgba(255,107,0,.4); }
+html.theme-halloween .topbar::before { position: absolute; z-index: 1; top: 0; left: 0; width: 76px; height: 54px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96' fill='none'%3E%3Cg stroke='%23d7b69a' stroke-opacity='.72' stroke-width='1'%3E%3Cpath d='M0 0h96M0 0v96M0 0l96 96M0 0 96 0M0 0 0 96M0 0C48 4 88 42 96 96M0 0C4 48 42 88 96 96M0 16c39 3 71 35 80 80M16 0c3 39 35 71 80 80M0 32c31 4 56 29 64 64M32 0c4 31 29 56 64 64'/%3E%3C/g%3E%3C/svg%3E") left top / contain no-repeat; content: ""; opacity: .38; pointer-events: none; }
+html.theme-halloween .primary-button { border: 1px solid rgba(255,174,98,.62); background: linear-gradient(135deg, #FF6B00, #B63D24 72%, #572342); color: #fff9f1; box-shadow: 0 7px 24px rgba(255,107,0,.18), inset 0 1px rgba(255,255,255,.2); }
+html.theme-halloween .primary-button:hover { background: linear-gradient(135deg, #FF8127, #C7492C 72%, #673052); box-shadow: 0 10px 28px rgba(255,107,0,.26), 0 0 13px rgba(57,255,20,.1); }
+html.theme-halloween .home-page .hero-copy .primary-button { border-color: rgba(255,184,117,.74); background: linear-gradient(135deg, #FF6B00, #A93428 78%, #351B3D); color: #fff8f1; box-shadow: 0 9px 26px rgba(255,107,0,.22), 0 0 0 1px rgba(57,255,20,.08), inset 0 1px rgba(255,255,255,.22); }
+html.theme-halloween .home-page .hero-copy .primary-button:hover { background: linear-gradient(135deg, #FF8127, #BD3D2B 78%, #48214A); box-shadow: 0 12px 30px rgba(255,107,0,.3), 0 0 18px rgba(57,255,20,.14); }
+html.theme-halloween .home-page .hero-copy { position: relative; isolation: isolate; }
+html.theme-halloween[data-theme="dark"] .home-page .hero-copy::before { position: absolute; z-index: -1; inset: -22px -28px; background: radial-gradient(ellipse at 42% 50%, rgba(12,7,17,.86), rgba(12,7,17,.56) 58%, transparent 100%); content: ""; filter: blur(7px); pointer-events: none; }
+html.theme-halloween[data-theme="light"] .home-page .hero-copy::before { position: absolute; z-index: -1; inset: -22px -28px; background: radial-gradient(ellipse at 42% 50%, rgba(246,242,235,.96), rgba(246,242,235,.8) 58%, transparent 100%); content: ""; filter: blur(7px); pointer-events: none; }
+html.theme-halloween[data-theme="light"] .home-page .hero-description { color: #453b36; }
+html.theme-halloween .home-page .hero h1 em { color: #FF6B00; text-shadow: 0 0 22px rgba(255,107,0,.18); }
+.home-page .halloween-pumpkins { display: none; }
+html.theme-halloween .home-page .halloween-pumpkins { position: absolute; z-index: 4; right: 8px; bottom: 3px; display: block; width: clamp(94px, 10vw, 142px); height: auto; opacity: .94; filter: drop-shadow(0 7px 14px rgba(0,0,0,.38)); pointer-events: none; }
+html.theme-halloween .hero-image { border: 1px solid rgba(255,107,0,.68); box-shadow: 0 16px 48px rgba(0,0,0,.38), 0 0 0 4px rgba(26,11,46,.48), 0 0 24px rgba(255,107,0,.15); transition: box-shadow .35s ease, border-color .35s ease; }
+html.theme-halloween .hero-image::after { position: absolute; z-index: 2; inset: 0; border: 1px solid rgba(255,185,120,.2); background: linear-gradient(135deg, rgba(255,107,0,.12), transparent 34%, transparent 70%, rgba(26,11,46,.22)); content: ""; pointer-events: none; }
+html.theme-halloween .portfolio-item { border-color: rgba(255,107,0,.16); transition: transform .3s ease, border-color .3s ease, box-shadow .3s ease, filter .3s ease; }
+html.theme-halloween .portfolio-item:hover,
+html.theme-halloween .portfolio-item:focus-visible { border-color: rgba(255,107,0,.62); box-shadow: 0 0 0 1px rgba(255,107,0,.16), 0 12px 34px rgba(26,11,46,.4), 0 0 20px rgba(255,107,0,.15); filter: drop-shadow(0 0 8px rgba(255,107,0,.12)); transform: translateY(-3px); }
+html.theme-halloween .portfolio-filters button.active,
+html.theme-halloween .portfolio-pagination a:hover { border-color: #FF6B00; color: #FFC078; }
+html.theme-halloween .portfolio-page-intro { position: relative; isolation: isolate; }
+html.theme-halloween .portfolio-page-intro::after { position: absolute; z-index: -1; right: clamp(18px, 4vw, 56px); bottom: 4px; width: clamp(112px, 15vw, 190px); height: clamp(64px, 8vw, 108px); background: url("/static/images/halloween-pumpkins.svg") center / contain no-repeat; content: ""; opacity: .72; pointer-events: none; }
+html.theme-halloween .social-contact-trigger { border-color: rgba(255,107,0,.58); background: linear-gradient(145deg, rgba(38,18,42,.98), rgba(13,10,19,.98)); color: #FFC078; box-shadow: 0 0 18px rgba(255,107,0,.16), 0 8px 26px rgba(0,0,0,.3); }
+html.theme-halloween .social-contact-links:hover .social-contact-trigger,
+html.theme-halloween .social-contact-links:focus-within .social-contact-trigger,
+html.theme-halloween .social-contact-links.is-open .social-contact-trigger { border-color: #FF6B00; color: #39FF14; }
+html.theme-halloween .social-contact-links a { border-color: rgba(255,107,0,.38); background: rgba(20,12,25,.96); }
+html.theme-halloween .social-contact-links a:hover,
+html.theme-halloween .social-contact-links a:focus-visible { border-color: #FF6B00; background: rgba(35,16,37,.98); }
+html.theme-halloween .social-contact-links [data-social="whatsapp"] .social-contact-icon { background: linear-gradient(145deg, #6A321F, #351B3D); }
+html.theme-halloween .social-contact-links .social-contact-phone { background: #351B3D; }
+html.theme-halloween .home-page .hero-visual { position: relative; }
+html.theme-halloween .home-page .hero-visual::before,
+html.theme-halloween .home-page .hero-visual::after { position: absolute; z-index: 3; top: 0; width: clamp(56px, 7vw, 92px); aspect-ratio: 1; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100' fill='none'%3E%3Cg stroke='%23d5b9a2' stroke-opacity='.7' stroke-width='1'%3E%3Cpath d='M0 0h100M0 0v100M0 0l100 100M0 0C51 4 92 44 100 100M0 0C4 51 44 92 100 100M0 20c40 3 74 37 80 80M20 0c3 40 37 74 80 80M0 40c28 4 52 28 60 60M40 0c4 28 28 52 60 60M0 0l50 18 50-18M18 0l-18 50 18 50'/%3E%3C/g%3E%3C/svg%3E") left top / contain no-repeat; content: ""; opacity: .24; pointer-events: none; }
+html.theme-halloween .home-page .hero-visual::before { left: 0; }
+html.theme-halloween .home-page .hero-visual::after { right: 0; transform: scaleX(-1); }
+html.theme-halloween .topbar::before,
+html.theme-halloween .home-page .hero-visual::before,
+html.theme-halloween .home-page .hero-visual::after { mix-blend-mode: screen; }
+html.theme-halloween .ambient { display: none; }
+html.theme-halloween body.home-page .seasonal-snowfall,
+html.theme-halloween body.portfolio-page .seasonal-snowfall,
+html.theme-halloween body.booking-page .seasonal-snowfall,
+html.theme-halloween body.admin-module-page .seasonal-snowfall,
+html.theme-halloween body.admin-agenda-page .seasonal-snowfall { display: none; }
+html.theme-halloween .admin-module-page .admin-header .admin-eyebrow,
+html.theme-halloween .admin-module-page .admin-sidebar nav a.active { color: #FF9B42; }
+html.theme-halloween .admin-module-page .admin-sidebar nav a.active { border-left-color: #FF6B00; box-shadow: inset 2px 0 #FF6B00; background: rgba(255,107,0,.1); }
+html.theme-halloween .admin-module-page .today-button:hover { border-color: rgba(255,107,0,.62); }
+@media (max-width: 760px) { html.theme-halloween[data-theme="dark"] body.home-page { background-position: 64% center; } html.theme-halloween .home-page .hero-copy::before { inset: -15px -12px; } html.theme-halloween .home-page .hero-copy .primary-button { min-height: 56px; font-size: 16px; } html.theme-halloween .home-page .hero-visual::before, html.theme-halloween .home-page .hero-visual::after { width: 50px; opacity: .2; } html.theme-halloween .home-page .halloween-pumpkins { width: 74px; right: 5px; bottom: 2px; } html.theme-halloween .portfolio-page-intro::after { right: 12px; width: 86px; height: 54px; opacity: .34; } }
+@media (prefers-reduced-motion: reduce) { html.theme-halloween .halloween-atmosphere { display: none; } html.theme-halloween .portfolio-item { transition: none; } }
+@keyframes seasonal-snow-drift { 0% { transform: translate3d(0,0,0); } 25% { transform: translate3d(1.2vw,12.5%,0); } 50% { transform: translate3d(0,25%,0); } 75% { transform: translate3d(-1.2vw,37.5%,0); } 100% { transform: translate3d(0,50%,0); } }
+@keyframes seasonal-snow-drift-soft { 0% { transform: translate3d(0,0,0); } 25% { transform: translate3d(-1vw,12.5%,0); } 50% { transform: translate3d(0,25%,0); } 75% { transform: translate3d(1vw,37.5%,0); } 100% { transform: translate3d(0,50%,0); } }
+
+html[data-season="amor-amistad"] .primary-button { background: linear-gradient(125deg, #a84461, #773858 72%, #57324e); color: #fff6f5; }
+html[data-season="amor-amistad"] .primary-button:hover { background: linear-gradient(125deg, #bd536e, #8b4264 72%, #67405e); }
+html[data-season="amor-amistad"] .admin-module-page .admin-sidebar nav a.active,
+html[data-season="amor-amistad"] .admin-agenda-page .admin-sidebar nav a.active { border-left-color: #e99aaa; color: #ffd2d8; background: rgba(166,65,98,.14); box-shadow: inset 2px 0 #e99aaa; }
+html[data-season="amor-amistad"] .topbar { border-color: rgba(233,154,170,.28); }
+html[data-season="amor-amistad"] .admin-season-indicator { border-color: rgba(233,154,170,.32); color: #efa7b4; }
+html[data-season="amor-amistad"] .admin-season-card.season-valentines .admin-season-card-icon { border-color: rgba(233,154,170,.55); background: rgba(166,65,98,.16); color: #efa7b4; }
+html[data-theme="dark"][data-season="amor-amistad"] body.home-page,
+html[data-theme="dark"][data-season="amor-amistad"] body.portfolio-page,
+html[data-theme="dark"][data-season="amor-amistad"] body.booking-page,
+html[data-theme="dark"][data-season="amor-amistad"] body.admin-module-page,
+html[data-theme="dark"][data-season="amor-amistad"] body.admin-agenda-page,
+html[data-theme="dark"][data-season="amor-amistad"] body.admin-entry-page,
+html[data-theme="dark"][data-season="amor-amistad"] body.account-page { background-image: linear-gradient(90deg, rgba(20,10,17,.72), rgba(20,10,17,.49) 52%, rgba(12,21,17,.68)), var(--season-wallpaper); background-position: center; background-size: cover; background-attachment: fixed; }
+html[data-theme="light"][data-season="amor-amistad"] body.home-page,
+html[data-theme="light"][data-season="amor-amistad"] body.portfolio-page,
+html[data-theme="light"][data-season="amor-amistad"] body.booking-page,
+html[data-theme="light"][data-season="amor-amistad"] body.admin-module-page,
+html[data-theme="light"][data-season="amor-amistad"] body.admin-agenda-page,
+html[data-theme="light"][data-season="amor-amistad"] body.account-page { background-image: linear-gradient(110deg, rgba(248,239,241,.76), rgba(238,246,239,.7)), var(--season-wallpaper) !important; background-position: center; background-size: cover; background-attachment: fixed; }
+html[data-season="amor-amistad"] body { isolation: isolate; }
+html[data-season="amor-amistad"] .seasonal-snowfall { position: fixed; z-index: -1; inset: 0; overflow: hidden; background: none; pointer-events: none; }
+html[data-season="amor-amistad"] .seasonal-snowfall::before,
+html[data-season="amor-amistad"] .seasonal-snowfall::after { display: none; }
+@keyframes seasonal-garland-glow { 0%, 100% { opacity: .58; } 50% { opacity: .98; } }
+@keyframes seasonal-tree-sway { 0%, 100% { transform: rotate(-1deg); } 50% { transform: rotate(1deg); } }
+@keyframes seasonal-star-glow { from { opacity: .7; transform: scale(.9); } to { opacity: 1; transform: scale(1.12); } }
+@media (max-width: 760px) { html[data-theme][data-season="christmas"] body.home-page { background-position: left center; } html[data-theme="dark"][data-season="halloween"] body.home-page { background-position: 64% center; } html[data-season="christmas"] .home-page .hero-copy::before, html[data-season="halloween"] .home-page .hero-copy::before { inset: -15px -12px; } html[data-season="christmas"] .home-page .christmas-hero-tree { width: 72px; bottom: 8px; left: 8px; } html[data-season="christmas"] .home-page .hero-copy .primary-button { min-height: 58px; font-size: 15px; } html[data-season="christmas"] .home-page .christmas-booking-icon { width: 31px; height: 42px; } html[data-season="halloween"] .home-page .hero-copy .primary-button { min-height: 56px; font-size: 16px; } }
+@media (prefers-reduced-motion: reduce) { html[data-season] .seasonal-snowfall::before, html[data-season] .seasonal-snowfall::after, html[data-season="christmas"] .topbar::before, html[data-season="christmas"] .home-page .christmas-hero-tree, html[data-season] body.home-page .hero-visual::before, html[data-season] body.home-page .hero-visual::after { animation: none; } }
+@media (prefers-reduced-motion: reduce) { html[data-season="amor-amistad"] .seasonal-snowfall::before, html[data-season="amor-amistad"] .seasonal-snowfall::after { animation: none; } }
+html[data-theme="light"] .header-calendar-button:hover,
+html[data-theme="light"] .booking-availability:hover {
+  border-color: #765b3c;
+  background: #ded1bd;
+  color: #28251f;
+}
+html[data-theme="light"] .portfolio-filters button { border-color: transparent; color: #46534b; }
+html[data-theme="light"] .portfolio-filters button:hover { background: #e6e9e1; color: #293c30; }
+html[data-theme="light"] .portfolio-filters button.active { border-color: #829987; background: #e2e9e1; color: #2e4537; }
+html[data-theme="light"] .wizard-progress-track { background: rgba(37,43,39,.16); }
+html[data-theme="light"] .wizard-progress-meta span:first-child { color: #765338; }
+html[data-theme="light"] .wizard-progress-meta span:last-child { color: #29382f; }
+html[data-theme="light"] .wizard-step-dots button { border-color: rgba(37,43,39,.35); }
+html[data-theme="light"] .wizard-prompt { color: #59665e; }
+html[data-theme="light"] .email-verification-panel label,
+html[data-theme="light"] .payment-proof-form label { color: #39463e; }
+html[data-theme="light"] .email-verification-status { color: #59665e; }
+html[data-theme="light"] .email-verification-status.is-success { color: #316343; }
+html[data-theme="light"] .email-verification-status.is-error { color: #98443e; }
+html[data-theme="light"] .money-input-wrap::after { color: #58645d; }
+html[data-theme="light"] .file-upload-zone { border-color: #a48a68; background: #f4efe6; }
+html[data-theme="light"] .file-upload-icon { border-color: #a48a68; color: #765338; }
+html[data-theme="light"] .file-upload-copy strong { color: #303b34; }
+html[data-theme="light"] .file-upload-copy small { color: #5c6860; }
+html[data-theme="light"] .file-upload-action { border-color: #bdc5bd; color: #39463e; }
+html[data-theme="light"] .public-calendar-shell { border-color: #c8cec7; background: #f5f5ef; color: #252b27; }
+html[data-theme="light"] .public-calendar-header h2,
+html[data-theme="light"] .public-calendar-detail h3,
+html[data-theme="light"] .wizard-calendar-toolbar strong { color: #29362f; }
+html[data-theme="light"] .public-calendar-legend,
+html[data-theme="light"] .public-calendar-detail,
+html[data-theme="light"] .public-calendar-detail .calendar-day-message { color: #56635b; }
+html[data-theme="light"] .wizard-weekdays span,
+html[data-theme="light"] .public-calendar-grid .calendar-date .date-number { color: #445148; }
+html[data-theme="light"] .public-calendar-grid .calendar-date .date-state { color: #59665e; }
+html[data-theme="light"] .public-calendar-grid .calendar-date.is-available { background: #edf3ec; }
+html[data-theme="light"] .public-calendar-grid .calendar-date.is-limited { background: #f5eee2; }
+html[data-theme="light"] .public-calendar-grid .calendar-date.is-full { background: #ecece8; }
+html[data-theme="light"] .public-calendar-detail .readonly-time-slot { border-color: #cbd2ca; background: #fffefa; color: #455149; }
+html[data-theme="light"] .public-calendar-detail .readonly-time-slot.is-available { border-color: #9ab6a0; background: #edf4ed; color: #315a3d; }
+html[data-theme="light"] #close-public-calendar { border-color: #c2c9c1; background: #fffefa; color: #39463e; }
+html[data-theme="light"] .payment-instructions { border-color: #d3c4aa; background: #f7f0e5; color: #2f3b33; }
+html[data-theme="light"] .payment-instructions h3 { color: #29372f; }
+html[data-theme="light"] .payment-instructions p { color: #536158; }
+html[data-theme="light"] .payment-instructions p.is-unconfigured { color: #7a4c29; font-weight: 600; }
+html[data-theme="light"] .payment-instructions p.is-error,
+html[data-theme="light"] #booking-modal-error { color: #98443e; }
+html[data-theme="light"] .payment-instructions dt { color: #56635b; }
+html[data-theme="light"] .payment-instructions dd { color: #29372f; font-weight: 600; }
+html[data-theme="light"] #payment-proof-submit:disabled { border-color: #c9c8c0; background: #dfdfd8; color: #565e58; opacity: 1; cursor: not-allowed; }
+
+html[data-site-intro-seen="true"] #site-intro { display: none !important; }
+.topbar .header-calendar-button { text-decoration: none; }
+.topbar .header-calendar-button:hover,
+.topbar .header-calendar-button:focus-visible { text-decoration: none; }
+@media (max-width: 640px) {
+  .topbar .top-actions { gap: 6px; }
+  .topbar .header-calendar-button {
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+    flex: 0 0 40px;
+    justify-content: center;
+    gap: 0;
+    padding: 0;
+    border-radius: 50%;
+    font-size: 0;
+    text-decoration: none;
+  }
+  .topbar .header-calendar-button span { display: none !important; }
+  .topbar .header-calendar-button svg { display: block; width: 17px; height: 17px; flex: 0 0 17px; }
+}

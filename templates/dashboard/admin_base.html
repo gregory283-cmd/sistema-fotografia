@@ -1,0 +1,69 @@
+{% load static %}
+<!doctype html>
+<html lang="es" data-theme="dark" data-season="{{ season_mode|default:'classic' }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1718">
+  {% include 'catalog/favicon.html' %}
+  <script>try { document.documentElement.dataset.theme = localStorage.getItem("eusnolia-theme") || "dark"; } catch { document.documentElement.dataset.theme = "dark"; }</script>
+  <title>{% block title %}Administración{% endblock %} · Eusnolia Fotografía</title>
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&family=Playfair+Display:wght@500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+  <link rel="stylesheet" href="{% static 'css/field-requirements.css' %}">
+  <link rel="stylesheet" href="{% static 'css/private.css' %}">
+  <link rel="stylesheet" href="{% static 'css/interactions.css' %}">
+  <link rel="stylesheet" href="{% static 'css/themes.css' %}?v=20261214-2">
+  <link rel="stylesheet" href="{% static 'css/admin-experience.css' %}?v=20261202-1">
+  <link rel="stylesheet" href="{% static 'css/admin-navigation.css' %}?v=20261206-4">
+  <link rel="stylesheet" href="{% static 'css/site-switch.css' %}?v=20261208-6">
+  {% block extra_head %}{% endblock %}
+</head>
+<body class="admin-module-page">
+  {% include 'catalog/site_switch.html' with switch_to_admin=False %}
+  <div class="seasonal-snowfall" aria-hidden="true"></div>
+  <div id="admin-view" class="admin-layout">
+    <header class="admin-mobile-header">
+      <a class="brand admin-mobile-brand" href="{% url 'admin-summary' %}" aria-label="Resumen administrativo"><img class="brand-logo" src="{% static 'images/logo dorado.png' %}" data-light-src="{% static 'images/negro.png' %}" data-dark-src="{% static 'images/logo dorado.png' %}" alt="Eusnolia Fotografía"></a>
+      <button id="admin-menu-toggle" class="admin-menu-toggle" type="button" aria-label="Abrir menú de administración" title="Abrir menú de administración" aria-controls="admin-module-nav" aria-expanded="false"><i data-lucide="menu"></i><span>Menú</span></button>
+    </header>
+    <button id="admin-menu-backdrop" class="admin-menu-backdrop" type="button" aria-label="Cerrar menú de administración" hidden></button>
+    <aside class="admin-sidebar">
+      <a class="brand admin-brand" href="{% url 'admin-summary' %}" aria-label="Resumen administrativo"><img class="brand-logo" src="{% static 'images/logo dorado.png' %}" data-light-src="{% static 'images/negro.png' %}" data-dark-src="{% static 'images/logo dorado.png' %}" alt="Eusnolia Fotografía"></a>
+      <div class="admin-drawer-heading"><div><p>Centro de control</p><strong>Administración</strong></div><span class="admin-drawer-season-mark" aria-hidden="true"><img data-drawer-season-art="classic" src="{% static 'images/classic-camera.svg' %}" alt=""><img data-drawer-season-art="halloween" src="{% static 'images/halloween-pumpkins.svg' %}" alt=""><img data-drawer-season-art="christmas" src="{% static 'images/christmas-tree.svg' %}" alt=""><img data-drawer-season-art="easter" src="{% static 'images/easter-calvary.svg' %}" alt=""><img data-drawer-season-art="amor-amistad" src="{% static 'images/valentines-hearts.svg' %}" alt=""></span></div>
+      <nav id="admin-module-nav" aria-label="Módulos de administración">
+        <a class="{% if module == 'summary' %}active{% endif %}" href="{% url 'admin-summary' %}"><i data-lucide="layout-dashboard"></i>Resumen</a>
+        <a class="{% if module == 'payments' %}active{% endif %}" href="{% url 'admin-payments' %}"><i data-lucide="wallet-cards"></i>Pagos</a>
+        <a class="{% if module == 'agenda' %}active{% endif %}" href="{% url 'admin-agenda' %}"><i data-lucide="calendar-days"></i>Agenda</a>
+        <a class="{% if module == 'albums' %}active{% endif %}" href="{% url 'admin-albums' %}"><i data-lucide="images"></i>Álbumes privados</a>
+        <a class="{% if module == 'settings' %}active{% endif %}" href="{% url 'admin-settings' %}"><i data-lucide="settings-2"></i>Ajustes</a>
+        <a class="{% if module == 'portfolio' %}active{% endif %}" href="{% url 'admin-portfolio' %}"><i data-lucide="instagram"></i>Portafolio</a>
+        <a class="{% if module == 'pricing' %}active{% endif %}" href="{% url 'admin-pricing' %}"><i data-lucide="circle-dollar-sign"></i>Presupuesto</a>
+      </nav>
+      <div class="admin-profile"><span class="admin-profile-mark">E</span><div><b>{{ request.user.get_full_name|default:request.user.get_username }}</b><span>Administración</span></div></div>
+    </aside>
+    <section class="admin-content">
+      <header class="admin-header admin-module-header">
+        <div><p>Centro de control</p><h1><i class="season-ornament" data-site-season-icon aria-hidden="true"></i>{% block page_heading %}{% endblock %}</h1></div>
+        <div class="admin-header-actions">
+          <button id="admin-logout" class="today-button" type="button"><i data-lucide="log-out"></i><span>Cerrar sesión</span></button>
+          <span class="admin-season-indicator" data-season-indicator></span>
+          <button class="theme-toggle" type="button" data-theme-toggle aria-label="Cambiar tema" title="Cambiar tema"><i data-lucide="sun"></i></button>
+          {% block header_actions %}{% endblock %}
+        </div>
+      </header>
+      {% block module_content %}{% endblock %}
+    </section>
+  </div>
+  <form id="admin-csrf-form" hidden>{% csrf_token %}</form>
+  <script>window.apiUrl = path => `${window.API_BASE_URL || ""}${path}`; lucide.createIcons();</script>
+  <script src="{% static 'js/field-requirements.js' %}"></script>
+  <script src="{% static 'js/themes.js' %}?v=20261206-3" defer></script>
+  <script src="{% static 'js/admin-modules.js' %}" defer></script>
+  <script src="{% static 'js/admin-navigation.js' %}?v=20261206-2" defer></script>
+  {% block extra_scripts %}{% endblock %}
+</body>
+</html>
