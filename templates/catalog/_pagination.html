@@ -1,0 +1,41 @@
+{% if pagination_page.paginator.num_pages > 1 %}
+  <nav class="system-pagination" aria-label="{{ pagination_label }}" data-pagination data-page-parameter="{{ pagination_parameter }}" data-page-anchor="{{ pagination_anchor }}">
+    <div class="system-pagination-pages">
+      {% if pagination_page.has_previous %}
+        <a class="system-pagination-control" href="?{% if pagination_filter_key %}{{ pagination_filter_key }}={{ pagination_filter_value|urlencode }}&amp;{% endif %}{{ pagination_parameter }}=1{% if pagination_anchor %}#{{ pagination_anchor }}{% endif %}" aria-label="Primera página" title="Primera página"><i data-lucide="chevrons-left" aria-hidden="true"></i></a>
+        <a class="system-pagination-control" href="?{% if pagination_filter_key %}{{ pagination_filter_key }}={{ pagination_filter_value|urlencode }}&amp;{% endif %}{{ pagination_parameter }}={{ pagination_page.previous_page_number }}{% if pagination_anchor %}#{{ pagination_anchor }}{% endif %}" aria-label="Página anterior" title="Página anterior"><i data-lucide="chevron-left" aria-hidden="true"></i></a>
+      {% else %}
+        <span class="system-pagination-control is-disabled" aria-disabled="true" aria-label="Ya estás en la primera página"><i data-lucide="chevrons-left" aria-hidden="true"></i></span>
+        <span class="system-pagination-control is-disabled" aria-disabled="true" aria-label="No hay página anterior"><i data-lucide="chevron-left" aria-hidden="true"></i></span>
+      {% endif %}
+
+      {% for pagination_number in pagination_numbers %}
+        {% if pagination_number %}
+          {% if pagination_number == pagination_page.number %}
+            <span class="system-pagination-control is-current" aria-current="page">{{ pagination_number }}</span>
+          {% else %}
+            <a class="system-pagination-control" href="?{% if pagination_filter_key %}{{ pagination_filter_key }}={{ pagination_filter_value|urlencode }}&amp;{% endif %}{{ pagination_parameter }}={{ pagination_number }}{% if pagination_anchor %}#{{ pagination_anchor }}{% endif %}">{{ pagination_number }}</a>
+          {% endif %}
+        {% else %}
+          <span class="system-pagination-ellipsis" aria-hidden="true">…</span>
+        {% endif %}
+      {% endfor %}
+
+      {% if pagination_page.has_next %}
+        <a class="system-pagination-control" href="?{% if pagination_filter_key %}{{ pagination_filter_key }}={{ pagination_filter_value|urlencode }}&amp;{% endif %}{{ pagination_parameter }}={{ pagination_page.next_page_number }}{% if pagination_anchor %}#{{ pagination_anchor }}{% endif %}" aria-label="Página siguiente" title="Página siguiente"><i data-lucide="chevron-right" aria-hidden="true"></i></a>
+        <a class="system-pagination-control" href="?{% if pagination_filter_key %}{{ pagination_filter_key }}={{ pagination_filter_value|urlencode }}&amp;{% endif %}{{ pagination_parameter }}={{ pagination_page.paginator.num_pages }}{% if pagination_anchor %}#{{ pagination_anchor }}{% endif %}" aria-label="Última página" title="Última página"><i data-lucide="chevrons-right" aria-hidden="true"></i></a>
+      {% else %}
+        <span class="system-pagination-control is-disabled" aria-disabled="true" aria-label="No hay página siguiente"><i data-lucide="chevron-right" aria-hidden="true"></i></span>
+        <span class="system-pagination-control is-disabled" aria-disabled="true" aria-label="Ya estás en la última página"><i data-lucide="chevrons-right" aria-hidden="true"></i></span>
+      {% endif %}
+    </div>
+
+    <span class="system-pagination-status">Página {{ pagination_page.number }} de {{ pagination_page.paginator.num_pages }}</span>
+    {% if pagination_result_count %}<span class="system-pagination-results">{{ pagination_result_count }} publicaciones</span>{% endif %}
+    <div class="system-pagination-jump">
+      <label for="{{ pagination_id }}-input">Ir a</label>
+      <input id="{{ pagination_id }}-input" type="number" min="1" max="{{ pagination_page.paginator.num_pages }}" step="1" value="{{ pagination_page.number }}" inputmode="numeric" required aria-label="Número de página, de 1 a {{ pagination_page.paginator.num_pages }}" data-page-input>
+      <button type="button" data-pagination-jump>Ir</button>
+    </div>
+  </nav>
+{% endif %}

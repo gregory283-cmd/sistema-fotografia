@@ -214,6 +214,11 @@
     heroPickerReturnFocus?.focus();
   };
   document.querySelector("[data-close-hero-picker]")?.addEventListener("click", closeHeroPicker);
+  if (heroPicker && !heroPicker.hidden) {
+    heroPickerPreviousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    heroPicker.querySelector("[data-close-hero-picker]")?.focus();
+  }
   heroPicker?.addEventListener("click", event => {
     if (event.target === heroPicker) closeHeroPicker();
   });

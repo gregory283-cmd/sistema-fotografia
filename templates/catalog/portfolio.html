@@ -16,10 +16,6 @@
     {% endif %}
   </div>
   {% if portfolio_posts_page.paginator.num_pages > 1 %}
-    <nav class="portfolio-pagination" aria-label="Páginas del portafolio">
-      {% if portfolio_posts_page.has_previous %}<a href="?portfolio_page={{ portfolio_posts_page.previous_page_number }}#portfolio">Anterior</a>{% else %}<span class="is-disabled">Anterior</span>{% endif %}
-      <span>Página {{ portfolio_posts_page.number }} de {{ portfolio_posts_page.paginator.num_pages }}</span>
-      {% if portfolio_posts_page.has_next %}<a href="?portfolio_page={{ portfolio_posts_page.next_page_number }}#portfolio">Más trabajos</a>{% else %}<span class="is-disabled">Más trabajos</span>{% endif %}
-    </nav>
+    {% include 'catalog/_pagination.html' with pagination_page=portfolio_posts_page pagination_numbers=portfolio_page_numbers pagination_parameter='portfolio_page' pagination_anchor='portfolio' pagination_id='portfolio-pages' pagination_label='Páginas del portafolio' %}
   {% endif %}
 </section>

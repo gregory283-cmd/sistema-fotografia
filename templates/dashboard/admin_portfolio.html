@@ -3,7 +3,7 @@
 {% block title %}Portafolio{% endblock %}
 {% block page_heading %}Publicaciones del portafolio{% endblock %}
 {% block header_actions %}<a class="today-button admin-header-action" href="{% url 'instagram-connect' %}"><i data-lucide="instagram"></i><span>{% if instagram_connected %}Reconectar Instagram{% else %}Conectar Instagram{% endif %}</span></a>{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'css/admin-portfolio.css' %}?v=20261202-3">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/admin-portfolio.css' %}?v=20261202-3"><link rel="stylesheet" href="{% static 'css/pagination.css' %}?v=20261219-1">{% endblock %}
 {% block module_content %}
   <form id="portfolio-form" method="post" enctype="multipart/form-data" class="admin-portfolio-editor">
     {% csrf_token %}
@@ -55,11 +55,7 @@
         <div class="admin-portfolio-empty"><i data-lucide="images"></i><h3>Aún no hay publicaciones</h3><p>{% if instagram_connected %}La cuenta está conectada, pero todavía no se han sincronizado publicaciones.{% else %}Conecta la cuenta profesional de Instagram para llenar este portafolio.{% endif %}</p></div>
       {% endif %}
       {% if posts_page.paginator.num_pages > 1 %}
-        <nav class="admin-portfolio-pagination" aria-label="Páginas de publicaciones">
-          {% if posts_page.has_previous %}<a href="?category_id={{ category_filter }}&posts_page={{ posts_page.previous_page_number }}#portfolio-admin-posts">Anterior</a>{% else %}<span class="is-disabled">Anterior</span>{% endif %}
-          <span>Página {{ posts_page.number }} de {{ posts_page.paginator.num_pages }}</span>
-          {% if posts_page.has_next %}<a href="?category_id={{ category_filter }}&posts_page={{ posts_page.next_page_number }}#portfolio-admin-posts">Siguiente</a>{% else %}<span class="is-disabled">Siguiente</span>{% endif %}
-        </nav>
+        {% include 'catalog/_pagination.html' with pagination_page=posts_page pagination_numbers=posts_page_numbers pagination_parameter='posts_page' pagination_filter_key='category_id' pagination_filter_value=category_filter pagination_anchor='portfolio-admin-posts' pagination_id='admin-portfolio-pages' pagination_label='Páginas del portafolio administrativo' pagination_result_count=posts_page.paginator.count %}
       {% endif %}
     </section>
     <div class="admin-portfolio-save-bar"><span>Los cambios de portada, categorías y publicaciones se guardan juntos.</span><button class="today-button" type="submit"><i data-lucide="save"></i><span>Guardar cambios</span></button></div>
@@ -81,4 +77,4 @@
     </section>
   </div>
 {% endblock %}
-{% block extra_scripts %}<script src="{% static 'js/admin-portfolio.js' %}?v=20261219-2" defer></script>{% endblock %}
+{% block extra_scripts %}<script src="{% static 'js/admin-portfolio.js' %}?v=20261219-2" defer></script><script src="{% static 'js/pagination.js' %}?v=20261219-1" defer></script>{% endblock %}

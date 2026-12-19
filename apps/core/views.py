@@ -188,6 +188,22 @@ def _is_trusted_instagram_media_url(value):
     return parsed_url.scheme == "https" and allowed_host
 
 
+def _pagination_numbers(page):
+    total = page.paginator.num_pages
+    current = page.number
+    visible = set(range(1, min(5, total) + 1))
+    visible.update(range(max(1, current - 1), min(total, current + 1) + 1))
+    visible.update(range(max(1, total - 1), total + 1))
+    numbers = []
+    previous = 0
+    for number in sorted(visible):
+        if previous and number - previous > 1:
+            numbers.append(None)
+        numbers.append(number)
+        previous = number
+    return numbers
+
+
 def _public_site_context(request, portfolio_page_size):
     client = None
     if request.user.is_authenticated:
@@ -248,6 +264,7 @@ def _public_site_context(request, portfolio_page_size):
         "instagram_posts": instagram_posts,
         "has_uncategorized_posts": visible_posts.filter(category__isnull=True).exists(),
         "portfolio_posts_page": posts_page,
+        "portfolio_page_numbers": _pagination_numbers(posts_page),
         "portfolio_categories": PortfolioCategory.objects.filter(active=True),
         "hero_image_url": hero_preview["url"] if hero_preview and hero_preview["type"] == "IMAGE" else None,
         "hero_video_url": hero_preview["url"] if hero_preview and hero_preview["type"] == "VIDEO" else None,
@@ -535,6 +552,9 @@ def admin_settings(request):
         "portfolio_categories": category_queryset,
         "hero_preview": _portfolio_hero_preview(portfolio_settings),
         "hero_page": hero_page,
+        "hero_page_numbers": _pagination_numbers(hero_page),
+        "hero_picker_open": "hero_page" in request.GET,
+        "hero_picker_open": "hero_page" in request.GET,
         "admin_passkeys": AdminPasskey.objects.filter(user=request.user),
         "saved": request.GET.get("saved") == "1",
         "instagram_connected": InstagramAccessToken.objects.filter(pk=1).exists(),
@@ -614,6 +634,7 @@ def admin_portfolio(request):
         "instagram_connected": InstagramAccessToken.objects.filter(pk=1).exists(),
         "admin_instagram_posts": media_formset,
         "posts_page": posts_page,
+        "posts_page_numbers": _pagination_numbers(posts_page),
         "portfolio_categories": portfolio_categories,
         "selected_category": selected_category,
         "category_filter": category_filter,

@@ -1590,6 +1590,7 @@ class BookingApiTests(TestCase):
         self.assertEqual(portfolio_page.content.count(b'class="portfolio-item instagram"'), 24)
         self.assertContains(portfolio_page, "Página 1 de 3")
         self.assertContains(portfolio_page, 'href="?portfolio_page=2#portfolio"')
+        self.assertContains(portfolio_page, "data-page-input")
         self.assertNotContains(portfolio_page, 'id="booking"')
 
         final_portfolio_page = self.client.get("/portafolio/?portfolio_page=3")
@@ -1624,6 +1625,11 @@ class BookingApiTests(TestCase):
         self.assertContains(admin_page, f"/instagram/media/{carousel.pk}/1/?admin=1")
         self.assertContains(admin_page, 'id="admin-instagram-preview-prev"')
         self.assertContains(admin_page, 'id="admin-instagram-preview-video"')
+
+        hero_page = self.client.get("/gestion/ajustes/?hero_page=2")
+        self.assertContains(hero_page, "Página 2 de 2")
+        self.assertContains(hero_page, "data-page-input")
+        self.assertNotContains(hero_page, 'id="admin-hero-picker" hidden')
 
     def test_admin_can_sync_instagram_from_portfolio(self):
         page = self.client.get("/gestion/portafolio/")
