@@ -4,6 +4,29 @@
   const backdrop = document.getElementById("admin-menu-backdrop");
   if (!sidebar || !toggle) return;
   let previousBodyOverflow = "";
+  const prefetchedPages = new Set();
+
+  function prefetchPage(link) {
+    if (
+      !link
+      || link.origin !== window.location.origin
+      || link.href === window.location.href
+      || navigator.connection?.saveData
+      || prefetchedPages.has(link.href)
+    ) return;
+    const hint = document.createElement("link");
+    hint.rel = "prefetch";
+    hint.as = "document";
+    hint.href = link.href;
+    hint.referrerPolicy = "same-origin";
+    document.head.append(hint);
+    prefetchedPages.add(link.href);
+  }
+
+  const moduleNav = sidebar.querySelector("nav");
+  moduleNav?.addEventListener("pointerover", event => prefetchPage(event.target.closest("a")));
+  moduleNav?.addEventListener("focusin", event => prefetchPage(event.target.closest("a")));
+  moduleNav?.addEventListener("pointerdown", event => prefetchPage(event.target.closest("a")));
 
   function setMenuOpen(open) {
     if (open) previousBodyOverflow = document.body.style.overflow;
@@ -26,7 +49,7 @@
   });
   backdrop?.addEventListener("click", () => setMenuOpen(false));
 
-  sidebar.querySelector("nav")?.addEventListener("click", event => {
+  moduleNav?.addEventListener("click", event => {
     if (event.target.closest("a")) setMenuOpen(false);
   });
 

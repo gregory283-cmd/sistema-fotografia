@@ -215,7 +215,7 @@
     "admin-module-page", "admin-entry-page", "admin-agenda-page",
   ];
   if (seasonAwarePages.some(page => document.body.classList.contains(page))) {
-    syncSiteSeason();
+    if (!document.body.classList.contains("admin-module-page")) syncSiteSeason();
     window.setInterval(() => { if (!document.hidden) syncSiteSeason(); }, 60000);
     document.addEventListener("visibilitychange", () => { if (!document.hidden) syncSiteSeason(); });
   }
