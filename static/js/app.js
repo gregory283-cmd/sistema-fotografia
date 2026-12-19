@@ -1211,6 +1211,30 @@ let activeMediaIndex = 0;
 let lightboxReturnFocus = null;
 let lightboxLoadId = 0;
 
+function enableSwipeNavigation(surface, navigate) {
+  if (!surface) return;
+  surface.style.touchAction = "pan-y";
+  let start = null;
+  surface.addEventListener("pointerdown", event => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (event.pointerType !== "touch" || target?.closest("button, a, video, input")) {
+      start = null;
+      return;
+    }
+    start = { x: event.clientX, y: event.clientY, pointerId: event.pointerId };
+  }, { passive: true });
+  surface.addEventListener("pointerup", event => {
+    if (!start || event.pointerId !== start.pointerId) return;
+    const deltaX = event.clientX - start.x;
+    const deltaY = event.clientY - start.y;
+    start = null;
+    if (Math.abs(deltaX) < 48 || Math.abs(deltaY) > 80 || Math.abs(deltaX) < Math.abs(deltaY) * 1.25) return;
+    event.preventDefault();
+    navigate(deltaX < 0 ? 1 : -1);
+  });
+  surface.addEventListener("pointercancel", () => { start = null; });
+}
+
 function renderLightboxMedia() {
   const media = activeMediaItems[activeMediaIndex];
   if (!media) return;
@@ -1266,6 +1290,11 @@ function moveLightboxMedia(offset) {
   activeMediaIndex = (activeMediaIndex + offset + activeMediaItems.length) % activeMediaItems.length;
   setDescriptionOpen(false);
   renderLightboxMedia();
+}
+
+if (lightboxFrame && !lightboxFrame.dataset.swipeNavigationBound) {
+  enableSwipeNavigation(lightboxFrame, moveLightboxMedia);
+  lightboxFrame.dataset.swipeNavigationBound = "true";
 }
 
 const descriptionToggle = document.getElementById("lightbox-description-toggle");

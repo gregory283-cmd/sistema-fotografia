@@ -6,6 +6,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import connection, transaction
 from django.db.models import Count, Q, Sum
+from django.db.models.functions import Coalesce, ExtractMonth, ExtractYear, TruncMonth
 from django.http import JsonResponse
 from django.urls import reverse
 from django.utils import timezone
@@ -27,17 +28,6 @@ from apps.catalog.services import calculate_pricing
 from apps.catalog.services import get_cop_per_usd
 from apps.galleries.models import Gallery
 from apps.galleries.services import delete_gallery_files
-
-
-def _payment_total_for_month(year, month):
-    return Payment.objects.filter(
-        status__in=[Payment.Status.SUCCEEDED, Payment.Status.CASH_PAID],
-        appointment__is_demo=False,
-    ).filter(
-        Q(reviewed_at__year=year, reviewed_at__month=month)
-        | Q(reviewed_at__isnull=True, created_at__year=year, created_at__month=month)
-    ).aggregate(total=Sum("amount"))["total"] or 0
-
 
 @require_GET
 @admin_required
@@ -63,24 +53,47 @@ def kpis(request):
         projected=Sum("total_amount", filter=Q(status__in=confirmed_statuses)),
         active=Count("id", filter=~Q(status__in=terminal_statuses)),
     )
-    now = timezone.localtime()
-    monthly_income = _payment_total_for_month(now.year, now.month)
-
-    month_names = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"]
     current_month = timezone.localdate().replace(day=1)
+    current_index = current_month.year * 12 + current_month.month - 1
+    first_index = current_index - 5
+    first_year, first_zero_month = divmod(first_index, 12)
+    next_year, next_zero_month = divmod(current_index + 1, 12)
+    period_start = datetime(first_year, first_zero_month + 1, 1).date()
+    period_end = datetime(next_year, next_zero_month + 1, 1).date()
+    aware_start = timezone.make_aware(datetime.combine(period_start, datetime.min.time()))
+    aware_end = timezone.make_aware(datetime.combine(period_end, datetime.min.time()))
+
+    payment_totals = {
+        (item["month"].year, item["month"].month): item["total"] or 0
+        for item in Payment.objects.filter(
+            status__in=[Payment.Status.SUCCEEDED, Payment.Status.CASH_PAID],
+            appointment__is_demo=False,
+        ).filter(
+            Q(reviewed_at__gte=aware_start, reviewed_at__lt=aware_end)
+            | Q(reviewed_at__isnull=True, created_at__gte=aware_start, created_at__lt=aware_end)
+        ).annotate(month=TruncMonth(Coalesce("reviewed_at", "created_at")))
+        .values("month")
+        .annotate(total=Sum("amount"))
+    }
+    appointment_totals = {
+        (item["year"], item["month"]): item["total"]
+        for item in Appointment.objects.filter(
+            is_demo=False, date__gte=period_start, date__lt=period_end
+        ).annotate(year=ExtractYear("date"), month=ExtractMonth("date"))
+        .values("year", "month")
+        .annotate(total=Count("id"))
+    }
+    monthly_income = payment_totals.get((current_month.year, current_month.month), 0)
+    month_names = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"]
     monthly_series = []
     for offset in range(5, -1, -1):
-        month_index = current_month.year * 12 + current_month.month - 1 - offset
+        month_index = current_index - offset
         year, zero_month = divmod(month_index, 12)
         month = zero_month + 1
-        income = _payment_total_for_month(year, month)
-        appointment_count = Appointment.objects.filter(
-            is_demo=False, date__year=year, date__month=month
-        ).count()
         monthly_series.append({
             "month": month_names[month - 1],
-            "income": income,
-            "appointments": appointment_count,
+            "income": payment_totals.get((year, month), 0),
+            "appointments": appointment_totals.get((year, month), 0),
         })
 
     count = appointments["count"] or 0
@@ -120,7 +133,8 @@ def appointments(request):
             | Q(client__telefono_whatsapp__icontains=search)
             | Q(service__title__icontains=search)
         )
-    return JsonResponse({"items": [_appointment_payload(item) for item in queryset]})
+    cop_per_usd = get_cop_per_usd()
+    return JsonResponse({"items": [_appointment_payload(item, cop_per_usd) for item in queryset]})
 
 
 @require_GET
@@ -434,7 +448,7 @@ def client_demo_data_delete(request):
     })
 
 
-def _appointment_payload(item):
+def _appointment_payload(item, cop_per_usd):
     return {
         "id": str(item.id),
         "clientId": str(item.client_id),
@@ -458,7 +472,7 @@ def _appointment_payload(item):
         "addonIds": item.addon_ids,
         "status": item.status,
         "totalAmount": item.total_amount,
-        "totalAmountCop": item.total_amount * get_cop_per_usd(),
+        "totalAmountCop": item.total_amount * cop_per_usd,
         "depositAmount": item.deposit_amount,
         "balanceDue": item.balance_due,
         "expiresAt": item.expires_at.timestamp() if item.expires_at else None,
@@ -502,7 +516,7 @@ def _appointment_payload(item):
             "reviewNote": payment.review_note,
             "receivedAmount": str(payment.received_amount) if payment.received_amount is not None else None,
             "receivedCurrency": payment.received_currency,
-            "amountCop": payment.amount_cop or payment.amount * get_cop_per_usd(),
+            "amountCop": payment.amount_cop or payment.amount * cop_per_usd,
             "copRateApplied": payment.cop_rate_applied,
             "createdAt": payment.created_at.isoformat(),
             "reviewedAt": payment.reviewed_at.isoformat() if payment.reviewed_at else None,

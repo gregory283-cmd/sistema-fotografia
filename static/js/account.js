@@ -32,6 +32,8 @@
   let isRegistration = false;
   let clientAlbums = [];
   let photoPreviewTrigger = null;
+  let activePhotoGalleryId = null;
+  let activePhotoIndex = 0;
 
   function setClientAuthMode(mode) {
     isRegistration = mode === "register";
@@ -277,21 +279,66 @@
     const photo = entry?.gallery.photos[photoIndex];
     if (!photo || !photoPreview) return;
     photoPreviewTrigger = trigger;
-    document.getElementById("client-photo-preview-title").textContent = entry.gallery.title || entry.appointment.service;
-    document.getElementById("client-photo-preview-count").textContent = `${Number(photoIndex) + 1} de ${entry.gallery.photos.length}`;
-    const image = document.getElementById("client-photo-preview-image");
-    image.src = photo.url;
-    image.alt = `Fotografía original ${Number(photoIndex) + 1} de ${entry.gallery.title || entry.appointment.service}`;
-    const download = document.getElementById("client-photo-preview-download");
-    download.href = photo.downloadUrl || `${photo.url}?download=1`;
+    activePhotoGalleryId = galleryId;
+    activePhotoIndex = Number(photoIndex);
+    renderClientPhotoPreview();
     photoPreview.hidden = false;
     document.getElementById("client-photo-preview-close").focus();
   }
+
+  function renderClientPhotoPreview() {
+    const entry = findClientAlbum(activePhotoGalleryId);
+    const photo = entry?.gallery.photos[activePhotoIndex];
+    if (!entry || !photo) return;
+    const title = entry.gallery.title || entry.appointment.service;
+    document.getElementById("client-photo-preview-title").textContent = title;
+    document.getElementById("client-photo-preview-count").textContent = `${activePhotoIndex + 1} de ${entry.gallery.photos.length}`;
+    const image = document.getElementById("client-photo-preview-image");
+    image.src = photo.url;
+    image.alt = `Fotografía original ${activePhotoIndex + 1} de ${title}`;
+    const download = document.getElementById("client-photo-preview-download");
+    download.href = photo.downloadUrl || `${photo.url}?download=1`;
+  }
+
+  function moveClientPhoto(offset) {
+    const entry = findClientAlbum(activePhotoGalleryId);
+    const photos = entry?.gallery.photos || [];
+    if (photos.length < 2) return;
+    activePhotoIndex = (activePhotoIndex + offset + photos.length) % photos.length;
+    renderClientPhotoPreview();
+  }
+
+  function enableSwipeNavigation(surface, navigate) {
+    if (!surface) return;
+    surface.style.touchAction = "pan-y";
+    let start = null;
+    surface.addEventListener("pointerdown", event => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (event.pointerType !== "touch" || target?.closest("button, a, video, input")) {
+        start = null;
+        return;
+      }
+      start = { x: event.clientX, y: event.clientY, pointerId: event.pointerId };
+    }, { passive: true });
+    surface.addEventListener("pointerup", event => {
+      if (!start || event.pointerId !== start.pointerId) return;
+      const deltaX = event.clientX - start.x;
+      const deltaY = event.clientY - start.y;
+      start = null;
+      if (Math.abs(deltaX) < 48 || Math.abs(deltaY) > 80 || Math.abs(deltaX) < Math.abs(deltaY) * 1.25) return;
+      event.preventDefault();
+      navigate(deltaX < 0 ? 1 : -1);
+    });
+    surface.addEventListener("pointercancel", () => { start = null; });
+  }
+
+  enableSwipeNavigation(document.querySelector(".client-photo-preview-stage"), moveClientPhoto);
 
   function closeClientPhoto() {
     if (!photoPreview || photoPreview.hidden) return;
     photoPreview.hidden = true;
     document.getElementById("client-photo-preview-image").removeAttribute("src");
+    activePhotoGalleryId = null;
     photoPreviewTrigger?.focus();
     photoPreviewTrigger = null;
   }
