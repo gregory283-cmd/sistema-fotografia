@@ -29,23 +29,33 @@
   moduleNav?.addEventListener("pointerdown", event => prefetchPage(event.target.closest("a")));
 
   function setMenuOpen(open) {
-    if (open) previousBodyOverflow = document.body.style.overflow;
+    const isOpen = document.body.classList.contains("admin-menu-open");
+    if (open === isOpen) return;
+    if (open) {
+      previousBodyOverflow = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+    }
+    else {
+      document.body.style.overflow = previousBodyOverflow;
+      previousBodyOverflow = "";
+    }
     document.body.classList.toggle("admin-menu-open", open);
     document.body.classList.remove("admin-nav-hidden");
     if (backdrop) backdrop.hidden = !open;
-    document.body.style.overflow = open ? "hidden" : previousBodyOverflow;
     toggle.setAttribute("aria-expanded", String(open));
     toggle.setAttribute("aria-label", open ? "Cerrar menú de administración" : "Abrir menú de administración");
     toggle.setAttribute("title", open ? "Cerrar menú de administración" : "Abrir menú de administración");
-    const icon = toggle.querySelector("[data-lucide]");
-    if (icon) icon.dataset.lucide = open ? "x" : "menu";
-    window.lucide?.createIcons({ root: toggle });
+    const icon = toggle.querySelector("svg") || toggle.querySelector("[data-lucide]");
+    if (icon) {
+      icon.setAttribute("data-lucide", open ? "x" : "menu");
+      window.lucide?.createIcons({ root: toggle });
+    }
     if (open) sidebar.querySelector("nav a")?.focus();
     else toggle.focus();
   }
 
   toggle.addEventListener("click", () => {
-    setMenuOpen(toggle.getAttribute("aria-expanded") !== "true");
+    setMenuOpen(!document.body.classList.contains("admin-menu-open"));
   });
   backdrop?.addEventListener("click", () => setMenuOpen(false));
 
@@ -54,10 +64,11 @@
   });
 
   document.addEventListener("click", event => {
+    const eventPath = event.composedPath();
     if (
       document.body.classList.contains("admin-menu-open")
-      && !sidebar.contains(event.target)
-      && !toggle.contains(event.target)
+      && !eventPath.includes(sidebar)
+      && !eventPath.includes(toggle)
     ) {
       setMenuOpen(false);
     }
