@@ -4,8 +4,9 @@ services:
     runtime: python
     plan: free
     autoDeploy: true
+    healthCheckPath: /api/v1/health
     buildCommand: bash build.sh
-    startCommand: gunicorn config.wsgi:application --workers 2 --threads 2 --timeout 120 --bind 0.0.0.0:$PORT
+    startCommand: gunicorn config.wsgi:application --workers 1 --threads 4 --timeout 120 --bind 0.0.0.0:$PORT
     envVars:
       - key: DJANGO_SECRET_KEY
         generateValue: true

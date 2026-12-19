@@ -16,7 +16,7 @@
     toggle.setAttribute("title", open ? "Cerrar menú de administración" : "Abrir menú de administración");
     const icon = toggle.querySelector("[data-lucide]");
     if (icon) icon.dataset.lucide = open ? "x" : "menu";
-    window.lucide?.createIcons();
+    window.lucide?.createIcons({ root: toggle });
     if (open) sidebar.querySelector("nav a")?.focus();
     else toggle.focus();
   }

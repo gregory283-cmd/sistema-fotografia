@@ -164,7 +164,7 @@ html[data-season="halloween"] .seasonal-lightbox .lightbox-season-art [data-seas
 .seasonal-lightbox .lightbox-description-toggle { display: none; }
 .seasonal-lightbox .lightbox-description-body { display: grid; min-height: 0; grid-template-columns: minmax(0, 1fr) 88px; align-content: start; align-items: start; gap: 12px; overflow-y: auto; }
 .seasonal-lightbox .lightbox-description-copy { display: grid; min-width: 0; gap: 12px; }
-.seasonal-lightbox .lightbox-info #lightbox-title { max-height: min(58vh, 580px); overflow-y: auto; color: var(--lightbox-ink); font-size: 14px; line-height: 1.75; }
+.seasonal-lightbox .lightbox-info #lightbox-title { max-height: none; overflow: visible; color: var(--lightbox-ink); font-size: 14px; line-height: 1.75; }
 .seasonal-lightbox .lightbox-info span { color: var(--lightbox-muted); font-size: 10px; }
 .seasonal-lightbox .lightbox-description-body > .lightbox-counter { grid-column: 1 / -1; align-self: start; justify-self: start; margin: 0; padding: 5px 8px; border: 1px solid var(--lightbox-line); border-radius: 3px; color: var(--season-accent, #d1b58d); font-size: 10px; }
 .seasonal-lightbox .lightbox-theme-marks { padding-bottom: 12px; border-bottom: 1px solid var(--lightbox-line); }

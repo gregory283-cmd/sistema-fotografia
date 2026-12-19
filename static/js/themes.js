@@ -28,7 +28,13 @@
       adminIcon.setAttribute("data-lucide", icon);
       adminIcon.setAttribute("aria-label", label);
     });
-    if (window.lucide) window.lucide.createIcons();
+    if (window.lucide) {
+      if (indicator) window.lucide.createIcons({ root: indicator });
+      if (siteIcon) window.lucide.createIcons({ root: siteIcon.parentElement });
+      document.querySelectorAll("[data-admin-season-icon]").forEach(adminIcon => {
+        window.lucide.createIcons({ root: adminIcon.parentElement });
+      });
+    }
   }
 
   function applyTheme(theme) {
@@ -49,8 +55,8 @@
       const icon = document.createElement("i");
       icon.setAttribute("data-lucide", isLight ? "moon" : "sun");
       button.replaceChildren(icon);
+      window.lucide?.createIcons({ root: button });
     });
-    if (window.lucide) window.lucide.createIcons();
   }
 
   const mobileNavToggle = document.querySelector("[data-mobile-nav-toggle]");
@@ -64,7 +70,7 @@
     const icon = document.createElement("i");
     icon.setAttribute("data-lucide", open ? "x" : "menu");
     mobileNavToggle.replaceChildren(icon);
-    if (window.lucide) window.lucide.createIcons();
+    window.lucide?.createIcons({ root: mobileNavToggle });
   }
   mobileNavToggle?.addEventListener("click", event => {
     event.stopPropagation();
