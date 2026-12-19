@@ -156,8 +156,9 @@ def _decorate_admin_media(media):
             "thumbnail_url": _instagram_proxy_url(media, thumbnail=True, administrative=True),
         }]
     first_item = items[0] if items and isinstance(items[0], dict) else {}
-    media.admin_preview_image_url = _instagram_proxy_url(
-        media, thumbnail=first_item.get("type") == "VIDEO", administrative=True
+    preview_url = first_item.get("thumbnail_url") or first_item.get("url") or media.image_url
+    media.admin_preview_image_url = preview_url if _is_trusted_instagram_media_url(preview_url) else _instagram_proxy_url(
+        media, thumbnail=True, administrative=True
     )
     media.admin_media_items = admin_items
     return media
@@ -546,7 +547,7 @@ def admin_portfolio(request):
 
     requested_page = request.POST.get("posts_page", "1") if request.method == "POST" else request.GET.get("posts_page", "1")
     category_queryset = PortfolioCategory.objects.order_by("sort_order", "name")
-    portfolio_categories = category_queryset.annotate(post_count=Count("media"))
+    portfolio_categories = list(category_queryset.annotate(post_count=Count("media")))
     category_filter = request.POST.get("category_id", "unassigned") if request.method == "POST" else request.GET.get("category_id", "unassigned")
     selected_category = None
     post_queryset = InstagramMedia.objects.order_by("-published_at")
@@ -560,11 +561,13 @@ def admin_portfolio(request):
             category_filter = "unassigned"
             post_queryset = post_queryset.filter(category__isnull=True)
     bulk_posts_queryset = post_queryset
-    posts_page = Paginator(bulk_posts_queryset, 48).get_page(requested_page)
+    posts_page = Paginator(bulk_posts_queryset, 24).get_page(requested_page)
     post_queryset = posts_page.object_list
     data = request.POST if request.method == "POST" else None
     media_formset = PortfolioMediaFormSet(data, queryset=post_queryset, prefix="posts")
+    category_choices = [("", "---------"), *((str(category.pk), category.name) for category in portfolio_categories)]
     for form in media_formset.forms:
+        form.fields["category"].choices = category_choices
         _decorate_admin_media(form.instance)
 
     if request.method == "POST":

@@ -16,7 +16,9 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.files.storage import FileSystemStorage
 from django.core.cache import cache
 from django.core import mail
+from django.db import connection
 from django.test import Client as HttpClient, TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from cryptography.fernet import Fernet
 from PIL import Image
@@ -1571,7 +1573,7 @@ class BookingApiTests(TestCase):
                 caption=full_caption if index == 49 else f"Publicación {index}",
                 image_url=f"https://cdn.example.com/portfolio-{index}.jpg",
                 media_items=[
-                    {"type": "IMAGE", "url": "https://cdn.example.com/carousel-cover.jpg"},
+                    {"type": "IMAGE", "url": "https://scontent.cdninstagram.com/carousel-cover.jpg"},
                     {"type": "VIDEO", "url": "https://cdn.example.com/carousel-video.mp4",
                      "thumbnail_url": "https://cdn.example.com/carousel-video.jpg"},
                 ] if index == 49 else [],
@@ -1600,13 +1602,25 @@ class BookingApiTests(TestCase):
         self.assertContains(booking_page, 'id="booking"')
         self.assertNotContains(booking_page, 'class="portfolio-item instagram"')
 
-        admin_page = self.client.get("/gestion/portafolio/?posts_page=2")
+        with CaptureQueriesContext(connection) as captured_queries:
+            first_admin_page = self.client.get("/gestion/portafolio/?posts_page=1")
+        category_queries = [
+            query for query in captured_queries.captured_queries
+            if PortfolioCategory._meta.db_table in query["sql"]
+        ]
+        self.assertEqual(len(first_admin_page.context["admin_instagram_posts"].forms), 24)
+        self.assertEqual(len(category_queries), 1)
+        first_page_media = InstagramMedia.objects.get(instagram_id="portfolio-page-0")
+        self.assertContains(first_admin_page, f'src="/instagram/media/{first_page_media.pk}/0/?thumbnail=1&amp;admin=1"')
+
+        admin_page = self.client.get("/gestion/portafolio/?posts_page=3")
         self.assertEqual(admin_page.status_code, 200)
         self.assertEqual(admin_page.context["posts_page"].paginator.count, 50)
         self.assertEqual(len(admin_page.context["admin_instagram_posts"].forms), 2)
-        self.assertContains(admin_page, "Página 2 de 2")
+        self.assertContains(admin_page, "Página 3 de 3")
         self.assertContains(admin_page, "data-preview-instagram")
         carousel = InstagramMedia.objects.get(instagram_id="portfolio-page-49")
+        self.assertContains(admin_page, 'src="https://scontent.cdninstagram.com/carousel-cover.jpg"')
         self.assertContains(admin_page, f"/instagram/media/{carousel.pk}/1/?admin=1")
         self.assertContains(admin_page, 'id="admin-instagram-preview-prev"')
         self.assertContains(admin_page, 'id="admin-instagram-preview-video"')
