@@ -87,10 +87,14 @@ class PortfolioSettingsForm(forms.ModelForm):
                 f"{obj.caption[:65] or 'Publicación de Instagram'} · {obj.published_at:%d/%m/%Y}"
             )
             hero_media_field.widget = InstagramHeroMediaSelect(attrs={"data-hero-media-select": "true"})
-            hero_media_field.widget.choices = hero_media_field.choices
         selected_media_id = self.data.get(self.add_prefix("hero_media"), self.instance.hero_media_id)
         selected_media = InstagramMedia.objects.filter(pk=selected_media_id).first() if selected_media_id else None
         media_types = _instagram_media_types(selected_media)
+        if isinstance(hero_media_field, forms.ModelChoiceField):
+            hero_media_field.widget.choices = [("", hero_media_field.empty_label)]
+            hero_media_field.widget.attrs["data-media-types"] = json.dumps(media_types)
+            if selected_media:
+                hero_media_field.widget.choices.append((selected_media.pk, hero_media_field.label_from_instance(selected_media)))
         index_choices = [
             (str(index), f"Medio {index + 1} · {'Video' if media_type == 'VIDEO' else 'Foto'}")
             for index, media_type in enumerate(media_types)

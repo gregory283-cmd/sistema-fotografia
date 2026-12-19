@@ -177,7 +177,7 @@
     const option = heroMediaSelect.selectedOptions[0];
     let mediaTypes = [];
     try {
-      mediaTypes = JSON.parse(option?.dataset.mediaTypes || "[]");
+      mediaTypes = JSON.parse(option?.dataset.mediaTypes || heroMediaSelect.dataset.mediaTypes || "[]");
     } catch {
       mediaTypes = [];
     }
@@ -221,6 +221,14 @@
   document.getElementById("admin-instagram-preview-select-hero")?.addEventListener("click", () => {
     const media = mediaItems[mediaIndex];
     if (!media || !activeHeroMediaId || !heroMediaSelect || !heroMediaIndex) return;
+    let option = [...heroMediaSelect.options].find(item => item.value === activeHeroMediaId);
+    if (!option) {
+      const label = title.textContent.slice(0, 65) || "Publicación de Instagram";
+      option = new Option(`${label} · ${date.textContent}`, activeHeroMediaId);
+      heroMediaSelect.add(option);
+    }
+    option.dataset.mediaTypes = JSON.stringify(mediaItems.map(item => item.type || "IMAGE"));
+    heroMediaSelect.dataset.mediaTypes = option.dataset.mediaTypes;
     heroMediaSelect.value = activeHeroMediaId;
     heroMediaSelect.dispatchEvent(new Event("change", { bubbles: true }));
     heroMediaIndex.value = String(mediaIndex);

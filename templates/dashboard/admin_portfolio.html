@@ -38,7 +38,7 @@
               {{ form.id }}
               <label class="admin-post-select"><input type="checkbox" name="selected_posts" value="{{ form.instance.pk }}" aria-label="Seleccionar publicación"><span>Seleccionar</span></label>
               <button class="admin-instagram-image-link" type="button" data-preview-instagram data-media-json="{{ form.instance.pk }}" data-title="{{ form.instance.caption|default:'Publicación de Instagram' }}" data-published="{{ form.instance.published_at|date:'d/m/Y' }}" aria-label="Ver publicación completa">
-                {% if form.instance.local_file and form.instance.media_type == 'VIDEO' %}<video muted playsinline preload="metadata" aria-label="{{ form.instance.caption|default:'Video de portafolio'|truncatechars:100 }}"><source src="{{ form.instance.admin_preview_image_url }}"></video>{% else %}<img src="{{ form.instance.admin_preview_image_url }}" alt="{{ form.instance.caption|default:'Publicación de Instagram'|truncatechars:100 }}" loading="lazy">{% endif %}
+                {% if form.instance.local_file and form.instance.media_type == 'VIDEO' %}<video muted playsinline preload="none" aria-label="{{ form.instance.caption|default:'Video de portafolio'|truncatechars:100 }}"><source src="{{ form.instance.admin_preview_image_url }}"></video>{% else %}<img src="{{ form.instance.admin_preview_image_url }}" alt="{{ form.instance.caption|default:'Publicación de Instagram'|truncatechars:100 }}" loading="lazy">{% endif %}
                 {% if form.instance.media_items|length > 1 %}<span class="admin-instagram-media-count">{{ form.instance.media_items|length }} medios</span>{% endif %}
               </button>
               {{ form.instance.admin_media_items|json_script:form.instance.pk }}
@@ -81,4 +81,4 @@
     </section>
   </div>
 {% endblock %}
-{% block extra_scripts %}<script src="{% static 'js/admin-portfolio.js' %}?v=20261219-1" defer></script>{% endblock %}
+{% block extra_scripts %}<script src="{% static 'js/admin-portfolio.js' %}?v=20261219-2" defer></script>{% endblock %}

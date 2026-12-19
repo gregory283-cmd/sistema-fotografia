@@ -4,6 +4,10 @@
 .admin-menu-backdrop[hidden] { display: none !important; }
 .admin-season-indicator { display: inline-flex; min-height: 34px; align-items: center; gap: 6px; padding: 0 9px; border: 1px solid rgba(235,243,235,.14); border-radius: 3px; color: var(--season-accent, #d1b58d); font-size: 9px; white-space: nowrap; }
 .admin-season-indicator svg { width: 14px; height: 14px; }
+html[data-season="christmas"] body.admin-module-page #admin-view { position: relative; z-index: 1; }
+html[data-season="christmas"] body.admin-module-page .seasonal-snowfall { z-index: 0; background-image: linear-gradient(to top, rgba(236,245,251,.012), rgba(233,242,249,.004) 4px, transparent 14px); }
+html[data-season="christmas"] body.admin-module-page .seasonal-snowfall::before { background-size: 720px 960px; opacity: .018; animation-duration: 96s; }
+html[data-season="christmas"] body.admin-module-page .seasonal-snowfall::after { background-size: 1080px 1440px; opacity: .008; animation-duration: 132s; }
 html[data-theme="light"] .admin-season-indicator { border-color: rgba(37,43,39,.2); }
 @media (max-width: 760px) {
   #admin-view:not(.hidden) { display: block !important; width: 100%; min-height: 100svh; }
