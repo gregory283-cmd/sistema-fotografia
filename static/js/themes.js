@@ -102,9 +102,6 @@
       mobileNavToggle?.focus();
     }
   });
-  const navSeasonLabel = document.querySelector("[data-nav-season-label]");
-  if (navSeasonLabel) navSeasonLabel.textContent = (seasonLabels[root.dataset.season] || seasonLabels.classic)[1];
-
   if (siteTopbar) {
     let previousScrollY = window.scrollY;
     let scrollFrame = 0;

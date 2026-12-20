@@ -7,13 +7,13 @@
   <button class="site-nav-backdrop" type="button" data-mobile-nav-backdrop aria-label="Cerrar menú de navegación" hidden></button>
   <nav id="site-main-nav" class="main-nav" aria-label="Navegación principal">
     <div class="site-nav-heading">
-      <span class="site-nav-season-art" aria-hidden="true"></span>
-      <div><p data-nav-season-label>Temporada habitual</p><strong>Descubre Eusnolia</strong><span>Fotografía creada para contar tu historia.</span></div>
+      <img class="site-nav-portrait" src="{% static 'images/eusnolia.jpg' %}" alt="Eusnolia, fotógrafa">
+      <div><p>Fotógrafa profesional</p><strong>Conoce a Eusnolia</strong><span>Retratos, bodas y momentos que merecen quedarse.</span></div>
       <button class="site-nav-close" type="button" data-mobile-nav-close aria-label="Cerrar menú" title="Cerrar menú"><i data-lucide="x"></i></button>
     </div>
     <a href="{% url 'portfolio' %}"><i data-lucide="images" aria-hidden="true"></i><span>Portafolio</span><i data-lucide="arrow-up-right" aria-hidden="true"></i></a>
     <a href="{% url 'booking' %}#booking"><i data-lucide="calendar-days" aria-hidden="true"></i><span>Reservar experiencia</span><i data-lucide="arrow-up-right" aria-hidden="true"></i></a>
-    <a href="{% url 'home' %}#experience"><i data-lucide="sparkles" aria-hidden="true"></i><span>Experiencia</span><i data-lucide="arrow-up-right" aria-hidden="true"></i></a>
+    <a href="{% url 'experience' %}"><i data-lucide="sparkles" aria-hidden="true"></i><span>Experiencia</span><i data-lucide="arrow-up-right" aria-hidden="true"></i></a>
   </nav>
   <div class="top-actions">
     <button class="theme-toggle" type="button" data-theme-toggle aria-label="Cambiar tema" title="Cambiar tema"><i data-lucide="sun"></i></button>

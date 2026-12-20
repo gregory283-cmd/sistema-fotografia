@@ -19,6 +19,7 @@ from django.core import mail
 from django.db import connection
 from django.test import Client as HttpClient, TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
 from django.utils import timezone
 from cryptography.fernet import Fernet
 from PIL import Image
@@ -2180,6 +2181,7 @@ class BookingApiTests(TestCase):
     def test_home_template_static_paths_and_health(self):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'class="experience-deck"')
         self.assertContains(response, "/static/css/styles.css")
         self.assertNotContains(response, 'id="booking"')
         self.assertContains(response, "/static/js/admin-mobile-entry.js")
@@ -2208,6 +2210,17 @@ class BookingApiTests(TestCase):
         health = self.client.get("/api/v1/health")
         self.assertEqual(health.status_code, 200)
         self.assertTrue(health.json()["ok"])
+
+    def test_experience_is_a_separate_presentation_page(self):
+        response = self.client.get(reverse("experience"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'class="experience-deck"')
+        self.assertContains(response, 'data-experience-slide="0"')
+        self.assertContains(response, 'data-experience-slide="4"')
+        self.assertContains(response, "APA 7.ª edición")
+        self.assertContains(response, "/static/images/eusnolia.jpg")
+        self.assertContains(response, 'href="/experiencia/"')
+        self.assertNotContains(response, "Descubre Eusnolia")
 
     def test_client_account_page_has_otp_login_and_no_admin_access(self):
         response = HttpClient().get("/mi-cuenta/")

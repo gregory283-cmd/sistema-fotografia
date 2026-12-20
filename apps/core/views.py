@@ -287,6 +287,17 @@ def portfolio(request):
     return render(request, "portfolio_page.html", context)
 
 
+def experience(request):
+    portfolio_settings = PortfolioSettings.objects.only("season_mode").filter(pk=1).first()
+    client = None
+    if request.user.is_authenticated:
+        client = Client.objects.filter(user=request.user, role=Client.Role.CLIENT).first()
+    return render(request, "experience_page.html", {
+        "client_account": client,
+        "season_mode": active_season(portfolio_settings.season_mode if portfolio_settings else "auto"),
+    })
+
+
 def booking(request):
     context = _public_site_context(request, 4)
     context["booking_page"] = True
