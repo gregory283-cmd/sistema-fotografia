@@ -3,12 +3,7 @@
   if (!deck) return;
 
   const slides = [...deck.querySelectorAll("[data-experience-slide]")];
-  const progressButtons = [...deck.querySelectorAll("[data-experience-go-to]")];
-  const currentLabel = deck.querySelector("[data-experience-current]");
-  const titleLabel = deck.querySelector("[data-experience-title]");
   const portrait = deck.querySelector("[data-experience-portrait]");
-  const titles = ["Apertura", "Los comienzos", "Formación", "La sesión", "Referencias"];
-  let cycleTimer;
 
   function setActiveSlide(index) {
     const activeIndex = Math.max(0, Math.min(index, slides.length - 1));
@@ -19,12 +14,6 @@
       if (active) slide.setAttribute("aria-current", "step");
       else slide.removeAttribute("aria-current");
     });
-    progressButtons.forEach((button, buttonIndex) => {
-      if (buttonIndex === activeIndex) button.setAttribute("aria-current", "step");
-      else button.removeAttribute("aria-current");
-    });
-    if (currentLabel) currentLabel.textContent = String(activeIndex + 1).padStart(2, "0");
-    if (titleLabel) titleLabel.textContent = titles[activeIndex] || slides[activeIndex]?.querySelector(".experience-chapter")?.textContent.trim() || "";
     if (portrait) {
       const photo = slides[activeIndex]?.dataset.experiencePhoto;
       portrait.src = photo || portrait.dataset.defaultSrc;
@@ -32,46 +21,17 @@
   }
 
   const observer = new IntersectionObserver(entries => {
-    const visibleSlide = entries
-      .filter(entry => entry.isIntersecting)
-      .sort((first, second) => second.intersectionRatio - first.intersectionRatio)[0];
-    if (visibleSlide) setActiveSlide(Number(visibleSlide.target.dataset.experienceSlide));
-  }, { threshold: [0.25, 0.5, 0.7], rootMargin: "-10% 0px -10% 0px" });
-
+    const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+    if (visible) setActiveSlide(Number(visible.target.dataset.experienceSlide));
+  }, { threshold: [0.35, 0.55, 0.75], rootMargin: "-12% 0px -12% 0px" });
   slides.forEach(slide => observer.observe(slide));
-  progressButtons.forEach(button => {
-    button.addEventListener("click", () => {
-      slides[Number(button.dataset.experienceGoTo)]?.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
-  });
-  deck.querySelectorAll("[data-experience-photo-jump]").forEach(button => {
-    button.addEventListener("click", () => {
-      slides[Number(button.dataset.experiencePhotoJump)]?.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
-  });
-  deck.querySelectorAll("[data-experience-next]").forEach(button => {
-    button.addEventListener("click", () => {
-      slides[Number(button.dataset.experienceNext)]?.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
-  });
 
   const preview = document.createElement("img");
   preview.className = "experience-certificate-preview";
   preview.alt = "";
   document.body.appendChild(preview);
-  slides.forEach(slide => {
-    const copy = slide.querySelector(".experience-slide-copy");
-    if (!copy) return;
-    copy.addEventListener("wheel", event => {
-      const canScrollDown = copy.scrollTop + copy.clientHeight < copy.scrollHeight - 2;
-      const canScrollUp = copy.scrollTop > 2;
-      if ((event.deltaY > 0 && canScrollDown) || (event.deltaY < 0 && canScrollUp)) event.preventDefault();
-      if ((event.deltaY > 0 && canScrollDown) || (event.deltaY < 0 && canScrollUp)) copy.scrollTop += event.deltaY;
-    }, { passive: false });
-  });
-
   deck.querySelectorAll("[data-preview]").forEach(item => {
-    const show = event => {
+    const show = () => {
       preview.src = item.dataset.preview;
       preview.classList.add("is-visible");
       const rect = item.getBoundingClientRect();
@@ -83,8 +43,9 @@
     item.addEventListener("mouseleave", () => preview.classList.remove("is-visible"));
     item.addEventListener("blur", () => preview.classList.remove("is-visible"));
   });
+
   if (window.matchMedia("(pointer:fine)").matches) {
-    const snow = deck.closest("body")?.querySelector(".seasonal-snowfall") || document.querySelector(".seasonal-snowfall");
+    const snow = document.querySelector(".seasonal-snowfall");
     let frame;
     window.addEventListener("pointermove", event => {
       if (!snow) return;

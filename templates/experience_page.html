@@ -24,29 +24,21 @@
 </head>
 <body class="experience-page">
   <div class="seasonal-snowfall" aria-hidden="true"></div>
-  {% include 'catalog/site_header.html' %}
-  {% include 'catalog/social_links.html' %}
-  <main class="experience-deck" id="experience-deck" data-active-slide="0">
+  {% if not request.GET.preview %}{% include 'catalog/site_header.html' %}{% include 'catalog/social_links.html' %}{% endif %}
+  <main class="experience-deck{% if request.GET.preview %} is-preview{% endif %}" id="experience-deck" data-active-slide="0">
     <aside class="experience-visual" aria-label="Retrato de Eusnolia, fotógrafa">
-      <div class="experience-portrait-frame">
-        <img data-experience-portrait src="{% static 'images/eusnolia.jpg' %}" data-default-src="{% static 'images/eusnolia.jpg' %}" alt="Eusnolia con su cámara fotográfica" fetchpriority="high">
-        <span class="experience-portrait-index">E · F</span>
-        <div class="experience-portrait-caption"><strong>Eusnolia</strong><span>Fotógrafa</span></div>
-        <div class="experience-image-rail" aria-label="Imágenes de la experiencia">
-          {% for slide in experience_slides %}{% if slide.photo %}<button type="button" data-experience-photo-jump="{{ forloop.counter0 }}" aria-label="Ver escena {{ forloop.counter }}"><img src="{{ slide.photo.url }}" alt=""></button>{% endif %}{% endfor %}
+      <div class="experience-visual-stage">
+        <div class="experience-portrait-frame">
+          <img data-experience-portrait src="{% static 'images/eusnolia.jpg' %}" data-default-src="{% static 'images/eusnolia.jpg' %}" alt="Eusnolia con su cámara fotográfica" fetchpriority="high">
+          <span class="experience-portrait-index">E · F</span>
+          <div class="experience-portrait-caption"><strong>Eusnolia</strong><span>Fotógrafa</span></div>
         </div>
+        <div class="experience-camera" aria-hidden="true">
+          <span class="experience-camera-top"></span>
+          <span class="experience-camera-body"><span class="experience-camera-lens"><span></span></span><i></i></span>
+        </div>
+        <span class="experience-side-note" aria-hidden="true">LUZ · MEMORIA · PRESENCIA</span>
       </div>
-      <nav class="experience-progress" aria-label="Secciones de la presentación">
-        <span class="experience-progress-count" aria-live="polite"><b data-experience-current>01</b><span> / 05</span></span>
-        <div class="experience-progress-track">
-          <button type="button" data-experience-go-to="0" aria-label="Ir a la apertura" aria-current="step"></button>
-          <button type="button" data-experience-go-to="1" aria-label="Ir a los comienzos"></button>
-          <button type="button" data-experience-go-to="2" aria-label="Ir a la formación"></button>
-          <button type="button" data-experience-go-to="3" aria-label="Ir a la experiencia de sesión"></button>
-          <button type="button" data-experience-go-to="4" aria-label="Ir a las referencias"></button>
-        </div>
-        <span class="experience-progress-label" data-experience-title>Apertura</span>
-      </nav>
     </aside>
     <div class="experience-content">
       {% for slide in experience_slides %}
@@ -68,10 +60,7 @@
               {% endfor %}
             </div>
           {% endif %}
-          <div class="experience-slide-actions">
-            {% if not forloop.first %}<button class="experience-previous" type="button" data-experience-next="{{ forloop.counter0|add:'-1' }}"><i data-lucide="arrow-up-left"></i>Anterior</button>{% endif %}
-            {% if not forloop.last %}<button class="experience-next" type="button" data-experience-next="{{ forloop.counter }}">{% if forloop.first %}Comenzar la historia{% else %}Continuar{% endif %}<i data-lucide="arrow-down-right"></i></button>{% else %}<a class="experience-home-link" href="{% url 'home' %}">Volver al inicio</a>{% endif %}
-          </div>
+
         </div>
       </section>
       {% endfor %}
