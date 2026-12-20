@@ -1,200 +1,146 @@
 (() => {
   const deck = document.getElementById("experience-deck");
   if (!deck) return;
-
   const slides = [...deck.querySelectorAll("[data-experience-slide]")];
-  const dots = [...deck.querySelectorAll("[data-experience-go-to]")];
-  const currentLabel = deck.querySelector("[data-experience-current]");
-  const totalLabel = deck.querySelector("[data-experience-total]");
+  const dots = [...deck.querySelectorAll("[data-exp-go]")];
+  const currentLabel = deck.querySelector("[data-exp-current]");
+  const totalLabel = deck.querySelector("[data-exp-total]");
   const portrait = deck.querySelector("[data-experience-portrait]");
   const nextPortrait = deck.querySelector("[data-experience-next-photo]");
-  const prevButton = deck.querySelector("[data-experience-prev]");
-  const nextButton = deck.querySelector("[data-experience-next]");
+  const prevButton = deck.querySelector("[data-exp-prev]");
+  const nextButton = deck.querySelector("[data-exp-next]");
   const fallback = portrait?.dataset.defaultSrc || "";
+  const pad = value => String(value).padStart(2, "0");
   let activeIndex = 0;
-  let isTransitioning = false;
+  let transitioning = false;
   let wheelAccumulator = 0;
-  let wheelResetTimer;
+  let wheelReset;
+  let edgeTimer;
   let touchStartY = null;
 
-  const pad = value => String(value + 1).padStart(2, "0");
-
-  function updateReadHint(slide) {
-    const scroller = slide.querySelector(".experience-slide-scroll");
+  function scrollerOf(index) { return slides[index]?.querySelector(".exp-copy-scroll") || null; }
+  function updateCopyStatus(slide) {
+    const scroller = slide.querySelector(".exp-copy-scroll");
+    const status = slide.querySelector(".exp-read-status");
+    const label = slide.querySelector(".exp-read-label");
+    const progress = slide.querySelector(".exp-read-progress i");
     if (!scroller) return;
-    const overflow = scroller.scrollHeight > scroller.clientHeight + 2;
+    const overflow = scroller.scrollHeight > scroller.clientHeight + 4;
+    const atBottom = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4;
     slide.classList.toggle("has-overflow", overflow);
-    slide.classList.toggle("read-end", !overflow || scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2);
+    if (status) status.style.display = overflow ? "grid" : "none";
+    if (label) label.textContent = atBottom ? "Desliza otra vez para continuar →" : "Sigue leyendo ↓";
+    if (progress) {
+      const range = scroller.scrollHeight - scroller.clientHeight;
+      progress.style.width = `${range ? Math.min(100, scroller.scrollTop / range * 100) : 100}%`;
+    }
   }
-
   function setPhoto(source) {
     if (!portrait || !nextPortrait) return;
     const nextSource = source || fallback;
     if (portrait.getAttribute("src") === nextSource) return;
     nextPortrait.onload = () => {
-      nextPortrait.classList.add("is-visible");
-      portrait.classList.add("is-fading");
-      window.setTimeout(() => {
-        portrait.src = nextSource;
-        portrait.classList.remove("is-fading");
-        nextPortrait.classList.remove("is-visible");
-        nextPortrait.removeAttribute("src");
-      }, 420);
+      nextPortrait.classList.add("is-visible"); portrait.classList.add("is-fading");
+      setTimeout(() => { portrait.src = nextSource; portrait.classList.remove("is-fading"); nextPortrait.classList.remove("is-visible"); nextPortrait.removeAttribute("src"); }, 420);
     };
     nextPortrait.src = nextSource;
   }
 
-  function setActiveSlide(index, direction = 0) {
-    if (!slides.length || isTransitioning && index !== activeIndex) return;
+  function showSlide(index, direction = 1) {
+    if (transitioning || !slides.length) return;
     const nextIndex = Math.max(0, Math.min(index, slides.length - 1));
-    isTransitioning = true;
-    const previousIndex = activeIndex;
+    if (nextIndex === activeIndex) return;
+    transitioning = true;
     activeIndex = nextIndex;
     deck.dataset.activeSlide = String(activeIndex);
-    deck.dataset.slideIndex = String(activeIndex);
     deck.dataset.layout = activeIndex % 2 === 0 ? "left" : "right";
-
-    slides.forEach((slide, slideIndex) => {
-      slide.classList.toggle("is-active", slideIndex === activeIndex);
-      slide.classList.toggle("is-prev", slideIndex < activeIndex);
-      slide.classList.toggle("is-next", slideIndex > activeIndex);
-      if (slideIndex === activeIndex) slide.setAttribute("aria-current", "step");
-      else slide.removeAttribute("aria-current");
-      updateReadHint(slide);
+    slides.forEach((slide, i) => {
+      slide.classList.toggle("is-active", i === activeIndex);
+      if (i === activeIndex) slide.setAttribute("aria-current", "step"); else slide.removeAttribute("aria-current");
+      updateCopyStatus(slide);
     });
-    dots.forEach((dot, dotIndex) => {
-      if (dotIndex === activeIndex) dot.setAttribute("aria-current", "step");
-      else dot.removeAttribute("aria-current");
-    });
-    if (currentLabel) currentLabel.textContent = pad(activeIndex);
-    if (totalLabel) totalLabel.textContent = pad(slides.length - 1).replace(/^0/, String(slides.length).padStart(2, "0"));
+    dots.forEach((dot, i) => i === activeIndex ? dot.setAttribute("aria-current", "step") : dot.removeAttribute("aria-current"));
+    if (currentLabel) currentLabel.textContent = pad(activeIndex + 1);
+    if (totalLabel) totalLabel.textContent = pad(slides.length);
     if (prevButton) prevButton.disabled = activeIndex === 0;
     if (nextButton) nextButton.disabled = activeIndex === slides.length - 1;
-
-    const activeSlide = slides[activeIndex];
-    const scroller = activeSlide?.querySelector(".experience-slide-scroll");
-    if (scroller) scroller.scrollTop = direction < 0 && scroller.scrollHeight > scroller.clientHeight ? scroller.scrollHeight : 0;
-    setPhoto(activeSlide?.dataset.experiencePhoto);
-    window.setTimeout(() => {
-      isTransitioning = false;
-      wheelAccumulator = 0;
-    }, 900);
+    const scroller = scrollerOf(activeIndex);
+    if (scroller) scroller.scrollTop = direction < 0 && scroller.scrollHeight > scroller.clientHeight + 4 ? scroller.scrollHeight : 0;
+    setPhoto(slides[activeIndex]?.dataset.experiencePhoto);
+    setTimeout(() => { transitioning = false; wheelAccumulator = 0; }, 950);
   }
+  function requestSlide(index) { showSlide(index, index < activeIndex ? -1 : 1); }
 
-  function goSlide(index, direction = index >= activeIndex ? 1 : -1) {
-    if (isTransitioning) return;
-    setActiveSlide(index, direction);
-  }
-
-  slides.forEach(slide => {
-    const scroller = slide.querySelector(".experience-slide-scroll");
-    scroller?.addEventListener("scroll", () => updateReadHint(slide), { passive: true });
-  });
-
-  function activeScroller() { return slides[activeIndex]?.querySelector(".experience-slide-scroll"); }
-  function canScrollInside(direction) {
-    const scroller = activeScroller();
-    if (!scroller) return false;
-    const overflow = scroller.scrollHeight > scroller.clientHeight + 2;
-    if (!overflow) return false;
-    if (direction > 0) return scroller.scrollTop + scroller.clientHeight < scroller.scrollHeight - 2;
-    return scroller.scrollTop > 2;
-  }
+  slides.forEach(slide => slide.querySelector(".exp-copy-scroll")?.addEventListener("scroll", () => updateCopyStatus(slide), { passive:true }));
 
   deck.addEventListener("wheel", event => {
-    event.preventDefault();
-    if (isTransitioning) return;
+    if (transitioning) { event.preventDefault(); return; }
     const direction = event.deltaY > 0 ? 1 : -1;
-    const scroller = activeScroller();
-    if (scroller && scroller.scrollHeight > scroller.clientHeight + 2) {
-      if (direction > 0 && scroller.scrollTop + scroller.clientHeight < scroller.scrollHeight - 2) {
-        scroller.scrollTop += event.deltaY;
-        wheelAccumulator = 0;
-        return;
-      }
-      if (direction < 0 && scroller.scrollTop > 2) {
-        scroller.scrollTop += event.deltaY;
-        wheelAccumulator = 0;
-        return;
-      }
-    }
+    const scroller = scrollerOf(activeIndex);
+    const canScroll = scroller && scroller.scrollHeight > scroller.clientHeight + 4;
+    const atTop = scroller && scroller.scrollTop <= 2;
+    const atBottom = scroller && scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4;
+    if (canScroll && direction > 0 && !atBottom) return;
+    if (canScroll && direction < 0 && !atTop) return;
+    event.preventDefault();
     wheelAccumulator += direction * Math.abs(event.deltaY);
-    window.clearTimeout(wheelResetTimer);
-    wheelResetTimer = window.setTimeout(() => { wheelAccumulator = 0; }, 220);
-    if (Math.abs(wheelAccumulator) < 55) return;
-    if (direction > 0 && activeIndex < slides.length - 1) goSlide(activeIndex + 1, 1);
-    if (direction < 0 && activeIndex > 0) goSlide(activeIndex - 1, -1);
-    wheelAccumulator = 0;
+    clearTimeout(wheelReset); clearTimeout(edgeTimer);
+    wheelReset = setTimeout(() => { wheelAccumulator = 0; }, 220);
+    edgeTimer = setTimeout(() => {
+      if (Math.abs(wheelAccumulator) < 35) return;
+      if (direction > 0 && activeIndex < slides.length - 1) requestSlide(activeIndex + 1);
+      if (direction < 0 && activeIndex > 0) requestSlide(activeIndex - 1);
+      wheelAccumulator = 0;
+    }, 450);
   }, { passive:false });
 
   window.addEventListener("keydown", event => {
-    if (["ArrowDown","PageDown","ArrowUp","PageUp","Home","End"].indexOf(event.key) === -1) return;
+    const keys = ["ArrowDown","PageDown","ArrowUp","PageUp"," ","Home","End"];
+    if (!keys.includes(event.key) || transitioning) return;
     event.preventDefault();
-    if (isTransitioning) return;
-    if (event.key === "Home") return goSlide(0, -1);
-    if (event.key === "End") return goSlide(slides.length - 1, 1);
-    const down = event.key === "ArrowDown" || event.key === "PageDown";
-    const scroller = activeScroller();
-    if (scroller && scroller.scrollHeight > scroller.clientHeight + 2) {
-      if (down && scroller.scrollTop + scroller.clientHeight < scroller.scrollHeight - 2) {
-        scroller.scrollTop += scroller.clientHeight * .85;
-        return;
-      }
-      if (!down && scroller.scrollTop > 2) {
-        scroller.scrollTop -= scroller.clientHeight * .85;
-        return;
-      }
-    }
-    goSlide(activeIndex + (down ? 1 : -1), down ? 1 : -1);
+    if (event.key === "Home") return requestSlide(0);
+    if (event.key === "End") return requestSlide(slides.length - 1);
+    const down = event.key !== "ArrowUp" && event.key !== "PageUp";
+    const scroller = scrollerOf(activeIndex);
+    const canScroll = scroller && scroller.scrollHeight > scroller.clientHeight + 4;
+    const atTop = scroller && scroller.scrollTop <= 2;
+    const atBottom = scroller && scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4;
+    if (canScroll && down && !atBottom) { scroller.scrollTop += scroller.clientHeight * .85; return; }
+    if (canScroll && !down && !atTop) { scroller.scrollTop -= scroller.clientHeight * .85; return; }
+    requestSlide(activeIndex + (down ? 1 : -1));
   });
 
   deck.addEventListener("touchstart", event => { touchStartY = event.touches[0]?.clientY ?? null; }, { passive:true });
   deck.addEventListener("touchend", event => {
-    if (touchStartY === null) return;
-    const endY = event.changedTouches[0]?.clientY ?? touchStartY;
-    const delta = touchStartY - endY;
+    if (touchStartY === null || transitioning) return;
+    const delta = touchStartY - (event.changedTouches[0]?.clientY ?? touchStartY);
     touchStartY = null;
-    if (Math.abs(delta) < 45 || isTransitioning) return;
-    if (canScrollInside(delta > 0 ? 1 : -1)) return;
-    goSlide(activeIndex + (delta > 0 ? 1 : -1), delta > 0 ? 1 : -1);
+    if (Math.abs(delta) < 45) return;
+    const scroller = scrollerOf(activeIndex);
+    const canScroll = scroller && scroller.scrollHeight > scroller.clientHeight + 4;
+    const atTop = scroller && scroller.scrollTop <= 2;
+    const atBottom = scroller && scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4;
+    if (canScroll && delta > 0 && !atBottom) return;
+    if (canScroll && delta < 0 && !atTop) return;
+    requestSlide(activeIndex + (delta > 0 ? 1 : -1));
   }, { passive:true });
 
-  dots.forEach(dot => dot.addEventListener("click", () => goSlide(Number(dot.dataset.experienceGoTo))));
-  prevButton?.addEventListener("click", () => goSlide(activeIndex - 1, -1));
-  nextButton?.addEventListener("click", () => goSlide(activeIndex + 1, 1));
-
-  slides.forEach(slide => updateReadHint(slide));
-  if (totalLabel) totalLabel.textContent = String(slides.length).padStart(2, "0");
-
-  const preview = document.createElement("img");
-  preview.className = "experience-certificate-preview";
-  preview.alt = "";
-  document.body.appendChild(preview);
-  deck.querySelectorAll("[data-preview]").forEach(item => {
-    const show = () => {
-      preview.src = item.dataset.preview;
-      preview.classList.add("is-visible");
-    };
-    item.addEventListener("mouseenter", show);
-    item.addEventListener("mouseleave", () => preview.classList.remove("is-visible"));
-  });
+  dots.forEach(dot => dot.addEventListener("click", () => requestSlide(Number(dot.dataset.expGo))));
+  prevButton?.addEventListener("click", () => requestSlide(activeIndex - 1));
+  nextButton?.addEventListener("click", () => requestSlide(activeIndex + 1));
+  slides.forEach(updateCopyStatus);
+  if (currentLabel) currentLabel.textContent = "01";
+  if (totalLabel) totalLabel.textContent = pad(slides.length);
+  if (prevButton) prevButton.disabled = true;
+  if (nextButton) nextButton.disabled = slides.length <= 1;
 
   if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    const stage = deck.querySelector(".experience-stage");
-    let parallaxFrame;
-    stage?.addEventListener("pointermove", event => {
+    deck.querySelector(".exp-stage")?.addEventListener("pointermove", event => {
       if (!window.matchMedia("(pointer:fine)").matches) return;
-      if (parallaxFrame) cancelAnimationFrame(parallaxFrame);
-      parallaxFrame = requestAnimationFrame(() => {
-        const x = (event.clientX / window.innerWidth - .5) * 12;
-        const y = (event.clientY / window.innerHeight - .5) * 8;
-        deck.style.setProperty("--photo-x", `${-x}px`);
-        deck.style.setProperty("--photo-y", `${-y}px`);
-        const frame = deck.querySelector(".experience-morph");
-        frame.style.transform = `translate3d(${x * .35}px,calc(-50% + ${y * .35}px),0)`;
-      });
-    });
+      deck.style.setProperty("--photo-x", `${-(event.clientX / innerWidth - .5) * 12}px`);
+      deck.style.setProperty("--photo-y", `${-(event.clientY / innerHeight - .5) * 8}px`);
+    }, { passive:true });
   }
-
-  setActiveSlide(0);
+  deck.dataset.layout = "left";
+  showSlide(0, 1);
 })();
