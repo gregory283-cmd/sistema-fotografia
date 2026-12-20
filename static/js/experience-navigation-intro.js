@@ -35,11 +35,12 @@
       if (navigating) return;
       navigating = true;
       window.clearTimeout(timeoutId);
-      overlay.classList.add('is-leaving');
+      video.style.opacity = '0';
+      video.style.transform = 'scale(1.02)';
       window.setTimeout(() => {
         try { sessionStorage.setItem('exp_from_intro', '1'); } catch (_) {}
         window.location.assign(targetUrl);
-      }, 450);
+      }, reduced ? 80 : 380);
     }
 
     function skipIntro() { navigate(); }

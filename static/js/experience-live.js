@@ -1,13 +1,14 @@
 (() => {
-  let fromIntro = false;
-  try { fromIntro = sessionStorage.getItem('exp_from_intro') === '1'; if (fromIntro) sessionStorage.removeItem('exp_from_intro'); } catch (_) {}
-  if (fromIntro) {
-    document.documentElement.classList.add('is-exp-entry');
-    const deck = document.getElementById('experience-deck');
-    const curtain = document.getElementById('experience-entry-curtain');
-    curtain?.classList.add('is-active');
-    requestAnimationFrame(() => deck?.classList.add('exp-entry-ready'));
-    window.setTimeout(() => { curtain?.classList.add('is-leaving'); curtain?.classList.remove('is-active'); document.documentElement.classList.remove('is-exp-entry'); window.setTimeout(() => { curtain?.remove(); deck?.classList.remove('exp-entry-ready'); }, 620); }, 260);
+  const curtain = document.getElementById('experience-entry-curtain');
+  if (document.documentElement.classList.contains('exp-intro-arrive')) {
+    requestAnimationFrame(() => {
+      curtain?.classList.add('is-leaving');
+      window.setTimeout(() => {
+        curtain?.style.setProperty('display', 'none');
+        curtain?.style.setProperty('pointer-events', 'none');
+        document.documentElement.classList.remove('exp-intro-arrive');
+      }, 650);
+    });
   }
   const stage = document.getElementById("expStage") || document.querySelector(".exp-stage");
   const dataNode = document.getElementById("experiencia-data");
@@ -101,10 +102,16 @@
     sceneEls.forEach((scene,i) => scene.classList.toggle("is-active",i===active));
     segmentEls.forEach((segment,i) => segment.classList.toggle("is-active",i===active));
     const el = scroller();
+    if (scrollRaf) cancelAnimationFrame(scrollRaf);
+    scrollRaf = null;
+    edgeAmount = 0;
+    edgeLockUntil = 0;
     if (el) {
-      const max = Math.max(0, el.scrollHeight - el.clientHeight);
-      targetScrollTop = direction < 0 && max > 6 ? max : 0;
-      el.scrollTop = targetScrollTop;
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        const max = Math.max(0, el.scrollHeight - el.clientHeight);
+        targetScrollTop = direction < 0 && max > 6 ? max : 0;
+        el.scrollTop = targetScrollTop;
+      }));
     }
     if (current) current.textContent = pad(active + 1);
     const caption = stage.querySelector(".exp-media-caption span");
@@ -120,7 +127,14 @@
   }
   const goTo = index => goToSlide(index);
 
-  slides.forEach((slide,index) => { slide.querySelector(".exp-copy-scroll")?.addEventListener("scroll",()=>updateStatus(index),{passive:true}); updateStatus(index); });
+  slides.forEach((slide,index) => {
+    const scrollerElement = slide.querySelector(".exp-copy-scroll");
+    scrollerElement?.addEventListener("scroll", () => {
+      if (!scrollRaf) targetScrollTop = scrollerElement.scrollTop;
+      updateStatus(index);
+    }, { passive:true });
+    updateStatus(index);
+  });
 
   window.addEventListener("wheel", event => {
     if (transitioning) { event.preventDefault(); return; }

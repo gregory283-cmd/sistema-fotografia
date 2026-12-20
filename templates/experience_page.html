@@ -2,6 +2,8 @@
 <!doctype html>
 <html lang="es" data-theme="dark" data-season="{{ season_mode|default:'classic' }}">
 <head>
+  <style>html,body{background-color:#07110d!important;margin:0}</style>
+  <script>(()=>{try{if(sessionStorage.getItem('exp_from_intro')==='1'){document.documentElement.classList.add('exp-intro-arrive');sessionStorage.removeItem('exp_from_intro')}}catch(_) {}})();</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101513">
@@ -23,7 +25,7 @@
   <link rel="stylesheet" href="{% static 'css/experience-live.css' %}?v=20261220-live">
 </head>
 <body class="experience-page is-experiencia">
-  <div id="experience-entry-curtain" class="experience-entry-curtain" aria-hidden="true"></div>
+  <div id="experience-entry-curtain" class="experience-entry-curtain{% if request.GET.preview %}{% endif %}" aria-hidden="true"></div>
   <div class="seasonal-snowfall" aria-hidden="true"></div>
   {% if not request.GET.preview %}{% include 'catalog/social_links.html' %}{% endif %}
   <main class="experience-deck" id="experience-deck">

@@ -228,3 +228,4 @@ html[data-season="amor-amistad"] .topbar .main-nav { --season-accent: #e99aaa; }
 .experience-intro-skip{position:absolute;right:24px;bottom:24px;z-index:2;padding:9px 14px;border:1px solid rgba(216,185,111,.42);border-radius:999px;background:rgba(7,17,13,.52);color:#f2ede1;font-size:12px;opacity:.65;pointer-events:auto;cursor:pointer}
 @media(max-width:600px){.experience-intro-skip{right:14px;bottom:14px}}
 @media(prefers-reduced-motion:reduce){.experience-intro-overlay,.experience-intro-overlay video{transition-duration:1ms!important;transform:none!important}}
+.experience-intro-overlay{z-index:99999!important}.experience-intro-overlay.is-leaving{opacity:1!important}.experience-intro-overlay.is-leaving video{transition:opacity420ms ease,transform420ms ease}
