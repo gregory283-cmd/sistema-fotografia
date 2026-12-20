@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="{% static 'css/private.css' %}">
   <link rel="stylesheet" href="{% static 'css/interactions.css' %}">
   <link rel="stylesheet" href="{% static 'css/themes.css' %}?v=20261214-2">
-  <link rel="stylesheet" href="{% static 'css/admin-experience.css' %}?v=20261202-1">
+  <link rel="stylesheet" href="{% static 'css/admin-experience.css' %}?v=20261220-1">
   <link rel="stylesheet" href="{% static 'css/admin-navigation.css' %}?v=20261219-1">
   <link rel="stylesheet" href="{% static 'css/site-switch.css' %}?v=20261208-6">
   {% block extra_head %}{% endblock %}
@@ -39,11 +39,12 @@
         <a class="{% if module == 'payments' %}active{% endif %}" href="{% url 'admin-payments' %}"><i data-lucide="wallet-cards"></i>Pagos</a>
         <a class="{% if module == 'agenda' %}active{% endif %}" href="{% url 'admin-agenda' %}"><i data-lucide="calendar-days"></i>Agenda</a>
         <a class="{% if module == 'albums' %}active{% endif %}" href="{% url 'admin-albums' %}"><i data-lucide="images"></i>Álbumes privados</a>
+        <a class="{% if module == 'experience' %}active{% endif %}" href="{% url 'admin-experience' %}"><i data-lucide="book-open-text"></i>Edición de página</a>
         <a class="{% if module == 'settings' %}active{% endif %}" href="{% url 'admin-settings' %}"><i data-lucide="settings-2"></i>Ajustes</a>
         <a class="{% if module == 'portfolio' %}active{% endif %}" href="{% url 'admin-portfolio' %}"><i data-lucide="instagram"></i>Portafolio</a>
         <a class="{% if module == 'pricing' %}active{% endif %}" href="{% url 'admin-pricing' %}"><i data-lucide="circle-dollar-sign"></i>Presupuesto</a>
       </nav>
-      <div class="admin-profile"><span class="admin-profile-mark">E</span><div><b>{{ request.user.get_full_name|default:request.user.get_username }}</b><span>Administración</span></div></div>
+      <div class="admin-profile"><img class="admin-profile-photo" src="{% static 'images/eusnolia.jpg' %}" alt="Eusnolia, fotógrafa"><div><b>{{ request.user.get_full_name|default:request.user.get_username }}</b><span>Administración</span></div></div>
     </aside>
     <section class="admin-content">
       <header class="admin-header admin-module-header">

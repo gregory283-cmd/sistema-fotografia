@@ -38,11 +38,15 @@ from apps.catalog.forms import (
     PortfolioCategoryFormSet,
     PortfolioMediaFormSet,
     PortfolioSettingsForm,
+    ExperienceCredentialFormSet,
+    ExperienceSlideFormSet,
     ServicePricingFormSet,
 )
 from apps.catalog.models import (
     InstagramAccessToken,
     InstagramMedia,
+    ExperienceCredential,
+    ExperienceSlide,
     PortfolioCategory,
     PortfolioSettings,
     Service,
@@ -295,6 +299,8 @@ def experience(request):
     return render(request, "experience_page.html", {
         "client_account": client,
         "season_mode": active_season(portfolio_settings.season_mode if portfolio_settings else "auto"),
+        "experience_slides": ExperienceSlide.objects.all(),
+        "experience_credentials": ExperienceCredential.objects.all(),
     })
 
 
@@ -468,6 +474,42 @@ def admin_agenda(request):
 
 def admin_albums(request):
     return _admin_module(request, "albums", "dashboard/admin_albums.html")
+
+
+def admin_experience(request):
+    if not has_admin_access(request.user):
+        return redirect("admin_dashboard")
+
+    portfolio_settings = PortfolioSettings.objects.filter(pk=1).first()
+    slide_queryset = ExperienceSlide.objects.order_by("sort_order")
+    credential_queryset = ExperienceCredential.objects.all()
+    is_bound = request.method == "POST"
+    slide_formset = ExperienceSlideFormSet(
+        request.POST if is_bound else None,
+        request.FILES if is_bound else None,
+        queryset=slide_queryset,
+        prefix="slides",
+    )
+    credential_formset = ExperienceCredentialFormSet(
+        request.POST if is_bound else None,
+        request.FILES if is_bound else None,
+        queryset=credential_queryset,
+        prefix="credentials",
+    )
+    if is_bound and "save_experience" in request.POST:
+        if slide_formset.is_valid() and credential_formset.is_valid():
+            with transaction.atomic():
+                slide_formset.save()
+                credential_formset.save()
+            return redirect(f"{reverse('admin-experience')}?saved=1")
+
+    return render(request, "dashboard/admin_experience.html", {
+        "module": "experience",
+        "season_mode": active_season(portfolio_settings.season_mode if portfolio_settings else "auto"),
+        "slide_formset": slide_formset,
+        "credential_formset": credential_formset,
+        "saved": request.GET.get("saved") == "1",
+    })
 
 
 def admin_settings(request):

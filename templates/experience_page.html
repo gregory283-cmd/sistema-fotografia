@@ -14,8 +14,13 @@
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{% static 'css/styles.css' %}">
   <link rel="stylesheet" href="{% static 'css/themes.css' %}?v=20261220-2">
-  <link rel="stylesheet" href="{% static 'css/site-pages.css' %}?v=20261220-6">
-  <link rel="stylesheet" href="{% static 'css/experience.css' %}?v=20261220-4">
+  <link rel="stylesheet" href="{% static 'css/site-pages.css' %}?v=20261220-7">
+  <link rel="stylesheet" href="{% static 'css/social-links.css' %}?v=20261204-3">
+  <link rel="stylesheet" href="{% static 'css/client-account-menu.css' %}?v=20261209-1">
+  <link rel="stylesheet" href="{% static 'css/site-switch.css' %}?v=20261208-6">
+  <link rel="stylesheet" href="{% static 'css/access-transition.css' %}?v=20261202-2">
+  <link rel="stylesheet" href="{% static 'css/admin-mobile-entry.css' %}?v=20261130-1">
+  <link rel="stylesheet" href="{% static 'css/experience.css' %}?v=20261220-6">
 </head>
 <body class="experience-page">
   <div class="seasonal-snowfall" aria-hidden="true"></div>
@@ -24,12 +29,10 @@
   <main class="experience-deck" id="experience-deck" data-active-slide="0">
     <aside class="experience-visual" aria-label="Retrato de Eusnolia, fotógrafa">
       <div class="experience-portrait-frame">
-        <img src="{% static 'images/eusnolia.jpg' %}" alt="Eusnolia con su cámara fotográfica" fetchpriority="high">
+        <img data-experience-portrait src="{% static 'images/eusnolia.jpg' %}" data-default-src="{% static 'images/eusnolia.jpg' %}" alt="Eusnolia con su cámara fotográfica" fetchpriority="high">
         <span class="experience-portrait-index">E · F</span>
         <div class="experience-portrait-caption"><strong>Eusnolia</strong><span>Fotógrafa</span></div>
       </div>
-      <div class="experience-orbit experience-orbit-one" aria-hidden="true"></div>
-      <div class="experience-orbit experience-orbit-two" aria-hidden="true"></div>
       <div class="experience-camera" aria-hidden="true">
         <span class="experience-camera-top"></span>
         <span class="experience-camera-body"><span class="experience-camera-lens"><span></span></span><i></i></span>
@@ -46,66 +49,42 @@
           <button type="button" data-experience-go-to="3" aria-label="Ir a la experiencia de sesión"></button>
           <button type="button" data-experience-go-to="4" aria-label="Ir a las referencias"></button>
         </div>
-        <span class="experience-progress-label" data-experience-title>Apertura</span>
+        <span class="experience-progress-label" data-experience-title>{{ experience_slides.0.chapter_label }}</span>
       </nav>
-      <section class="experience-slide is-active" data-experience-slide="0" aria-labelledby="experience-title">
+      {% for slide in experience_slides %}
+      <section class="experience-slide{% if forloop.first %} is-active{% endif %}" data-experience-slide="{{ forloop.counter0 }}" data-photo-src="{% if slide.photo %}{{ slide.photo.url }}{% endif %}" data-photo-alt="{{ slide.photo_alt }}" data-slide-label="{{ slide.chapter_label }}" aria-labelledby="experience-title-{{ forloop.counter }}">
         <div class="experience-slide-copy">
-          <p class="experience-kicker">Eusnolia · Fotografía</p>
-          <p class="experience-chapter">APERTURA <span>01</span></p>
-          <h1 id="experience-title">Una vida contada <em>con luz.</em></h1>
-          <p class="experience-lead">Una presentación para descubrir a la persona detrás de la cámara: sus comienzos, lo que ha aprendido y la forma en que transforma instantes en recuerdos.</p>
-          <p class="experience-editor-note">ESPACIO PARA SU VOZ · Añade una breve introducción personal escrita o aprobada por Eusnolia.</p>
-          <button class="experience-next" type="button" data-experience-next="1">Comenzar la historia <i data-lucide="arrow-down-right" aria-hidden="true"></i></button>
+          <p class="experience-kicker">{{ slide.eyebrow }}</p>
+          <p class="experience-chapter">{{ slide.chapter_label }} <span>{{ forloop.counter|stringformat:"02d" }}</span></p>
+          {% if forloop.first %}<h1 id="experience-title-{{ forloop.counter }}">{{ slide.title }}</h1>{% else %}<h2 id="experience-title-{{ forloop.counter }}">{{ slide.title }}</h2>{% endif %}
+          <p class="experience-lead">{{ slide.body|linebreaksbr }}</p>
+          {% if slide.quote %}<blockquote class="experience-quote">«{{ slide.quote }}»</blockquote>{% endif %}
+          {% if slide.citation %}<p class="experience-citation">{{ slide.citation|linebreaksbr }}</p>{% endif %}
+          {% if forloop.counter0 == 2 %}
+            {% if experience_credentials %}
+            <div class="experience-credentials" aria-label="Formación y certificaciones">
+              {% for credential in experience_credentials %}
+              <article class="experience-credential">
+                {% if credential.photo %}<a class="experience-credential-preview" href="{{ credential.photo.url }}" target="_blank" rel="noopener" data-certificate-preview data-preview-src="{{ credential.photo.url }}" data-preview-alt="{{ credential.photo_alt|default:credential.title }}" data-preview-title="{{ credential.title }}" aria-label="Ampliar imagen de {{ credential.title }}"><img src="{{ credential.photo.url }}" alt="{{ credential.photo_alt|default:credential.title }}" loading="lazy"><span class="experience-credential-zoom"><i data-lucide="expand" aria-hidden="true"></i>Vista previa</span></a>{% else %}<span class="experience-credential-icon"><i data-lucide="award" aria-hidden="true"></i></span>{% endif %}
+                <div><h3>{{ credential.title }}</h3>{% if credential.institution %}<p>{{ credential.institution }}</p>{% endif %}{% if credential.year %}<small>{{ credential.year }}</small>{% endif %}{% if credential.description %}<p class="experience-credential-description">{{ credential.description|linebreaksbr }}</p>{% endif %}</div>
+              </article>
+              {% endfor %}
+            </div>
+            {% endif %}
+          {% endif %}
+          <div class="experience-slide-actions">
+            {% if not forloop.first %}<button class="experience-previous" type="button" data-experience-next="{{ forloop.counter0|add:'-1' }}"><i data-lucide="arrow-up-left" aria-hidden="true"></i>Anterior</button>{% else %}<span></span>{% endif %}
+            {% if not forloop.last %}<button class="experience-next" type="button" data-experience-next="{{ forloop.counter }}">{% if forloop.first %}Comenzar la historia{% else %}Continuar{% endif %}<i data-lucide="arrow-down-right" aria-hidden="true"></i></button>{% else %}<a class="experience-home-link" href="{% url 'home' %}">Volver al inicio</a>{% endif %}
+          </div>
         </div>
       </section>
-      <section class="experience-slide" data-experience-slide="1" aria-labelledby="experience-beginnings-title">
-        <div class="experience-slide-copy">
-          <p class="experience-kicker">Capítulo I · El comienzo</p>
-          <p class="experience-chapter">PRIMERA MIRADA <span>02</span></p>
-          <h2 id="experience-beginnings-title">Todo empezó <em>con una mirada.</em></h2>
-          <p class="experience-lead">Aquí va el recuerdo real que marcó su primer encuentro con la fotografía. El lugar, las personas y los detalles cotidianos pueden dar forma a una historia cercana, contada en primera persona.</p>
-          <blockquote class="experience-quote">«[Incluir una frase auténtica de Eusnolia sobre ese primer recuerdo.]»</blockquote>
-          <p class="experience-citation">Cita en el texto, si corresponde: (Apellido, año).</p>
-          <div class="experience-slide-actions"><button class="experience-previous" type="button" data-experience-next="0"><i data-lucide="arrow-up-left" aria-hidden="true"></i>Anterior</button><button class="experience-next" type="button" data-experience-next="2">Continuar <i data-lucide="arrow-down-right" aria-hidden="true"></i></button></div>
-        </div>
-      </section>
-      <section class="experience-slide" data-experience-slide="2" aria-labelledby="experience-learning-title">
-        <div class="experience-slide-copy">
-          <p class="experience-kicker">Capítulo II · Aprendizaje</p>
-          <p class="experience-chapter">FORMACIÓN Y OFICIO <span>03</span></p>
-          <h2 id="experience-learning-title">Aprender a mirar <em>mejor.</em></h2>
-          <p class="experience-lead">Completa este capítulo con estudios, cursos, certificaciones y mentores que Eusnolia quiera destacar. Cada logro debe llevar su institución y fecha para que la trayectoria sea precisa y comprobable.</p>
-          <ul class="experience-facts"><li><span>Formación</span><b>[Programa · institución · año]</b></li><li><span>Certificación</span><b>[Nombre · entidad emisora · año]</b></li></ul>
-          <p class="experience-citation">Mención en el texto: (Institución, año).</p>
-          <div class="experience-slide-actions"><button class="experience-previous" type="button" data-experience-next="1"><i data-lucide="arrow-up-left" aria-hidden="true"></i>Anterior</button><button class="experience-next" type="button" data-experience-next="3">Continuar <i data-lucide="arrow-down-right" aria-hidden="true"></i></button></div>
-        </div>
-      </section>
-      <section class="experience-slide" data-experience-slide="3" aria-labelledby="experience-session-title">
-        <div class="experience-slide-copy">
-          <p class="experience-kicker">Capítulo III · La experiencia</p>
-          <p class="experience-chapter">DEL ENCUENTRO A LA IMAGEN <span>04</span></p>
-          <h2 id="experience-session-title">Una sesión también <em>es una historia.</em></h2>
-          <p class="experience-lead">Describe aquí cómo prepara Eusnolia cada encuentro, qué hace para que las personas se sientan cómodas y cómo decide cuándo una imagen está lista para perdurar.</p>
-          <ol class="experience-process"><li><b>01</b><span>[Conversación y preparación]</span></li><li><b>02</b><span>[Dirección y acompañamiento]</span></li><li><b>03</b><span>[Selección y entrega]</span></li></ol>
-          <div class="experience-slide-actions"><button class="experience-previous" type="button" data-experience-next="2"><i data-lucide="arrow-up-left" aria-hidden="true"></i>Anterior</button><button class="experience-next" type="button" data-experience-next="4">Ver referencias <i data-lucide="arrow-down-right" aria-hidden="true"></i></button></div>
-        </div>
-      </section>
-      <section class="experience-slide experience-references" data-experience-slide="4" aria-labelledby="experience-references-title">
-        <div class="experience-slide-copy">
-          <p class="experience-kicker">Cierre · Fuentes y memoria</p>
-          <p class="experience-chapter">REFERENCIAS <span>05</span></p>
-          <h2 id="experience-references-title">Una historia con <em>fuentes claras.</em></h2>
-          <p class="experience-lead">Cuando se incorporen datos históricos, citas o ideas de otras personas, registra su procedencia y presenta las referencias siguiendo las normas APA 7.ª edición.</p>
-          <div class="experience-apa-block"><p>Referencia de libro</p><p>[Apellido, A. A. (Año). <em>Título de la obra.</em> Editorial.]</p><p>Certificación o institución</p><p>[Nombre de la institución. (Año). <em>Nombre del programa o certificado.</em> URL]</p></div>
-          <a class="experience-booking-link" href="{% url 'booking' %}#booking">Conversemos sobre tu sesión <i data-lucide="arrow-up-right" aria-hidden="true"></i></a>
-          <div class="experience-slide-actions"><button class="experience-previous" type="button" data-experience-next="3"><i data-lucide="arrow-up-left" aria-hidden="true"></i>Anterior</button><a class="experience-home-link" href="{% url 'home' %}">Volver al inicio</a></div>
-        </div>
-      </section>
+      {% endfor %}
     </div>
   </main>
+  <div class="experience-credential-preview-layer" data-certificate-preview-layer hidden role="dialog" aria-label="Vista previa del certificado"><img alt=""><p></p></div>
   <script>window.lucide?.createIcons();</script>
   <script src="{% static 'js/themes.js' %}?v=20261220-3"></script>
-  <script src="{% static 'js/experience.js' %}?v=20261220-1" defer></script>
+  <script src="{% static 'js/experience.js' %}?v=20261220-3" defer></script>
   <script src="{% static 'js/admin-mobile-entry.js' %}?v=20261206-4"></script>
   <script src="{% static 'js/access-transition.js' %}?v=20261202-1" defer></script>
 </body>

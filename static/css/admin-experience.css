@@ -79,6 +79,7 @@
 .admin-module-page .admin-content { min-width: 0; animation: admin-module-arrive .24s ease both; }
 .admin-content { animation: admin-module-arrive .24s ease both; }
 .admin-profile-mark { display: grid; width: 34px; height: 34px; flex: 0 0 34px; place-items: center; border: 1px solid rgba(208,185,143,.55); border-radius: 50%; color: #d4bc92; font: 500 19px "Cormorant Garamond", Georgia, serif; }
+.admin-profile-photo { display: block; width: 34px; height: 34px; flex: 0 0 34px; border: 1px solid rgba(208,185,143,.55); border-radius: 50%; object-fit: cover; object-position: center 26%; }
 .admin-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 22px 0; }
 .admin-stat, .admin-module-section { border: 1px solid rgba(230,239,231,.1); border-radius: 4px; background: rgba(255,255,255,.035); }
 .admin-stat { min-height: 120px; padding: 17px; }

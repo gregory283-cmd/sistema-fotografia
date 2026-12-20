@@ -6,7 +6,15 @@ from django.db.models import Max
 from django.forms import modelformset_factory
 from django.utils.text import slugify
 
-from .models import AddOn, InstagramMedia, PortfolioCategory, PortfolioSettings, Service
+from .models import (
+    AddOn,
+    ExperienceCredential,
+    ExperienceSlide,
+    InstagramMedia,
+    PortfolioCategory,
+    PortfolioSettings,
+    Service,
+)
 
 
 class PortfolioCategoryForm(forms.ModelForm):
@@ -156,6 +164,58 @@ class PortfolioSettingsForm(forms.ModelForm):
         return cleaned_data
 
 
+class ExperienceSlideForm(forms.ModelForm):
+    class Meta:
+        model = ExperienceSlide
+        fields = ["eyebrow", "chapter_label", "title", "body", "quote", "citation", "photo", "photo_alt"]
+        labels = {
+            "eyebrow": "Línea superior",
+            "chapter_label": "Nombre de la escena",
+            "title": "Título",
+            "body": "Texto principal",
+            "quote": "Cita destacada",
+            "citation": "Referencia APA 7",
+            "photo": "Fotografía para esta escena",
+            "photo_alt": "Descripción de la fotografía",
+        }
+        widgets = {
+            "body": forms.Textarea(attrs={"rows": 5}),
+            "quote": forms.Textarea(attrs={"rows": 2}),
+            "citation": forms.Textarea(attrs={"rows": 2}),
+            "photo": forms.ClearableFileInput(attrs={"accept": "image/jpeg,image/png,image/webp"}),
+        }
+
+    def clean_photo(self):
+        photo = self.cleaned_data.get("photo")
+        if photo and getattr(photo, "size", 0) > 10 * 1024 * 1024:
+            raise forms.ValidationError("La fotografía no puede superar los 10 MB.")
+        return photo
+
+
+class ExperienceCredentialForm(forms.ModelForm):
+    class Meta:
+        model = ExperienceCredential
+        fields = ["title", "institution", "year", "description", "photo", "photo_alt"]
+        labels = {
+            "title": "Nombre del certificado o estudio",
+            "institution": "Institución emisora",
+            "year": "Año",
+            "description": "Descripción",
+            "photo": "Imagen del certificado",
+            "photo_alt": "Descripción de la imagen",
+        }
+        widgets = {
+            "description": forms.Textarea(attrs={"rows": 3}),
+            "photo": forms.ClearableFileInput(attrs={"accept": "image/jpeg,image/png,image/webp"}),
+        }
+
+    def clean_photo(self):
+        photo = self.cleaned_data.get("photo")
+        if photo and getattr(photo, "size", 0) > 10 * 1024 * 1024:
+            raise forms.ValidationError("La imagen no puede superar los 10 MB.")
+        return photo
+
+
 def _instagram_media_types(media):
     items = media.media_items if media and isinstance(media.media_items, list) else []
     types = [str(item.get("type", "IMAGE")).upper() for item in items if isinstance(item, dict)]
@@ -202,4 +262,10 @@ ServicePricingFormSet = modelformset_factory(
 )
 AddOnPricingFormSet = modelformset_factory(
     AddOn, form=AddOnPricingForm, extra=0, can_delete=False
+)
+ExperienceSlideFormSet = modelformset_factory(
+    ExperienceSlide, form=ExperienceSlideForm, extra=0, can_delete=False
+)
+ExperienceCredentialFormSet = modelformset_factory(
+    ExperienceCredential, form=ExperienceCredentialForm, extra=2, can_delete=True, max_num=16, validate_max=True
 )

@@ -78,6 +78,44 @@ class PortfolioSettings(models.Model):
         return "Ajustes del portafolio"
 
 
+class ExperienceSlide(models.Model):
+    sort_order = models.PositiveSmallIntegerField(unique=True)
+    eyebrow = models.CharField(max_length=100)
+    chapter_label = models.CharField(max_length=100)
+    title = models.CharField(max_length=180)
+    body = models.TextField()
+    quote = models.CharField(max_length=360, blank=True, default="")
+    citation = models.TextField(blank=True, default="")
+    photo = models.ImageField(upload_to="website/experience/", blank=True)
+    photo_alt = models.CharField(max_length=180, blank=True, default="")
+
+    class Meta:
+        ordering = ["sort_order"]
+        verbose_name = "escena de experiencia"
+        verbose_name_plural = "escenas de experiencia"
+
+    def __str__(self):
+        return f"{self.sort_order + 1}. {self.title}"
+
+
+class ExperienceCredential(models.Model):
+    sort_order = models.PositiveSmallIntegerField(default=0)
+    title = models.CharField(max_length=140)
+    institution = models.CharField(max_length=140, blank=True, default="")
+    year = models.CharField(max_length=12, blank=True, default="")
+    description = models.TextField(blank=True, default="")
+    photo = models.ImageField(upload_to="website/experience/certificates/", blank=True)
+    photo_alt = models.CharField(max_length=180, blank=True, default="")
+
+    class Meta:
+        ordering = ["sort_order", "pk"]
+        verbose_name = "certificación de experiencia"
+        verbose_name_plural = "certificaciones de experiencia"
+
+    def __str__(self):
+        return self.title
+
+
 class InstagramMedia(models.Model):
     instagram_id = models.CharField(max_length=128, unique=True)
     media_type = models.CharField(max_length=24)
