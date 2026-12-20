@@ -61,9 +61,15 @@
 
   const mobileNavToggle = document.querySelector("[data-mobile-nav-toggle]");
   const siteMainNav = document.getElementById("site-main-nav");
+  const siteNavBackdrop = document.querySelector("[data-mobile-nav-backdrop]");
+  const siteNavClose = document.querySelector("[data-mobile-nav-close]");
+  const siteTopbar = document.querySelector(".topbar");
   function setMobileNavOpen(open) {
     if (!mobileNavToggle || !siteMainNav) return;
+    if (open) siteTopbar?.classList.remove("is-scroll-hidden");
     siteMainNav.classList.toggle("is-open", open);
+    siteNavBackdrop?.toggleAttribute("hidden", !open);
+    document.body.classList.toggle("site-nav-open", open);
     mobileNavToggle.setAttribute("aria-expanded", String(open));
     mobileNavToggle.setAttribute("aria-label", `${open ? "Cerrar" : "Abrir"} menú de navegación`);
     mobileNavToggle.setAttribute("title", `${open ? "Cerrar" : "Abrir"} menú de navegación`);
@@ -71,6 +77,7 @@
     icon.setAttribute("data-lucide", open ? "x" : "menu");
     mobileNavToggle.replaceChildren(icon);
     window.lucide?.createIcons({ root: mobileNavToggle });
+    if (open) siteNavClose?.focus();
   }
   mobileNavToggle?.addEventListener("click", event => {
     event.stopPropagation();
@@ -78,6 +85,11 @@
   });
   siteMainNav?.addEventListener("click", event => {
     if (event.target.closest("a")) setMobileNavOpen(false);
+  });
+  siteNavBackdrop?.addEventListener("click", () => setMobileNavOpen(false));
+  siteNavClose?.addEventListener("click", () => {
+    setMobileNavOpen(false);
+    mobileNavToggle?.focus();
   });
   document.addEventListener("click", event => {
     if (siteMainNav?.classList.contains("is-open") && !siteMainNav.contains(event.target) && !mobileNavToggle?.contains(event.target)) {
@@ -90,6 +102,26 @@
       mobileNavToggle?.focus();
     }
   });
+  const navSeasonLabel = document.querySelector("[data-nav-season-label]");
+  if (navSeasonLabel) navSeasonLabel.textContent = (seasonLabels[root.dataset.season] || seasonLabels.classic)[1];
+
+  if (siteTopbar) {
+    let previousScrollY = window.scrollY;
+    let scrollFrame = 0;
+    const updateTopbarVisibility = () => {
+      const currentScrollY = window.scrollY;
+      if (siteMainNav?.classList.contains("is-open") || currentScrollY < 96 || currentScrollY < previousScrollY - 5) {
+        siteTopbar.classList.remove("is-scroll-hidden");
+      } else if (currentScrollY > previousScrollY + 5) {
+        siteTopbar.classList.add("is-scroll-hidden");
+      }
+      previousScrollY = currentScrollY;
+      scrollFrame = 0;
+    };
+    window.addEventListener("scroll", () => {
+      if (!scrollFrame) scrollFrame = window.requestAnimationFrame(updateTopbarVisibility);
+    }, { passive: true });
+  }
 
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   let halloweenCanvas = null;

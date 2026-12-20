@@ -538,6 +538,52 @@ html[data-theme="light"] .booking-availability:hover {
   background: #ded1bd;
   color: #28251f;
 }
+
+html[data-season="christmas"] .seasonal-snowfall {
+  z-index: 0;
+  background-image: linear-gradient(to top, rgba(236,245,251,.16), rgba(233,242,249,.06) 10px, transparent 26px);
+  background-repeat: no-repeat;
+}
+html[data-season="christmas"] .seasonal-snowfall::before,
+html[data-season="christmas"] .seasonal-snowfall::after {
+  background-image: url("../images/christmas-snowflakes.svg");
+  will-change: transform;
+}
+html[data-season="christmas"] .seasonal-snowfall::before {
+  background-size: 420px 560px;
+  opacity: .3;
+  animation-duration: 72s;
+}
+html[data-season="christmas"] .seasonal-snowfall::after {
+  background-position: 110px 170px;
+  background-size: 640px 850px;
+  opacity: .14;
+  animation-duration: 104s;
+}
+html[data-season="christmas"] body.account-page .account-shell,
+html[data-season="christmas"] body.home-page #client-view,
+html[data-season="christmas"] body.booking-page #client-view,
+html[data-season="christmas"] body.portfolio-page .portfolio-page-main,
+html[data-season="christmas"] body.admin-module-page #admin-view,
+html[data-season="christmas"] body.admin-agenda-page #admin-view {
+  position: relative;
+  z-index: 1;
+}
+@media (max-width: 760px) {
+  html[data-season="christmas"] .seasonal-snowfall {
+    background-image: linear-gradient(to top, rgba(236,245,251,.1), rgba(233,242,249,.035) 6px, transparent 16px);
+  }
+  html[data-season="christmas"] .seasonal-snowfall::before {
+    background-size: 720px 960px;
+    opacity: .18;
+    animation-duration: 100s;
+  }
+  html[data-season="christmas"] .seasonal-snowfall::after {
+    background-size: 1080px 1440px;
+    opacity: .07;
+    animation-duration: 140s;
+  }
+}
 html[data-theme="light"] .portfolio-filters button { border-color: transparent; color: #46534b; }
 html[data-theme="light"] .portfolio-filters button:hover { background: #e6e9e1; color: #293c30; }
 html[data-theme="light"] .portfolio-filters button.active { border-color: #829987; background: #e2e9e1; color: #2e4537; }

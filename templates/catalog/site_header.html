@@ -4,10 +4,16 @@
     <img class="brand-logo" src="{% static 'images/logo dorado.png' %}" data-light-src="{% static 'images/negro.png' %}" data-dark-src="{% static 'images/logo dorado.png' %}" alt="Eusnolia Fotografía">
   </a>
   <button class="mobile-nav-toggle" type="button" data-mobile-nav-toggle aria-controls="site-main-nav" aria-expanded="false" aria-label="Abrir menú de navegación" title="Abrir menú de navegación"><i data-lucide="menu"></i></button>
+  <button class="site-nav-backdrop" type="button" data-mobile-nav-backdrop aria-label="Cerrar menú de navegación" hidden></button>
   <nav id="site-main-nav" class="main-nav" aria-label="Navegación principal">
-    <a href="{% url 'portfolio' %}">Portafolio</a>
-    <a href="{% url 'booking' %}#booking">Reservar</a>
-    <a href="{% url 'home' %}#experience">Experiencia</a>
+    <div class="site-nav-heading">
+      <span class="site-nav-season-art" aria-hidden="true"></span>
+      <div><p data-nav-season-label>Temporada habitual</p><strong>Descubre Eusnolia</strong><span>Fotografía creada para contar tu historia.</span></div>
+      <button class="site-nav-close" type="button" data-mobile-nav-close aria-label="Cerrar menú" title="Cerrar menú"><i data-lucide="x"></i></button>
+    </div>
+    <a href="{% url 'portfolio' %}"><i data-lucide="images" aria-hidden="true"></i><span>Portafolio</span><i data-lucide="arrow-up-right" aria-hidden="true"></i></a>
+    <a href="{% url 'booking' %}#booking"><i data-lucide="calendar-days" aria-hidden="true"></i><span>Reservar experiencia</span><i data-lucide="arrow-up-right" aria-hidden="true"></i></a>
+    <a href="{% url 'home' %}#experience"><i data-lucide="sparkles" aria-hidden="true"></i><span>Experiencia</span><i data-lucide="arrow-up-right" aria-hidden="true"></i></a>
   </nav>
   <div class="top-actions">
     <button class="theme-toggle" type="button" data-theme-toggle aria-label="Cambiar tema" title="Cambiar tema"><i data-lucide="sun"></i></button>

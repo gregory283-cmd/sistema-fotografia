@@ -158,3 +158,75 @@ html[data-theme="light"] .topbar .main-nav a { border-color: rgba(42,57,47,.1); 
 	.topbar .mobile-nav-toggle { margin-left: auto; }
 	.topbar .top-actions { gap: 4px; margin-left: 4px; }
 }
+
+.topbar { position: sticky; top: 0; z-index: 60; background: rgba(9, 14, 12, .98); backdrop-filter: none; -webkit-backdrop-filter: none; transition: top .24s ease, background-color .2s ease; }
+.topbar.is-scroll-hidden { top: -76px; }
+body.site-nav-open { overflow: hidden; }
+body.site-nav-open .social-contact-links { visibility: hidden; pointer-events: none; }
+.topbar .main-nav a > svg { display: none; }
+.site-nav-heading { display: none; }
+.site-nav-backdrop { display: none; }
+.site-nav-backdrop[hidden] { display: none !important; }
+.site-nav-close { display: none; }
+.experience-story { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: clamp(32px, 7vw, 110px); padding: 76px clamp(18px, 6vw, 96px); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.experience-story-intro { max-width: 480px; }
+.experience-story .eyebrow { margin: 0 0 13px; color: var(--season-accent, var(--gold)); font-size: 10px; font-weight: 700; text-transform: uppercase; }
+.experience-story h2 { margin: 0; font: 500 42px/1.05 "Cormorant Garamond", Georgia, serif; }
+.experience-story-intro > p:last-child { margin: 14px 0 0; color: var(--muted); font-size: 13px; line-height: 1.7; }
+.experience-story-items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 26px; align-content: center; }
+.experience-story-item { padding: 20px 0; border-top: 1px solid var(--line); }
+.experience-story-item span { color: var(--season-accent, var(--gold)); font-size: 10px; font-weight: 700; }
+.experience-story-item h3 { margin: 8px 0 5px; font: 500 24px/1.1 "Cormorant Garamond", Georgia, serif; }
+.experience-story-item p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.experience-story-cta { display: inline-flex; align-items: center; gap: 8px; margin-top: 20px; color: var(--season-accent, var(--gold)); font-size: 12px; text-decoration: none; }
+.experience-story-cta svg { width: 15px; height: 15px; }
+html[data-theme="light"] .topbar { background: rgba(246, 247, 241, .95); }
+html[data-theme="light"] .experience-story { border-color: rgba(42,57,47,.16); }
+@media (max-width: 980px) {
+	.topbar { position: sticky; }
+	.topbar.is-scroll-hidden { top: calc(-68px - env(safe-area-inset-top)); }
+	.topbar .main-nav { position: fixed; inset: 0 0 0 auto; z-index: 80; display: flex; width: min(410px, 90vw); max-height: 100dvh; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 10px; overflow-y: auto; padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom)); border: 0; border-left: 1px solid rgba(255,255,255,.13); border-radius: 0; background: linear-gradient(155deg, #121a16, #101311 68%, #171511); box-shadow: -20px 0 60px rgba(0,0,0,.32); transform: translateX(105%); transition: transform .28s cubic-bezier(.2,.8,.2,1); }
+	.topbar .main-nav.is-open { display: flex; transform: translateX(0); }
+	.site-nav-backdrop:not([hidden]) { position: fixed; inset: 0; z-index: 50; display: block; width: 100%; height: 100%; padding: 0; border: 0; background: rgba(3,8,7,.64); backdrop-filter: blur(3px); }
+	.site-nav-heading { display: flex; min-height: 118px; align-items: center; gap: 14px; margin: 4px 0 16px; padding: 16px 0 22px; border-bottom: 1px solid rgba(255,255,255,.14); }
+	.site-nav-heading > div { display: grid; min-width: 0; gap: 5px; }
+	.site-nav-heading p { margin: 0; color: var(--season-accent, #d1b58d); font-size: 9px; font-weight: 700; text-transform: uppercase; }
+	.site-nav-heading strong { color: #f4f1ec; font: 500 28px/1.05 "Cormorant Garamond", Georgia, serif; }
+	.site-nav-heading > div > span { color: rgba(244,241,236,.62); font-size: 11px; line-height: 1.5; }
+	.site-nav-season-art { display: block; width: 64px; height: 70px; flex: 0 0 64px; background: url("../images/classic-camera.svg") center / contain no-repeat; }
+	.site-nav-close { display: grid; width: 40px; height: 40px; flex: 0 0 40px; place-items: center; margin-left: auto; padding: 0; border: 1px solid rgba(255,255,255,.18); border-radius: 50%; background: rgba(255,255,255,.06); color: #f4f1ec; }
+	.site-nav-close svg { width: 18px; height: 18px; }
+	.topbar .main-nav a { display: grid; grid-template-columns: 22px minmax(0, 1fr) 16px; min-height: 60px; align-items: center; gap: 13px; padding: 0 10px; border: 1px solid rgba(255,255,255,.09); border-radius: 5px; background: rgba(255,255,255,.035); color: #f4f1ec; font-size: 14px; }
+	.topbar .main-nav a:hover, .topbar .main-nav a:focus-visible { border-color: var(--season-accent, #d1b58d); background: rgba(255,255,255,.08); }
+	.topbar .main-nav a svg:first-child { width: 18px; height: 18px; color: var(--season-accent, #d1b58d); }
+	.topbar .main-nav a svg:last-child { width: 15px; height: 15px; color: rgba(244,241,236,.5); }
+	.topbar .main-nav a > svg { display: block; }
+	.topbar .main-nav a:last-child { border-bottom: 1px solid rgba(255,255,255,.09); }
+	.topbar .top-actions { margin-left: 6px; }
+}
+html[data-theme="light"] .topbar .main-nav { background: transparent; }
+@media (max-width: 980px) {
+	html[data-theme="light"] .topbar .main-nav { border-left-color: rgba(42,57,47,.16); background: linear-gradient(155deg, #fbfcf8, #eef1e9 68%, #f6f1e8); }
+	html[data-theme="light"] .site-nav-heading strong, html[data-theme="light"] .topbar .main-nav a { color: #293a31; }
+	html[data-theme="light"] .site-nav-heading > div > span { color: #657168; }
+	html[data-theme="light"] .site-nav-close { border-color: rgba(42,57,47,.18); background: rgba(42,57,47,.05); color: #293a31; }
+	html[data-theme="light"] .topbar .main-nav a { border-color: rgba(42,57,47,.12); background: rgba(255,255,255,.45); }
+	html[data-theme="light"] .topbar .main-nav a svg:last-child { color: #68746d; }
+}
+html[data-season="christmas"] .site-nav-season-art { background-image: url("../images/christmas-tree.svg"); }
+html[data-season="halloween"] .site-nav-season-art { background-image: url("../images/halloween-pumpkins.svg"); }
+html[data-season="easter"] .site-nav-season-art { background-image: url("../images/easter-calvary.svg"); }
+html[data-season="amor-amistad"] .site-nav-season-art { background-image: url("../images/valentines-hearts.svg"); }
+html[data-season="christmas"] .topbar .main-nav { --season-accent: #d7bd77; }
+html[data-season="halloween"] .topbar .main-nav { --season-accent: #e9a364; }
+html[data-season="easter"] .topbar .main-nav { --season-accent: #d5c27c; }
+html[data-season="amor-amistad"] .topbar .main-nav { --season-accent: #e99aaa; }
+@media (max-width: 760px) {
+	.experience-story { grid-template-columns: minmax(0,1fr); gap: 28px; padding: 52px 20px; }
+	.experience-story h2 { font-size: 36px; }
+}
+@media (max-width: 520px) {
+	.topbar .brand { width: min(132px, 35vw); flex-basis: 132px; }
+	.experience-story-items { grid-template-columns: minmax(0,1fr); }
+}
+@media (prefers-reduced-motion: reduce) { .topbar, .topbar .main-nav { transition: none !important; } }
