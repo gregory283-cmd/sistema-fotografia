@@ -310,14 +310,48 @@ def _ensure_experience_slides():
 def experience(request):
     portfolio_settings = PortfolioSettings.objects.only("season_mode").filter(pk=1).first()
     _ensure_experience_slides()
+    slides = ExperienceSlide.objects.all()
+    credentials = ExperienceCredential.objects.all()
+    chapters = []
+    for index, slide in enumerate(slides):
+        blocks = [{"type": "paragraph", "lead": True, "text": slide.body}]
+        if slide.quote:
+            blocks.append({"type": "quote", "text": slide.quote, "cite": "Eusnolia Fotografía"})
+        if slide.citation:
+            blocks.append({"type": "reference_apa", "text": slide.citation})
+        if index == 2 and credentials:
+            blocks.append({
+                "type": "highlight_grid",
+                "items": [{"value": item.title, "label": item.institution or "Certificación", "detail": item.description or item.year} for item in credentials],
+            })
+        try:
+            image_url = slide.photo.url if slide.photo else ""
+        except (ValueError, OSError):
+            image_url = ""
+        chapters.append({
+            "id": slide.pk,
+            "number": f"{index + 1:02d}",
+            "chapter_label": slide.chapter_label,
+            "kicker": slide.eyebrow,
+            "title": slide.title,
+            "subtitle": "",
+            "image_url": image_url,
+            "image_alt": slide.photo_alt or slide.title,
+            "object_position": "50% 15%",
+            "caption_title": "Eusnolia",
+            "caption_subtitle": "Fotógrafa",
+            "blocks": blocks,
+        })
+    experiencia_data = {"chapters": chapters}
     client = None
     if request.user.is_authenticated:
         client = Client.objects.filter(user=request.user, role=Client.Role.CLIENT).first()
     return render(request, "experience_page.html", {
         "client_account": client,
         "season_mode": active_season(portfolio_settings.season_mode if portfolio_settings else "auto"),
-        "experience_slides": ExperienceSlide.objects.all(),
-        "experience_credentials": ExperienceCredential.objects.all(),
+        "experience_slides": slides,
+        "experience_credentials": credentials,
+        "experiencia_data": experiencia_data,
     })
 
 

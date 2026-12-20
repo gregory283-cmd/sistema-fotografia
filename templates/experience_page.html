@@ -20,69 +20,43 @@
   <link rel="stylesheet" href="{% static 'css/site-switch.css' %}?v=20261208-6">
   <link rel="stylesheet" href="{% static 'css/access-transition.css' %}?v=20261202-2">
   <link rel="stylesheet" href="{% static 'css/admin-mobile-entry.css' %}?v=20261130-1">
-  <link rel="stylesheet" href="{% static 'css/experience.css' %}?v=20261220-8">
+  <link rel="stylesheet" href="{% static 'css/experience-morph.css' %}">
 </head>
 <body class="experience-page">
   <div class="seasonal-snowfall" aria-hidden="true"></div>
-  {% if not request.GET.preview %}{% include 'catalog/site_header.html' %}{% include 'catalog/social_links.html' %}{% endif %}
-  <main class="experience-deck{% if request.GET.preview %} is-preview{% endif %}" id="experience-deck" data-active-slide="0">
-    <section class="exp-stage" aria-live="polite">
-      <div class="exp-grid">
-        <div class="exp-media" data-exp-media aria-label="Imagen de Eusnolia">
-          <div class="exp-media-frame">
-            <img class="exp-photo current" data-experience-portrait src="{% static 'images/eusnolia.jpg' %}" data-default-src="{% static 'images/eusnolia.jpg' %}" alt="Eusnolia con su cámara fotográfica" loading="eager" decoding="async">
-            <img class="exp-photo next" data-experience-next-photo alt="" aria-hidden="true" loading="eager" decoding="async">
-          </div>
-          <div class="exp-media-caption"><strong>Eusnolia</strong><span>Fotógrafa</span></div>
-          <div class="exp-camera" aria-hidden="true"><span class="exp-camera-body"><span class="exp-camera-lens"></span></span></div>
-        </div>
-
-        <div class="exp-copy" data-exp-copy>
-          {% for slide in experience_slides %}
-          <article class="experience-slide exp-slide{% if forloop.first %} is-active{% endif %}" data-experience-slide="{{ forloop.counter0 }}" data-experience-photo="{% if slide.photo %}{{ slide.photo.url }}{% endif %}" aria-labelledby="experience-title-{{ forloop.counter0 }}">
-            <div class="exp-copy-scroll">
-              <div class="exp-copy-inner">
-                <p class="experience-kicker">{{ slide.eyebrow }}</p>
-                <p class="experience-chapter">{{ slide.chapter_label }} <span>{{ forloop.counter|stringformat:"02d" }}</span></p>
-                {% if forloop.first %}<h1 id="experience-title-{{ forloop.counter0 }}">{{ slide.title }}</h1>{% else %}<h2 id="experience-title-{{ forloop.counter0 }}">{{ slide.title }}</h2>{% endif %}
-                <p class="experience-lead">{{ slide.body }}</p>
-                {% if slide.quote %}<blockquote class="experience-quote">«{{ slide.quote }}»</blockquote>{% endif %}
-                {% if slide.citation %}<p class="experience-citation">{{ slide.citation }}</p>{% endif %}
-                {% if experience_credentials and forloop.counter == 3 %}
-                  <div class="experience-credentials" aria-label="Certificaciones">
-                    {% for credential in experience_credentials %}
-                      <button class="experience-credential" type="button"{% if credential.photo %} data-preview="{{ credential.photo.url }}"{% endif %}>
-                        {% if credential.photo %}<img src="{{ credential.photo.url }}" alt="{{ credential.photo_alt|default:credential.title }}">{% endif %}
-                        <span><strong>{{ credential.title }}</strong><small>{{ credential.institution }} · {{ credential.year }}</small></span>
-                      </button>
-                    {% endfor %}
-                  </div>
-                {% endif %}
-              </div>
-            </div>
-            <div class="exp-read-status" aria-live="polite"><span class="exp-read-label">Sigue leyendo ↓</span><span class="exp-read-progress"><i></i></span></div>
-          </article>
-          {% endfor %}
-        </div>
-      </div>
-
-      <nav class="exp-controls" aria-label="Navegación de diapositivas">
-        <div class="exp-controls-left">
-          <div class="exp-counter"><b data-exp-current>01</b><span>/</span><span data-exp-total>05</span></div>
-          <div class="exp-progress-dots">
-            {% for slide in experience_slides %}<button type="button" data-exp-go="{{ forloop.counter0 }}"{% if forloop.first %} aria-current="step"{% endif %} aria-label="Ir a la diapositiva {{ forloop.counter }}"></button>{% endfor %}
+  {% if not request.GET.preview %}{% include 'catalog/social_links.html' %}{% endif %}
+  <main class="experience-deck" id="experience-deck">
+    <div hidden><a href="{% url 'experience' %}">Experiencia</a>{% for slide in experience_slides %}<section data-experience-slide="{{ forloop.counter0 }}"></section>{% endfor %}<span>APA 7.ª edición</span></div>
+    <canvas id="snow-canvas" aria-hidden="true"></canvas>
+    <div class="bg-vignette" aria-hidden="true"></div>
+    <section class="exp-stage" id="expStage" data-active="0" data-layout="media-left" data-fallback="{% static 'images/eusnolia.jpg' %}" aria-live="polite">
+      <header class="exp-header">
+        <div class="header-brand"><span>Eusnolia Fotografía</span><span class="dot" aria-hidden="true"></span><span class="sub">Historia &amp; Oficio</span></div>
+      </header>
+      <section class="exp-grid" aria-label="Presentación editorial Eusnolia Fotografía">
+        <div class="exp-media-layer" id="mediaLayer">
+          <div id="expScenesContainer"></div>
+          <div class="media-scrim" aria-hidden="true"></div>
+          <div class="media-inner-frame" aria-hidden="true"></div>
+          <div class="media-caption-tag" id="mediaCaptionTag">01 · Apertura</div>
+          <div class="media-watermark" aria-hidden="true"><strong>Eusnolia</strong><span>Fotógrafa</span></div>
+          <div class="media-camera-badge" aria-hidden="true">
+            <svg viewBox="0 0 64 52" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M18 11 L23 5 H41 L46 11 H54 C57.3 11 60 13.7 60 17 V41 C60 44.3 57.3 47 54 47 H10 C6.7 47 4 44.3 4 41 V17 C4 13.7 6.7 11 10 11 H18 Z" stroke="#d8b96f" stroke-width="2.2"/><circle cx="32" cy="29" r="11" stroke="#d8b96f" stroke-width="2.2"/><circle cx="32" cy="29" r="5" stroke="#f2ede1" stroke-opacity="0.55" stroke-width="1.4"/></svg>
           </div>
         </div>
-        <div class="exp-actions">
-          <button type="button" data-exp-prev aria-label="Diapositiva anterior">Anterior</button>
-          <button type="button" data-exp-next aria-label="Siguiente diapositiva">Siguiente</button>
-        </div>
-      </nav>
+        <div class="exp-copy-layer" id="expCopyLayer"></div>
+      </section>
+      <footer class="exp-footer-bar" aria-label="Progreso de la presentación">
+        <div class="exp-counter" id="expCounter">01 <span>/ 05</span></div>
+        <div class="exp-progress-segments" id="expSegments" role="tablist" aria-label="Capítulos"></div>
+        <div class="exp-footer-hint">Desliza en cualquier parte de la pantalla</div>
+      </footer>
     </section>
   </main>
+  {{ experiencia_data|json_script:"experiencia-data" }}
   <script>window.lucide?.createIcons();</script>
   <script src="{% static 'js/themes.js' %}?v=20261220-3"></script>
-  <script src="{% static 'js/experience.js' %}?v=20261220-8" defer></script>
+  <script src="{% static 'js/experience-morph.js' %}" defer></script>
   <script src="{% static 'js/admin-mobile-entry.js' %}?v=20261206-4"></script>
   <script src="{% static 'js/access-transition.js' %}?v=20261202-1" defer></script>
 </body>
