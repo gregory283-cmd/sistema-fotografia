@@ -14,7 +14,6 @@
       if (active) slide.setAttribute("aria-current", "step");
       else slide.removeAttribute("aria-current");
     });
-    deck.dataset.side = activeIndex === 1 || activeIndex === 3 ? "right" : "left";
     if (portrait) {
       const photo = slides[activeIndex]?.dataset.experiencePhoto;
       const nextSource = photo || portrait.dataset.defaultSrc;
