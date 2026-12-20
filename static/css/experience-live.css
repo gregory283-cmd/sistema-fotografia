@@ -41,19 +41,20 @@ body.experience-page .social-contact-links{z-index:30!important}
 @media(max-width:899px){.exp-stage{padding:14px16px56px}.exp-grid{grid-template-columns:1fr;grid-template-rows:36svh 56svh;gap:12px}.exp-media{grid-column:1!important;grid-row:1!important;transform:none!important}.exp-copy{grid-column:1!important;grid-row:2!important;transform:none!important}.exp-footer{height:48px;flex-basis:48px;padding-right:58px}.exp-grid-block{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.exp-media,.exp-copy,.exp-scene{transition:none!important}}
 
-/* Public full-width 30/70 Morph geometry */
-.exp-stage { padding: clamp(14px,2.2vh,24px) clamp(20px,2.5vw,44px) !important; }
-.exp-grid { position:relative; container-type:inline-size; --stage-gap:clamp(24px,2.8vw,52px); --img-w:calc((100cqi - var(--stage-gap)) * .30); --copy-w:calc((100cqi - var(--stage-gap)) * .70); }
-.exp-media-col,.exp-copy-col { position:absolute; top:0; bottom:0; left:0; height:100%; min-width:0; min-height:0; box-sizing:border-box; transition:transform 860ms cubic-bezier(.22,1,.36,1); will-change:transform; }
+/* Public full-width 30/70 layout: no grid or translate on columns */
+html, body.is-experiencia, body.is-experiencia .experience-deck { width:100%!important; max-width:none!important; margin:0!important; padding:0!important; box-sizing:border-box; }
+.exp-stage { position:relative; width:100%; max-width:none!important; height:100svh; margin:0!important; padding:clamp(14px,2vh,24px) clamp(20px,2.5vw,44px)!important; box-sizing:border-box; overflow:hidden; display:flex; flex-direction:column; }
+.exp-grid { display:block!important; position:relative!important; flex:1 1 auto; min-height:0; width:100%!important; max-width:none!important; margin:0!important; --stage-gap:clamp(24px,3vw,56px); --img-w:calc((100% - var(--stage-gap)) * .30); --copy-w:calc((100% - var(--stage-gap)) * .70); }
+.exp-media-col,.exp-copy-col { position:absolute!important; top:0!important; bottom:0!important; right:auto!important; grid-column:auto!important; grid-row:auto!important; margin:0!important; height:100%!important; min-width:0!important; min-height:0!important; transform:none!important; box-sizing:border-box!important; overflow:hidden; transition:left 820ms cubic-bezier(.22,1,.36,1),width 820ms cubic-bezier(.22,1,.36,1); }
 .exp-media-col { width:var(--img-w); }
 .exp-copy-col { width:var(--copy-w); }
-.exp-stage[data-layout="media-left"] .exp-media-col { transform:translate3d(0,0,0); }
-.exp-stage[data-layout="media-left"] .exp-copy-col { transform:translate3d(calc(var(--img-w) + var(--stage-gap)),0,0); }
-.exp-stage[data-layout="media-right"] .exp-copy-col { transform:translate3d(0,0,0); }
-.exp-stage[data-layout="media-right"] .exp-media-col { transform:translate3d(calc(var(--copy-w) + var(--stage-gap)),0,0); }
+.exp-stage[data-layout="media-left"] .exp-media-col { left:0; }
+.exp-stage[data-layout="media-left"] .exp-copy-col { left:calc(var(--img-w) + var(--stage-gap)); }
+.exp-stage[data-layout="media-right"] .exp-copy-col { left:0; }
+.exp-stage[data-layout="media-right"] .exp-media-col { left:calc(var(--copy-w) + var(--stage-gap)); }
 .exp-footer,.exp-segments,.exp-segment { position:relative; z-index:40; pointer-events:auto; }
 .exp-footer{width:100%;max-width:none!important;padding-right:clamp(64px,7vw,88px)}
 .exp-camera,.exp-media-scrim,.exp-media-caption,.bg-vignette,#snow-canvas,.seasonal-snowfall { pointer-events:none!important; }
 .exp-copy-scroll{max-width:72ch}
-@media(max-width:899px){.exp-media-col,.exp-copy-col{position:absolute}.exp-grid{grid-template-columns:1fr}.exp-media-col{width:100%;height:36svh}.exp-copy-col{top:38svh;width:100%;height:56svh}.exp-stage[data-layout] .exp-media-col,.exp-stage[data-layout] .exp-copy-col{transform:none!important}}
+@media(max-width:899px){.exp-media-col,.exp-copy-col{position:absolute!important}.exp-media-col{left:0!important;top:0!important;width:100%!important;height:36svh}.exp-copy-col{left:0!important;top:38svh!important;width:100%!important;height:56svh}.exp-stage[data-layout] .exp-media-col,.exp-stage[data-layout] .exp-copy-col{transition:none!important}}
 @media(prefers-reduced-motion:reduce){.exp-media-col,.exp-copy-col{transition-duration:1ms!important}}
