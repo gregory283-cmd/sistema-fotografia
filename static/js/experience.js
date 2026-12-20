@@ -11,7 +11,7 @@
   const nextButton = deck.querySelector("[data-exp-next]");
   const fallback = portrait?.dataset.defaultSrc || "";
   const pad = value => String(value).padStart(2, "0");
-  let activeIndex = 0;
+  let activeIndex = -1;
   let transitioning = false;
   let wheelAccumulator = 0;
   let wheelReset;
