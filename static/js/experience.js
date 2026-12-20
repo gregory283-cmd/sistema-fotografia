@@ -17,14 +17,41 @@
     if (portrait) {
       const photo = slides[activeIndex]?.dataset.experiencePhoto;
       portrait.src = photo || portrait.dataset.defaultSrc;
+      portrait.closest(".experience-portrait-frame")?.style.setProperty("--portrait-scale", "1");
     }
   }
+
+  let scrollFrame;
+  const updateScrollMotion = () => {
+    scrollFrame = null;
+    const viewportCenter = window.innerHeight * .52;
+    let nearest = slides[0];
+    let nearestDistance = Infinity;
+    slides.forEach(slide => {
+      const rect = slide.getBoundingClientRect();
+      const distance = Math.abs(rect.top + rect.height * .5 - viewportCenter);
+      if (distance < nearestDistance) {
+        nearestDistance = distance;
+        nearest = slide;
+      }
+    });
+    const index = slides.indexOf(nearest);
+    setActiveSlide(index);
+    const rect = nearest.getBoundingClientRect();
+    const progress = Math.max(-1, Math.min(1, (viewportCenter - (rect.top + rect.height * .5)) / Math.max(rect.height, 1)));
+    deck.style.setProperty("--scroll-progress", progress.toFixed(3));
+    const copy = nearest.querySelector(".experience-slide-copy");
+    if (copy) copy.style.transform = `translateY(${(progress * 10).toFixed(1)}px)`;
+  };
 
   const observer = new IntersectionObserver(entries => {
     const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
     if (visible) setActiveSlide(Number(visible.target.dataset.experienceSlide));
   }, { threshold: [0.35, 0.55, 0.75], rootMargin: "-12% 0px -12% 0px" });
   slides.forEach(slide => observer.observe(slide));
+  window.addEventListener("scroll", () => {
+    if (!scrollFrame) scrollFrame = requestAnimationFrame(updateScrollMotion);
+  }, { passive: true });
 
   const preview = document.createElement("img");
   preview.className = "experience-certificate-preview";
@@ -57,6 +84,20 @@
       });
     }, { passive: true });
   }
+
+  const topbar = document.querySelector("body.experience-page .topbar");
+  let lastScrollY = window.scrollY;
+  const updateTopbar = event => {
+    if (!topbar) return;
+    const y = window.scrollY;
+    const nearTop = y < 110;
+    const movingUp = y < lastScrollY - 2;
+    const pointerNearTop = event?.clientY !== undefined && event.clientY < 90;
+    topbar.classList.toggle("is-revealed", nearTop || movingUp || pointerNearTop);
+    lastScrollY = y;
+  };
+  window.addEventListener("pointermove", updateTopbar, { passive: true });
+  window.addEventListener("scroll", () => updateTopbar(), { passive: true });
 
   setActiveSlide(0);
 })();
