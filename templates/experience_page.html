@@ -23,6 +23,7 @@
   <link rel="stylesheet" href="{% static 'css/experience-live.css' %}?v=20261220-live">
 </head>
 <body class="experience-page is-experiencia">
+  <div id="experience-entry-curtain" class="experience-entry-curtain" aria-hidden="true"></div>
   <div class="seasonal-snowfall" aria-hidden="true"></div>
   {% if not request.GET.preview %}{% include 'catalog/social_links.html' %}{% endif %}
   <main class="experience-deck" id="experience-deck">

@@ -1,4 +1,14 @@
 (() => {
+  let fromIntro = false;
+  try { fromIntro = sessionStorage.getItem('exp_from_intro') === '1'; if (fromIntro) sessionStorage.removeItem('exp_from_intro'); } catch (_) {}
+  if (fromIntro) {
+    document.documentElement.classList.add('is-exp-entry');
+    const deck = document.getElementById('experience-deck');
+    const curtain = document.getElementById('experience-entry-curtain');
+    curtain?.classList.add('is-active');
+    requestAnimationFrame(() => deck?.classList.add('exp-entry-ready'));
+    window.setTimeout(() => { curtain?.classList.add('is-leaving'); curtain?.classList.remove('is-active'); document.documentElement.classList.remove('is-exp-entry'); window.setTimeout(() => { curtain?.remove(); deck?.classList.remove('exp-entry-ready'); }, 620); }, 260);
+  }
   const stage = document.getElementById("expStage") || document.querySelector(".exp-stage");
   const dataNode = document.getElementById("experiencia-data");
   if (!stage || !dataNode) { console.error("[Experiencia] Falta escenario o datos JSON"); return; }

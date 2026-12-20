@@ -13,7 +13,7 @@
     </div>
     <a href="{% url 'portfolio' %}"><i data-lucide="images" aria-hidden="true"></i><span>Portafolio</span><i data-lucide="arrow-up-right" aria-hidden="true"></i></a>
     <a href="{% url 'booking' %}#booking"><i data-lucide="calendar-days" aria-hidden="true"></i><span>Reservar experiencia</span><i data-lucide="arrow-up-right" aria-hidden="true"></i></a>
-    <a href="{% url 'experience' %}"><i data-lucide="sparkles" aria-hidden="true"></i><span>Experiencia</span><i data-lucide="arrow-up-right" aria-hidden="true"></i></a>
+    <a href="{% url 'experience' %}" data-experience-intro><i data-lucide="sparkles" aria-hidden="true"></i><span>Experiencia</span><i data-lucide="arrow-up-right" aria-hidden="true"></i></a>
   </nav>
   <div class="top-actions">
     <button class="theme-toggle" type="button" data-theme-toggle aria-label="Cambiar tema" title="Cambiar tema"><i data-lucide="sun"></i></button>
@@ -31,3 +31,5 @@
 </header>
 {% if has_admin_access %}{% include 'catalog/site_switch.html' with switch_to_admin=True %}{% endif %}
 {% include 'catalog/access_transition.html' %}
+<script type="application/json" data-experience-intro-source>{% static 'images/historia.mp4' %}</script>
+<script src="{% static 'js/experience-navigation-intro.js' %}" defer></script>
