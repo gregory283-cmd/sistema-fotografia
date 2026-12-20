@@ -1,9 +1,10 @@
-:root{--exp-gap:clamp(28px,3.5vw,64px);--exp-ease:cubic-bezier(.22,1,.36,1)}
+body.experience-page{--exp-max-width:none;--exp-pad-x:clamp(24px,3vw,56px);--exp-pad-y:clamp(16px,2.4vh,28px);--stage-gap:clamp(32px,4vw,72px);--exp-gap:var(--stage-gap);--exp-ease:cubic-bezier(.22,1,.36,1);/* probar luego:1440px o 1200px */}
 html,body.experience-page{width:100%;height:100%;margin:0;padding:0;overflow:hidden!important}
 body.experience-page{background:#0a1712;color:#f2ede1;font-family:"DM Sans",sans-serif}
+.exp-header{height:32px;flex:0 0 32px;display:flex;align-items:center;width:100%;max-width:var(--exp-max-width);margin-inline:auto}.header-brand{display:flex;align-items:center;gap:10px;font-size:.72rem;letter-spacing:.16em;text-transform:uppercase}.header-brand .header-dot{color:#d8b96f;font-weight:400}.header-brand .sub{color:#b7c4bc}
 body.experience-page .experience-deck{position:fixed;inset:0;width:100vw;height:100svh;overflow:hidden}
-.exp-stage{position:relative;width:100%;max-width:none!important;height:100svh;margin:0;padding:clamp(16px,2.5vh,28px) clamp(24px,3vw,56px);box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;z-index:3}
-.exp-grid{flex:1;min-height:0;width:100%;max-width:none!important;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--exp-gap);align-items:stretch}
+.exp-stage{position:relative;width:100%;max-width:var(--exp-max-width)!important;height:100svh;margin-inline:auto;padding:var(--exp-pad-y) var(--exp-pad-x);box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;z-index:3}
+.exp-grid{flex:1;min-height:0;width:100%;max-width:var(--exp-max-width);margin-inline:auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--exp-gap);align-items:stretch}
 .exp-media,.exp-copy{grid-row:1;min-width:0;min-height:0;width:100%;height:100%;max-width:100%;box-sizing:border-box;overflow:hidden;transition:transform 900ms var(--exp-ease);will-change:transform}
 .exp-media{grid-column:1;position:relative;border-radius:6px;background:#071510}
 .exp-copy{grid-column:2;position:relative}
@@ -23,7 +24,7 @@ body.experience-page .experience-deck{position:fixed;inset:0;width:100vw;height:
 .exp-copy-scroll{width:100%;height:100%;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;padding-right:18px;scrollbar-width:thin;scrollbar-color:rgba(216,185,111,.55) transparent}
 .exp-copy-scroll::-webkit-scrollbar{width:5px}.exp-copy-scroll::-webkit-scrollbar-thumb{background:rgba(216,185,111,.55);border-radius:8px}
 .exp-copy-inner{min-height:100%;display:flex;flex-direction:column;padding-block:clamp(16px,3vh,36px)}
-.exp-copy-content{margin-block:auto;width:100%;max-width:68ch;overflow-wrap:break-word}
+.exp-copy-content{margin-block:auto;width:100%;max-width:72ch;overflow-wrap:break-word}
 .exp-kicker{color:#d8b96f;font-size:.72rem;font-weight:700;letter-spacing:.18em;text-transform:uppercase}
 .exp-chapter-row{display:flex;align-items:center;justify-content:space-between;gap:16px;color:#b7c4bc;font-size:.68rem;letter-spacing:.18em;text-transform:uppercase}
 .exp-slide-title{margin:12px 0 22px;font:400 clamp(2.2rem,3.9vw,4.4rem)/.98 "Cormorant Garamond",serif;overflow-wrap:break-word}
@@ -32,7 +33,7 @@ body.experience-page .experience-deck{position:fixed;inset:0;width:100vw;height:
 .exp-grid-block{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.exp-grid-card{padding:14px;border:1px solid rgba(216,185,111,.18);border-radius:8px;background:rgba(16,35,27,.62)}
 .exp-read-status{position:absolute;left:0;right:18px;bottom:0;display:none;padding:20px0 8px;background:linear-gradient(transparent,#0a1712 72%);color:#d8b96f;font-size:.68rem;letter-spacing:.12em;text-transform:uppercase}
 .exp-slide-copy.has-overflow .exp-read-status{display:block}.exp-slide-copy.read-end .exp-read-status{color:#b7c4bc}
-.exp-footer{height:58px;flex:0 0 58px;width:100%;max-width:none;display:flex;align-items:center;justify-content:space-between;padding-right:clamp(64px,7vw,88px)}
+.exp-footer{height:58px;flex:0 0 58px;width:100%;max-width:var(--exp-max-width);margin-inline:auto;display:flex;align-items:center;justify-content:space-between;padding-right:clamp(64px,7vw,88px)}
 .exp-counter{display:flex;gap:5px;font-size:.76rem;letter-spacing:.18em;color:#d8b96f}.exp-counter span{color:#b7c4bc}
 .exp-segments{display:flex;gap:9px}.exp-segment{width:22px;height:3px;padding:0;border:0;background:rgba(242,237,225,.22)}.exp-segment.is-active{background:#d8b96f}
 body.experience-page .social-contact-links{z-index:30!important}

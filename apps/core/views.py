@@ -292,6 +292,56 @@ def portfolio(request):
     return render(request, "portfolio_page.html", context)
 
 
+USE_EXPERIENCIa_DEMO = True
+
+EXPERIENCIa_DEMO_CHAPTERS = [
+    {"id":"demo-exp-1","number":"01","chapter_label":"APERTURA","kicker":"Eusnolia · Fotografía","title":"Una vida contada con luz","subtitle":"","image_url":"","image_alt":"Eusnolia, fotógrafa","object_position":"50% 15%","caption_title":"Eusnolia","caption_subtitle":"Fotógrafa","blocks":[{"type":"paragraph","lead":True,"text":"Una breve presentación para descubrir a la persona detrás de la cámara y la forma en que transforma instantes en recuerdos."}]},
+    {"id":"demo-exp-2","number":"02","chapter_label":"CAPÍTULO I · EL COMIENZO","kicker":"PRIMERA MIRADA","title":"Todo empezó con una mirada","subtitle":"","image_url":"","image_alt":"Eusnolia, fotógrafa","object_position":"50% 15%","caption_title":"Eusnolia","caption_subtitle":"Fotógrafa","blocks":[
+        {"type":"paragraph","text":"[Texto de muestra editable] La fotografía llegó como una conversación silenciosa con la luz: primero fue curiosidad, después fue método y finalmente se convirtió en una forma de preservar lo que parecía cotidiano."},
+        {"type":"paragraph","text":"En aquellas primeras jornadas, Eusnolia aprendió a observar antes de encuadrar. Las sombras, el clima y el ritmo de las personas ofrecían más información que cualquier ajuste automático de cámara."},
+        {"type":"paragraph","text":"Cada error aportó una pregunta nueva. ¿Qué gesto debía quedarse fuera de plano? ¿Qué luz hacía aparecer la textura de una mirada? ¿Cuándo una imagen estaba completa y cuándo todavía necesitaba silencio?"},
+        {"type":"paragraph","text":"Con el tiempo, el estudio se volvió un lugar de escucha. La técnica dejó de ser el centro y comenzó a sostener una experiencia más humana: preparar, acompañar y permitir que la persona se reconociera frente al lente."},
+        {"type":"paragraph","text":"Los primeros retratos no buscaban perfección. Buscaban verdad. Esa intención, sencilla y exigente al mismo tiempo, terminó definiendo una estética basada en piel natural, luz honesta y gestos espontáneos."},
+        {"type":"paragraph","text":"Ese archivo inicial también enseñó la paciencia necesaria para esperar. A veces la fotografía decisiva ocurre después de la pose, cuando alguien respira, ríe o vuelve a ser ella misma."},
+        {"type":"quote","text":"Una cámara ayuda a ver, pero escuchar es lo que permite reconocer qué merece quedar registrado.","cite":"Eusnolia · notas de archivo"},
+        {"type":"timeline_item","year":"2016","title":"Primer archivo consciente","text":"Primeras sesiones personales y estudio sistemático de luz natural."},
+        {"type":"timeline_item","year":"2018","title":"Mirada editorial","text":"Composición, secuencia narrativa y selección cuidadosa de retratos."},
+        {"type":"timeline_item","year":"2021","title":"Encuentros y proyectos","text":"Trabajo con familias, parejas y equipos creativos en locaciones diversas."},
+        {"type":"timeline_item","year":"2024","title":"Estética propia","text":"Una práctica centrada en memoria, cercanía y dirección natural."},
+        {"type":"highlight_grid","items":[{"value":"Luz natural","label":"Sello visual","detail":"Tonos fieles y atmósferas serenas."},{"value":"Paciencia","label":"Método","detail":"Observar antes de encuadrar."},{"value":"Memoria","label":"Propósito","detail":"Imágenes hechas para perdurar."},{"value":"Cercanía","label":"Dirección","detail":"Acompañamiento sin poses rígidas."}]}
+    ]},
+    {"id":"demo-exp-3","number":"03","chapter_label":"CAPÍTULO II · APRENDIZAJE","kicker":"FORMACIÓN Y OFICIO","title":"Aprender a mirar mejor","subtitle":"","image_url":"","image_alt":"Eusnolia, fotógrafa","object_position":"50% 15%","caption_title":"Eusnolia","caption_subtitle":"Fotógrafa","blocks":[
+        {"type":"paragraph","text":"[Texto de muestra editable] La formación continúa combinando teoría, práctica y observación. Cada taller aporta herramientas, pero es el ejercicio repetido frente a situaciones reales el que transforma esas herramientas en criterio."},
+        {"type":"paragraph","text":"La iluminación exige leer direcciones, contrastes y reflejos. Una ventana puede ser suave o dramática según la hora, la distancia y los elementos que rodean al retratado."},
+        {"type":"paragraph","text":"La dirección fotográfica busca hacer visible lo natural. Una indicación pequeña puede cambiar la postura completa sin convertir el encuentro en una sesión rígida."},
+        {"type":"checklist","title":"Formación y práctica","items":["Fundamentos de luz natural","Composición y encuadre","Dirección cercana","Edición cromática","Selección editorial","Archivo e impresión"]},
+        {"type":"quote","text":"Dominar la cámara permite olvidarse de ella y prestar atención completa a la persona.","cite":"Cuaderno de estudio"},
+        {"type":"timeline_item","year":"Formación","title":"Talleres de retrato","text":"Práctica de luz de ventana, exteriores y hora dorada."},
+        {"type":"timeline_item","year":"Mentoría","title":"Narrativa visual","text":"Construcción de secuencias y coherencia editorial."}
+    ]},
+    {"id":"demo-exp-4","number":"04","chapter_label":"CAPÍTULO III · LA EXPERIENCIA","kicker":"DEL ENCUENTRO A LA IMAGEN","title":"Una sesión también es una historia","subtitle":"","image_url":"","image_alt":"Eusnolia, fotógrafa","object_position":"50% 15%","caption_title":"Eusnolia","caption_subtitle":"Fotógrafa","blocks":[
+        {"type":"paragraph","text":"[Texto de muestra editable] Una sesión comienza mucho antes de pulsar el obturador. La conversación previa permite entender qué se quiere recordar, qué atmósfera buscar y qué detalles hacen única la historia."},
+        {"type":"paragraph","text":"En el primer tramo, se define el ritmo del encuentro: vestuario, locación, horario y propósito emocional. Esta preparación reduce incertidumbre y deja espacio para la espontaneidad."},
+        {"type":"paragraph","text":"Durante la sesión, la dirección se adapta a cada persona. Algunas necesitan indicaciones concretas y otras prefieren sugerencias mínimas. El objetivo siempre es facilitar gestos auténticos."},
+        {"type":"paragraph","text":"La observación continúa entre tomas: manos, miradas, sombras y pausas suelen aportar imágenes tan importantes como las poses principales."},
+        {"type":"paragraph","text":"Después del encuentro, la selección y el revelado buscan una narrativa completa, no una acumulación de fotografías similares. Se cuidan color, consistencia y posibilidad de impresión."},
+        {"type":"highlight_grid","items":[{"value":"1 · Conversación","label":"Preparación","detail":"Objetivos, estilo y contexto."},{"value":"2 · Luz","label":"Encuentro","detail":"Locación y atmósfera."},{"value":"3 · Dirección","label":"Sesión","detail":"Gestos naturales y cercanos."},{"value":"4 · Entrega","label":"Memoria","detail":"Selección y archivo."}]},
+        {"type":"checklist","title":"Recomendaciones previas","items":["Llegar con tiempo","Preparar vestuario","Revisar locación","Compartir referencias","Descansar antes","Priorizar comodidad","Confirmar horarios"]},
+        {"type":"quote","text":"Las mejores fotografías muchas veces aparecen un segundo después de la pose.","cite":"Eusnolia · experiencia de sesión"}
+    ]},
+    {"id":"demo-exp-5","number":"05","chapter_label":"CIERRE · FUENTES Y MEMORIA","kicker":"REFERENCIAS","title":"Una historia con fuentes claras","subtitle":"","image_url":"","image_alt":"Eusnolia, fotógrafa","object_position":"50% 15%","caption_title":"Eusnolia","caption_subtitle":"Fotógrafa","blocks":[
+        {"type":"paragraph","text":"[Texto de muestra editable] Este cierre reúne referencias genéricas utilizadas para probar la composición editorial. Deben reemplazarse por fuentes reales antes de una publicación definitiva."},
+        {"type":"paragraph","text":"El registro de procedencias permite distinguir entre formación propia, ideas de autores y contenido institucional sin presentar como verificable aquello que todavía requiere comprobación."},
+        {"type":"reference_apa","text":"[Ejemplo editable] Barthes, R. (1980). La cámara lúcida. Editorial de ejemplo."},
+        {"type":"reference_apa","text":"[Ejemplo editable] Sontag, S. (1977). Sobre la fotografía. Editorial de ejemplo."},
+        {"type":"reference_apa","text":"[Ejemplo editable] Berger, J. (1972). Modos de ver. Editorial de ejemplo."},
+        {"type":"reference_apa","text":"[Ejemplo editable] Archivo Eusnolia Fotografía. (2026). Cuaderno creativo. Colección privada."},
+        {"type":"reference_apa","text":"[Ejemplo editable] Instituto de Fotografía. (2024). Luz y retrato. Publicación institucional."},
+        {"type":"reference_apa","text":"[Ejemplo editable] Asociación Editorial. (2023). Manual de narrativa visual. Editorial de ejemplo."}
+    ]}
+]
+
+
 def _ensure_experience_slides():
     defaults = [
         (0, "Eusnolia · Fotografía", "APERTURA", "Una vida contada con luz", "Una presentación para descubrir a la persona detrás de la cámara: sus comienzos, lo que ha aprendido y la forma en que transforma instantes en recuerdos."),
@@ -342,6 +392,8 @@ def experience(request):
             "caption_subtitle": "Fotógrafa",
             "blocks": blocks,
         })
+    if USE_EXPERIENCIa_DEMO:
+        chapters = EXPERIENCIa_DEMO_CHAPTERS
     experiencia_data = {"chapters": chapters}
     client = None
     if request.user.is_authenticated:
