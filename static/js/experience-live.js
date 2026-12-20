@@ -56,10 +56,14 @@
   const segmentEls = [...segments.querySelectorAll(".exp-segment")];
   let active = 0;
   let transitioning = false;
+  let transitionTimer = null;
   let edgeAmount = 0;
   let edgeDirection = 0;
   let edgeTimer;
   let wheelReset;
+  let edgeLockUntil = 0;
+  let targetScrollTop = 0;
+  let scrollRaf = null;
   let touchStartY = null;
 
   function scroller() { return slides[active]?.querySelector(".exp-copy-scroll"); }
@@ -72,17 +76,25 @@
     const atBottom = el.scrollTop >= max - 4;
     status.textContent = max > 4 ? (atBottom ? (index === chapters.length - 1 ? "Fin de la presentación" : "Desliza otra vez para continuar →") : "Sigue leyendo ↓") : "";
   }
-  function goTo(index) {
-    if (transitioning || index < 0 || index >= chapters.length || index === active) return;
+  function goToSlide(index, options = {}) {
+    const force = Boolean(options.force);
+    const nextIndex = Math.max(0, Math.min(chapters.length - 1, Number(index)));
+    if (!force && transitioning) return;
+    if (nextIndex === active && !force) return;
+    if (transitionTimer) clearTimeout(transitionTimer);
     transitioning = true;
-    const direction = index > active ? 1 : -1;
-    active = index;
-    stage.dataset.layout = active % 2 === 0 ? "left" : "right";
+    const direction = nextIndex > active ? 1 : -1;
+    active = nextIndex;
+    stage.dataset.layout = active % 2 === 0 ? "media-left" : "media-right";
     slides.forEach((slide,i) => slide.classList.toggle("is-active",i===active));
     sceneEls.forEach((scene,i) => scene.classList.toggle("is-active",i===active));
     segmentEls.forEach((segment,i) => segment.classList.toggle("is-active",i===active));
     const el = scroller();
-    if (el) el.scrollTop = direction < 0 && el.scrollHeight > el.clientHeight + 4 ? el.scrollHeight : 0;
+    if (el) {
+      const max = Math.max(0, el.scrollHeight - el.clientHeight);
+      targetScrollTop = direction < 0 && max > 6 ? max : 0;
+      el.scrollTop = targetScrollTop;
+    }
     if (current) current.textContent = pad(active + 1);
     const caption = stage.querySelector(".exp-media-caption span");
     if (caption) {
@@ -90,8 +102,13 @@
       const kicker = chapter.kicker || "";
       caption.textContent = kicker ? `${chapter.number || pad(active + 1)} · ${kicker}` : "Fotógrafa";
     }
-    setTimeout(() => { transitioning=false; edgeAmount=0; },1010);
+    edgeAmount = 0;
+    edgeLockUntil = 0;
+    console.info("[Experiencia] goToSlide ->", active, { maxScroll: el ? Math.max(0, el.scrollHeight - el.clientHeight) : 0, force });
+    transitionTimer = setTimeout(() => { transitioning = false; transitionTimer = null; }, 880);
   }
+  const goTo = index => goToSlide(index);
+
   slides.forEach((slide,index) => { slide.querySelector(".exp-copy-scroll")?.addEventListener("scroll",()=>updateStatus(index),{passive:true}); updateStatus(index); });
 
   window.addEventListener("wheel", event => {
@@ -100,26 +117,39 @@
     if (Math.abs(dy) < 1) return;
     const el = scroller();
     const max = Math.max(0, el.scrollHeight - el.clientHeight);
-    const canScroll = max > 4;
+    const target = typeof targetScrollTop === "number" ? targetScrollTop : el.scrollTop;
+    const atTop = el.scrollTop <= 6 && target <= 6;
+    const atBottom = max <= 2 || (el.scrollTop >= max - 6 && target >= max - 6);
     const down = dy > 0;
-    const atTop = el.scrollTop <= 2;
-    const atBottom = el.scrollTop >= max - 2;
-    if (canScroll && ((down && !atBottom) || (!down && !atTop))) {
-      el.scrollTop = Math.min(max,Math.max(0,el.scrollTop + dy));
-      edgeAmount=0;
+
+    if (max > 6 && ((down && !atBottom) || (!down && !atTop))) {
+      targetScrollTop = Math.min(max, Math.max(0, target + dy));
+      if (!scrollRaf) scrollRaf = requestAnimationFrame(function lerp() {
+        const diff = targetScrollTop - el.scrollTop;
+        el.scrollTop += diff * .28;
+        if (Math.abs(diff) > .5) scrollRaf = requestAnimationFrame(lerp);
+        else { el.scrollTop = targetScrollTop; scrollRaf = null; }
+      });
+      edgeAmount = 0;
       updateStatus(active);
       event.preventDefault();
       return;
     }
+
     event.preventDefault();
     const dir = down ? 1 : -1;
-    if (!canScroll && Math.abs(dy) >= 24) { goTo(active+dir); return; }
+    if (max <= 2 && Math.abs(dy) >= 30) { goToSlide(active + dir); return; }
     if ((dir > 0 && active === chapters.length-1)||(dir < 0 && active===0)) return;
-    if (edgeDirection !== dir) { edgeDirection=dir; edgeAmount=0; }
+    if (performance.now() < edgeLockUntil) return;
+    if (edgeDirection !== dir) { edgeDirection = dir; edgeAmount = 0; }
     edgeAmount += Math.abs(dy);
     clearTimeout(edgeTimer); clearTimeout(wheelReset);
-    wheelReset=setTimeout(()=>{edgeAmount=0},220);
-    edgeTimer=setTimeout(()=>{if(edgeAmount>=100) goTo(active+dir)},450);
+    wheelReset = setTimeout(() => { edgeAmount = 0; }, 450);
+    if (edgeAmount >= 45) {
+      edgeLockUntil = performance.now() + 260;
+      goToSlide(active + dir);
+      edgeAmount = 0;
+    }
   },{passive:false});
 
   window.addEventListener("keydown", event => {
@@ -135,7 +165,7 @@
   });
   deck.addEventListener("touchstart",event=>{touchStartY=event.touches[0]?.clientY??null},{passive:true});
   deck.addEventListener("touchend",event=>{if(touchStartY===null)return;const delta=touchStartY-(event.changedTouches[0]?.clientY??touchStartY);touchStartY=null;if(Math.abs(delta)<48)return;const el=scroller();const max=Math.max(0,el.scrollHeight-el.clientHeight);if(delta>0&&(max<=4||el.scrollTop>=max-4))goTo(active+1);if(delta<0&&(max<=4||el.scrollTop<=4))goTo(active-1)}, {passive:true});
-  segmentEls.forEach(segment=>segment.addEventListener("click",()=>goTo(Number(segment.dataset.target))));
+  segmentEls.forEach(segment=>segment.addEventListener("click",()=>goToSlide(Number(segment.dataset.target), { force:true }));
 
   const canvas = document.getElementById("snow-canvas");
   if (canvas) { const ctx=canvas.getContext("2d"); let flakes=[]; const resize=()=>{canvas.width=innerWidth*Math.min(devicePixelRatio||1,2);canvas.height=innerHeight*Math.min(devicePixelRatio||1,2);ctx.setTransform(Math.min(devicePixelRatio||1,2),0,0,Math.min(devicePixelRatio||1,2),0,0);flakes=Array.from({length:32},()=>({x:Math.random()*innerWidth,y:Math.random()*innerHeight,r:3+Math.random()*8,v:.12+Math.random()*.28,o:.08+Math.random()*.16}))}; const draw=()=>{ctx.clearRect(0,0,innerWidth,innerHeight);flakes.forEach(p=>{ctx.strokeStyle=`rgba(242,237,225,${p.o})`;ctx.beginPath();ctx.moveTo(p.x-p.r,p.y);ctx.lineTo(p.x+p.r,p.y);ctx.moveTo(p.x,p.y-p.r);ctx.lineTo(p.x,p.y+p.r);ctx.stroke();p.y+=p.v;if(p.y>innerHeight)p.y=-10});requestAnimationFrame(draw)}; resize(); addEventListener("resize",resize); draw(); }
