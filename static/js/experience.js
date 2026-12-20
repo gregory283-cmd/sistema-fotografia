@@ -3,55 +3,169 @@
   if (!deck) return;
 
   const slides = [...deck.querySelectorAll("[data-experience-slide]")];
+  const dots = [...deck.querySelectorAll("[data-experience-go-to]")];
+  const currentLabel = deck.querySelector("[data-experience-current]");
+  const totalLabel = deck.querySelector("[data-experience-total]");
   const portrait = deck.querySelector("[data-experience-portrait]");
+  const nextPortrait = deck.querySelector("[data-experience-next-photo]");
+  const prevButton = deck.querySelector("[data-experience-prev]");
+  const nextButton = deck.querySelector("[data-experience-next]");
+  const fallback = portrait?.dataset.defaultSrc || "";
+  let activeIndex = 0;
+  let isTransitioning = false;
+  let wheelAccumulator = 0;
+  let wheelResetTimer;
+  let touchStartY = null;
 
-  function setActiveSlide(index) {
-    const activeIndex = Math.max(0, Math.min(index, slides.length - 1));
-    deck.dataset.activeSlide = String(activeIndex);
-    slides.forEach((slide, slideIndex) => {
-      const active = slideIndex === activeIndex;
-      slide.classList.toggle("is-active", active);
-      if (active) slide.setAttribute("aria-current", "step");
-      else slide.removeAttribute("aria-current");
-    });
-    if (portrait) {
-      const photo = slides[activeIndex]?.dataset.experiencePhoto;
-      const nextSource = photo || portrait.dataset.defaultSrc;
-      if (portrait.getAttribute("src") !== nextSource) {
-        portrait.style.opacity = "0";
-        window.setTimeout(() => {
-          portrait.src = nextSource;
-          portrait.style.opacity = "1";
-        }, 180);
-      }
-    }
+  const pad = value => String(value + 1).padStart(2, "0");
+
+  function updateReadHint(slide) {
+    const scroller = slide.querySelector(".experience-slide-scroll");
+    if (!scroller) return;
+    const overflow = scroller.scrollHeight > scroller.clientHeight + 2;
+    slide.classList.toggle("has-overflow", overflow);
+    slide.classList.toggle("read-end", !overflow || scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2);
   }
 
-  let scrollFrame;
-  const updateScrollMotion = () => {
-    scrollFrame = null;
-    const viewportCenter = window.innerHeight * .52;
-    let nearest = slides[0];
-    let nearestDistance = Infinity;
-    slides.forEach(slide => {
-      const rect = slide.getBoundingClientRect();
-      const distance = Math.abs(rect.top + rect.height * .5 - viewportCenter);
-      if (distance < nearestDistance) {
-        nearestDistance = distance;
-        nearest = slide;
-      }
-    });
-    setActiveSlide(slides.indexOf(nearest));
-  };
+  function setPhoto(source) {
+    if (!portrait || !nextPortrait) return;
+    const nextSource = source || fallback;
+    if (portrait.getAttribute("src") === nextSource) return;
+    nextPortrait.src = nextSource;
+    nextPortrait.onload = () => {
+      nextPortrait.classList.add("is-visible");
+      portrait.classList.add("is-fading");
+      window.setTimeout(() => {
+        portrait.src = nextSource;
+        portrait.classList.remove("is-fading");
+        nextPortrait.classList.remove("is-visible");
+        nextPortrait.removeAttribute("src");
+      }, 420);
+    };
+  }
 
-  const observer = new IntersectionObserver(entries => {
-    const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-    if (visible) setActiveSlide(Number(visible.target.dataset.experienceSlide));
-  }, { threshold: [0.35, 0.55, 0.75], rootMargin: "-12% 0px -12% 0px" });
-  slides.forEach(slide => observer.observe(slide));
-  window.addEventListener("scroll", () => {
-    if (!scrollFrame) scrollFrame = requestAnimationFrame(updateScrollMotion);
-  }, { passive: true });
+  function setActiveSlide(index, direction = 0) {
+    if (!slides.length || isTransitioning && index !== activeIndex) return;
+    const nextIndex = Math.max(0, Math.min(index, slides.length - 1));
+    if (nextIndex === activeIndex && deck.dataset.activeSlide === String(nextIndex)) return;
+    isTransitioning = true;
+    const previousIndex = activeIndex;
+    activeIndex = nextIndex;
+    deck.dataset.activeSlide = String(activeIndex);
+    deck.dataset.slideIndex = String(activeIndex);
+    deck.dataset.layout = activeIndex % 2 === 0 ? "left" : "right";
+
+    slides.forEach((slide, slideIndex) => {
+      slide.classList.toggle("is-active", slideIndex === activeIndex);
+      slide.classList.toggle("is-prev", slideIndex < activeIndex);
+      slide.classList.toggle("is-next", slideIndex > activeIndex);
+      if (slideIndex === activeIndex) slide.setAttribute("aria-current", "step");
+      else slide.removeAttribute("aria-current");
+      updateReadHint(slide);
+    });
+    dots.forEach((dot, dotIndex) => {
+      if (dotIndex === activeIndex) dot.setAttribute("aria-current", "step");
+      else dot.removeAttribute("aria-current");
+    });
+    if (currentLabel) currentLabel.textContent = pad(activeIndex);
+    if (totalLabel) totalLabel.textContent = pad(slides.length - 1).replace(/^0/, String(slides.length).padStart(2, "0"));
+    if (prevButton) prevButton.disabled = activeIndex === 0;
+    if (nextButton) nextButton.disabled = activeIndex === slides.length - 1;
+
+    const activeSlide = slides[activeIndex];
+    const scroller = activeSlide?.querySelector(".experience-slide-scroll");
+    if (scroller) scroller.scrollTop = direction < 0 && scroller.scrollHeight > scroller.clientHeight ? scroller.scrollHeight : 0;
+    setPhoto(activeSlide?.dataset.experiencePhoto);
+    window.setTimeout(() => {
+      isTransitioning = false;
+      wheelAccumulator = 0;
+    }, 900);
+  }
+
+  function goSlide(index, direction = index >= activeIndex ? 1 : -1) {
+    if (isTransitioning) return;
+    setActiveSlide(index, direction);
+  }
+
+  slides.forEach(slide => {
+    const scroller = slide.querySelector(".experience-slide-scroll");
+    scroller?.addEventListener("scroll", () => updateReadHint(slide), { passive: true });
+  });
+
+  function activeScroller() { return slides[activeIndex]?.querySelector(".experience-slide-scroll"); }
+  function canScrollInside(direction) {
+    const scroller = activeScroller();
+    if (!scroller) return false;
+    const overflow = scroller.scrollHeight > scroller.clientHeight + 2;
+    if (!overflow) return false;
+    if (direction > 0) return scroller.scrollTop + scroller.clientHeight < scroller.scrollHeight - 2;
+    return scroller.scrollTop > 2;
+  }
+
+  deck.addEventListener("wheel", event => {
+    event.preventDefault();
+    if (isTransitioning) return;
+    const direction = event.deltaY > 0 ? 1 : -1;
+    const scroller = activeScroller();
+    if (scroller && scroller.scrollHeight > scroller.clientHeight + 2) {
+      if (direction > 0 && scroller.scrollTop + scroller.clientHeight < scroller.scrollHeight - 2) {
+        scroller.scrollTop += event.deltaY;
+        wheelAccumulator = 0;
+        return;
+      }
+      if (direction < 0 && scroller.scrollTop > 2) {
+        scroller.scrollTop += event.deltaY;
+        wheelAccumulator = 0;
+        return;
+      }
+    }
+    wheelAccumulator += direction * Math.abs(event.deltaY);
+    window.clearTimeout(wheelResetTimer);
+    wheelResetTimer = window.setTimeout(() => { wheelAccumulator = 0; }, 220);
+    if (Math.abs(wheelAccumulator) < 55) return;
+    if (direction > 0 && activeIndex < slides.length - 1) goSlide(activeIndex + 1, 1);
+    if (direction < 0 && activeIndex > 0) goSlide(activeIndex - 1, -1);
+    wheelAccumulator = 0;
+  }, { passive:false });
+
+  window.addEventListener("keydown", event => {
+    if (["ArrowDown","PageDown","ArrowUp","PageUp","Home","End"].indexOf(event.key) === -1) return;
+    event.preventDefault();
+    if (isTransitioning) return;
+    if (event.key === "Home") return goSlide(0, -1);
+    if (event.key === "End") return goSlide(slides.length - 1, 1);
+    const down = event.key === "ArrowDown" || event.key === "PageDown";
+    const scroller = activeScroller();
+    if (scroller && scroller.scrollHeight > scroller.clientHeight + 2) {
+      if (down && scroller.scrollTop + scroller.clientHeight < scroller.scrollHeight - 2) {
+        scroller.scrollTop += scroller.clientHeight * .85;
+        return;
+      }
+      if (!down && scroller.scrollTop > 2) {
+        scroller.scrollTop -= scroller.clientHeight * .85;
+        return;
+      }
+    }
+    goSlide(activeIndex + (down ? 1 : -1), down ? 1 : -1);
+  });
+
+  deck.addEventListener("touchstart", event => { touchStartY = event.touches[0]?.clientY ?? null; }, { passive:true });
+  deck.addEventListener("touchend", event => {
+    if (touchStartY === null) return;
+    const endY = event.changedTouches[0]?.clientY ?? touchStartY;
+    const delta = touchStartY - endY;
+    touchStartY = null;
+    if (Math.abs(delta) < 45 || isTransitioning) return;
+    if (canScrollInside(delta > 0 ? 1 : -1)) return;
+    goSlide(activeIndex + (delta > 0 ? 1 : -1), delta > 0 ? 1 : -1);
+  }, { passive:true });
+
+  dots.forEach(dot => dot.addEventListener("click", () => goSlide(Number(dot.dataset.experienceGoTo))));
+  prevButton?.addEventListener("click", () => goSlide(activeIndex - 1, -1));
+  nextButton?.addEventListener("click", () => goSlide(activeIndex + 1, 1));
+
+  slides.forEach(slide => updateReadHint(slide));
+  if (totalLabel) totalLabel.textContent = String(slides.length).padStart(2, "0");
 
   const preview = document.createElement("img");
   preview.className = "experience-certificate-preview";
@@ -61,43 +175,27 @@
     const show = () => {
       preview.src = item.dataset.preview;
       preview.classList.add("is-visible");
-      const rect = item.getBoundingClientRect();
-      preview.style.left = `${Math.min(window.innerWidth - preview.offsetWidth - 16, Math.max(16, rect.right + 12))}px`;
-      preview.style.top = `${Math.min(window.innerHeight - preview.offsetHeight - 16, Math.max(16, rect.top))}px`;
     };
     item.addEventListener("mouseenter", show);
-    item.addEventListener("focus", show);
     item.addEventListener("mouseleave", () => preview.classList.remove("is-visible"));
-    item.addEventListener("blur", () => preview.classList.remove("is-visible"));
   });
 
-  if (window.matchMedia("(pointer:fine)").matches) {
-    const snow = document.querySelector(".seasonal-snowfall");
-    let frame;
-    window.addEventListener("pointermove", event => {
-      if (!snow) return;
-      if (frame) cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        const x = (event.clientX / window.innerWidth - .5) * 18;
-        const y = (event.clientY / window.innerHeight - .5) * 12;
-        snow.style.transform = `translate3d(${x}px,${y}px,0)`;
+  if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const stage = deck.querySelector(".experience-stage");
+    let parallaxFrame;
+    stage?.addEventListener("pointermove", event => {
+      if (!window.matchMedia("(pointer:fine)").matches) return;
+      if (parallaxFrame) cancelAnimationFrame(parallaxFrame);
+      parallaxFrame = requestAnimationFrame(() => {
+        const x = (event.clientX / window.innerWidth - .5) * 12;
+        const y = (event.clientY / window.innerHeight - .5) * 8;
+        deck.style.setProperty("--photo-x", `${-x}px`);
+        deck.style.setProperty("--photo-y", `${-y}px`);
+        const frame = deck.querySelector(".experience-morph");
+        frame.style.transform = `translate3d(${x * .35}px,calc(-50% + ${y * .35}px),0)`;
       });
-    }, { passive: true });
+    });
   }
-
-  const topbar = document.querySelector("body.experience-page .topbar");
-  let lastScrollY = window.scrollY;
-  const updateTopbar = event => {
-    if (!topbar) return;
-    const y = window.scrollY;
-    const nearTop = y < 110;
-    const movingUp = y < lastScrollY - 2;
-    const pointerNearTop = event?.clientY !== undefined && event.clientY < 90;
-    topbar.classList.toggle("is-revealed", nearTop || movingUp || pointerNearTop);
-    lastScrollY = y;
-  };
-  window.addEventListener("pointermove", updateTopbar, { passive: true });
-  window.addEventListener("scroll", () => updateTopbar(), { passive: true });
 
   setActiveSlide(0);
 })();

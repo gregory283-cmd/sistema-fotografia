@@ -25,11 +25,12 @@
 <body class="experience-page">
   <div class="seasonal-snowfall" aria-hidden="true"></div>
   {% if not request.GET.preview %}{% include 'catalog/site_header.html' %}{% include 'catalog/social_links.html' %}{% endif %}
-  <main class="experience-deck{% if request.GET.preview %} is-preview{% endif %}" id="experience-deck" data-active-slide="0">
-    <aside class="experience-visual" aria-label="Retrato de Eusnolia, fotógrafa">
-      <div class="experience-visual-stage">
+  <main class="experience-deck{% if request.GET.preview %} is-preview{% endif %}" id="experience-deck" data-active-slide="0" data-layout="left" data-slide-index="0">
+    <section class="experience-stage" aria-live="polite">
+      <div class="experience-morph visual-morph" aria-label="Imagen de Eusnolia">
         <div class="experience-portrait-frame">
-          <img data-experience-portrait src="{% static 'images/eusnolia.jpg' %}" data-default-src="{% static 'images/eusnolia.jpg' %}" alt="Eusnolia con su cámara fotográfica" fetchpriority="high">
+          <img class="experience-photo current" data-experience-portrait src="{% static 'images/eusnolia.jpg' %}" data-default-src="{% static 'images/eusnolia.jpg' %}" alt="Eusnolia con su cámara fotográfica" loading="eager" decoding="async">
+          <img class="experience-photo next" data-experience-next-photo alt="" aria-hidden="true" loading="eager" decoding="async">
           <span class="experience-portrait-index">E · F</span>
           <div class="experience-portrait-caption"><strong>Eusnolia</strong><span>Fotógrafa</span></div>
         </div>
@@ -37,34 +38,45 @@
           <span class="experience-camera-top"></span>
           <span class="experience-camera-body"><span class="experience-camera-lens"><span></span></span><i></i></span>
         </div>
-        <span class="experience-side-note" aria-hidden="true">LUZ · MEMORIA · PRESENCIA</span>
       </div>
-    </aside>
-    <div class="experience-content">
-      {% for slide in experience_slides %}
-      <section class="experience-slide{% if forloop.first %} is-active{% endif %}" data-experience-slide="{{ forloop.counter0 }}" data-experience-photo="{% if slide.photo %}{{ slide.photo.url }}{% endif %}" aria-labelledby="experience-title-{{ forloop.counter0 }}">
-        <div class="experience-slide-copy">
-          <p class="experience-kicker">{{ slide.eyebrow }}</p>
-          <p class="experience-chapter">{{ slide.chapter_label }} <span>{{ forloop.counter|stringformat:"02d" }}</span></p>
-          {% if forloop.first %}<h1 id="experience-title-{{ forloop.counter0 }}">{{ slide.title }}</h1>{% else %}<h2 id="experience-title-{{ forloop.counter0 }}">{{ slide.title }}</h2>{% endif %}
-          <p class="experience-lead">{{ slide.body }}</p>
-          {% if slide.quote %}<blockquote class="experience-quote">«{{ slide.quote }}»</blockquote>{% endif %}
-          {% if slide.citation %}<p class="experience-citation">{{ slide.citation }}</p>{% endif %}
-          {% if experience_credentials and forloop.counter == 3 %}
-            <div class="experience-credentials" aria-label="Certificaciones">
-              {% for credential in experience_credentials %}
-                <button class="experience-credential" type="button"{% if credential.photo %} data-preview="{{ credential.photo.url }}"{% endif %}>
-                  {% if credential.photo %}<img src="{{ credential.photo.url }}" alt="{{ credential.photo_alt|default:credential.title }}">{% endif %}
-                  <span><strong>{{ credential.title }}</strong><small>{{ credential.institution }} · {{ credential.year }}</small></span>
-                </button>
-              {% endfor %}
-            </div>
-          {% endif %}
 
+      <div class="experience-story-panel">
+        {% for slide in experience_slides %}
+        <article class="experience-slide{% if forloop.first %} is-active{% endif %}" data-experience-slide="{{ forloop.counter0 }}" data-experience-photo="{% if slide.photo %}{{ slide.photo.url }}{% endif %}" aria-labelledby="experience-title-{{ forloop.counter0 }}">
+          <div class="experience-slide-scroll" tabindex="0">
+            <p class="experience-kicker">{{ slide.eyebrow }}</p>
+            <p class="experience-chapter">{{ slide.chapter_label }} <span>{{ forloop.counter|stringformat:"02d" }}</span></p>
+            {% if forloop.first %}<h1 id="experience-title-{{ forloop.counter0 }}">{{ slide.title }}</h1>{% else %}<h2 id="experience-title-{{ forloop.counter0 }}">{{ slide.title }}</h2>{% endif %}
+            <p class="experience-lead">{{ slide.body }}</p>
+            {% if slide.quote %}<blockquote class="experience-quote">«{{ slide.quote }}»</blockquote>{% endif %}
+            {% if slide.citation %}<p class="experience-citation">{{ slide.citation }}</p>{% endif %}
+            {% if experience_credentials and forloop.counter == 3 %}
+              <div class="experience-credentials" aria-label="Certificaciones">
+                {% for credential in experience_credentials %}
+                  <button class="experience-credential" type="button"{% if credential.photo %} data-preview="{{ credential.photo.url }}"{% endif %}>
+                    {% if credential.photo %}<img src="{{ credential.photo.url }}" alt="{{ credential.photo_alt|default:credential.title }}">{% endif %}
+                    <span><strong>{{ credential.title }}</strong><small>{{ credential.institution }} · {{ credential.year }}</small></span>
+                  </button>
+                {% endfor %}
+              </div>
+            {% endif %}
+          </div>
+          <div class="experience-read-hint" aria-hidden="true">Sigue leyendo <span>↓</span></div>
+        </article>
+        {% endfor %}
+      </div>
+
+      <nav class="experience-navigation" aria-label="Navegación de diapositivas">
+        <div class="experience-progress-copy"><b data-experience-current>01</b><span>/</span><span data-experience-total>05</span></div>
+        <div class="experience-progress-dots">
+          {% for slide in experience_slides %}<button type="button" data-experience-go-to="{{ forloop.counter0 }}"{% if forloop.first %} aria-current="step"{% endif %} aria-label="Ir a la diapositiva {{ forloop.counter }}"></button>{% endfor %}
         </div>
-      </section>
-      {% endfor %}
-    </div>
+        <div class="experience-navigation-actions">
+          <button type="button" data-experience-prev aria-label="Diapositiva anterior">Anterior</button>
+          <button type="button" data-experience-next aria-label="Siguiente diapositiva">Siguiente</button>
+        </div>
+      </nav>
+    </section>
   </main>
   <script>window.lucide?.createIcons();</script>
   <script src="{% static 'js/themes.js' %}?v=20261220-3"></script>
