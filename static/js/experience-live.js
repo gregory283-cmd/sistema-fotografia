@@ -30,9 +30,9 @@
     scenes.appendChild(scene);
 
     const blocks = (chapter.blocks || []).map(block => {
-      if (block.type === "quote") return `<blockquote class="exp-quote">${esc(block.text)}${block.cite ? `<small> ${esc(block.cite)}</small>` : ""}</blockquote>`;
+      if (block.type === "quote") return `<blockquote class="exp-quote"><p>${esc(block.text)}</p>${block.cite ? `<cite>${esc(block.cite)}</cite>` : ""}</blockquote>`;
       if (block.type === "highlight_grid") return `<div class="exp-grid-block">${(block.items || []).map(item => `<div class="exp-grid-card"><strong>${esc(item.value)}</strong><b>${esc(item.label)}</b><p>${esc(item.detail || "")}</p></div>`).join("")}</div>`;
-      if (block.type === "timeline_item") return `<div class="exp-timeline-item"><strong>${esc(block.year)}</strong><b>${esc(block.title)}</b><p>${esc(block.text)}</p></div>`;
+      if (block.type === "timeline_item") return `<div class="exp-timeline-item"><span class="exp-timeline-year">${esc(block.year)}</span><div class="exp-timeline-main"><b>${esc(block.title)}</b><p>${esc(block.text)}</p></div></div>`;
       if (block.type === "checklist") return `<div class="exp-checklist"><strong>${esc(block.title || block.heading || "")}</strong><ul>${(block.items || []).map(item => `<li>${esc(item)}</li>`).join("")}</ul></div>`;
       if (block.type === "reference_apa") return `<p class="exp-reference">${block.text || ""}</p>`;
       return `<p class="exp-body">${esc(block.text)}</p>`;
@@ -75,6 +75,7 @@
     const max = Math.max(0, el.scrollHeight - el.clientHeight);
     const atBottom = el.scrollTop >= max - 4;
     status.textContent = max > 4 ? (atBottom ? (index === chapters.length - 1 ? "Fin de la presentación" : "Desliza otra vez para continuar →") : "Sigue leyendo ↓") : "";
+    stage.querySelector(".exp-copy-col")?.classList.toggle("read-end", atBottom || max <= 4);
   }
   function goToSlide(index, options = {}) {
     const force = Boolean(options.force);
