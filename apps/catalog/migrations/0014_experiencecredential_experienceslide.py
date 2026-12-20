@@ -3,45 +3,6 @@
 from django.db import migrations, models
 
 
-def seed_experience_slides(apps, schema_editor):
-    slide_model = apps.get_model("catalog", "ExperienceSlide")
-    slides = [
-        {
-            "eyebrow": "Eusnolia · Fotografía",
-            "chapter_label": "Presentación",
-            "title": "Eusnolia, detrás de la cámara",
-            "body": "Una presentación de la fotógrafa y su mirada sobre los momentos que captura.",
-            "photo_alt": "Eusnolia con su cámara fotográfica",
-        },
-        {
-            "eyebrow": "Capítulo I · Trayectoria",
-            "chapter_label": "Los comienzos",
-            "title": "El inicio de una mirada",
-            "body": "Aquí se cuenta la historia personal de Eusnolia y el recuerdo que despertó su interés por la fotografía.",
-        },
-        {
-            "eyebrow": "Capítulo II · Formación",
-            "chapter_label": "Aprendizaje y oficio",
-            "title": "Formación y certificaciones",
-            "body": "Presenta aquí estudios, cursos y certificaciones verificables, con su institución y fecha.",
-        },
-        {
-            "eyebrow": "Capítulo III · La sesión",
-            "chapter_label": "El encuentro",
-            "title": "Antes, durante y después",
-            "body": "Describe el acompañamiento de Eusnolia desde la preparación de la sesión hasta la entrega final.",
-        },
-        {
-            "eyebrow": "Cierre · Fuentes y memoria",
-            "chapter_label": "Referencias",
-            "title": "Fuentes y créditos",
-            "body": "Las fuentes, citas y referencias de esta presentación siguen las normas APA 7.ª edición.",
-        },
-    ]
-    for sort_order, slide in enumerate(slides):
-        slide_model.objects.get_or_create(sort_order=sort_order, defaults=slide)
-
-
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -87,5 +48,4 @@ class Migration(migrations.Migration):
                 'ordering': ['sort_order'],
             },
         ),
-        migrations.RunPython(seed_experience_slides, migrations.RunPython.noop),
     ]

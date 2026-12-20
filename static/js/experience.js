@@ -7,15 +7,11 @@
   const currentLabel = deck.querySelector("[data-experience-current]");
   const titleLabel = deck.querySelector("[data-experience-title]");
   const portrait = deck.querySelector("[data-experience-portrait]");
-  const certificatePreview = document.querySelector("[data-certificate-preview-layer]");
-  const certificatePreviewImage = certificatePreview?.querySelector("img");
-  const certificatePreviewTitle = certificatePreview?.querySelector("p");
-  const titles = slides.map(slide => slide.dataset.slideLabel || "Escena");
-  let previewTimer = 0;
+  const titles = ["Apertura", "Los comienzos", "Formación", "La sesión", "Referencias"];
+  let cycleTimer;
 
   function setActiveSlide(index) {
     const activeIndex = Math.max(0, Math.min(index, slides.length - 1));
-    const changedSlide = deck.dataset.activeSlide !== String(activeIndex);
     deck.dataset.activeSlide = String(activeIndex);
     slides.forEach((slide, slideIndex) => {
       const active = slideIndex === activeIndex;
@@ -28,17 +24,10 @@
       else button.removeAttribute("aria-current");
     });
     if (currentLabel) currentLabel.textContent = String(activeIndex + 1).padStart(2, "0");
-    if (titleLabel) titleLabel.textContent = titles[activeIndex];
-    if (changedSlide) slides[activeIndex].querySelector(".experience-slide-copy")?.scrollTo({ top: 0 });
+    if (titleLabel) titleLabel.textContent = titles[activeIndex] || slides[activeIndex]?.querySelector(".experience-chapter")?.textContent.trim() || "";
     if (portrait) {
-      const activeSlide = slides[activeIndex];
-      const photoUrl = activeSlide.dataset.photoSrc || portrait.dataset.defaultSrc;
-      if (photoUrl && portrait.getAttribute("src") !== photoUrl) {
-        portrait.classList.add("is-changing");
-        portrait.addEventListener("load", () => portrait.classList.remove("is-changing"), { once: true });
-        portrait.src = photoUrl;
-      }
-      portrait.alt = activeSlide.dataset.photoAlt || "Eusnolia, fotógrafa";
+      const photo = slides[activeIndex]?.dataset.experiencePhoto;
+      portrait.src = photo || portrait.dataset.defaultSrc;
     }
   }
 
@@ -50,48 +39,14 @@
   }, { threshold: [0.25, 0.5, 0.7], rootMargin: "-10% 0px -10% 0px" });
 
   slides.forEach(slide => observer.observe(slide));
-  const hideCertificatePreview = () => {
-    window.clearTimeout(previewTimer);
-    previewTimer = window.setTimeout(() => {
-      certificatePreview?.classList.remove("is-visible");
-      if (certificatePreview) certificatePreview.hidden = true;
-    }, 140);
-  };
-  deck.querySelectorAll("[data-certificate-preview]").forEach(link => {
-    const showPreview = () => {
-      if (!certificatePreview || !certificatePreviewImage) return;
-      window.clearTimeout(previewTimer);
-      certificatePreviewImage.src = link.dataset.previewSrc;
-      certificatePreviewImage.alt = link.dataset.previewAlt || "Vista previa del certificado";
-      if (certificatePreviewTitle) certificatePreviewTitle.textContent = link.dataset.previewTitle || "Certificado";
-      certificatePreview.hidden = false;
-      certificatePreview.classList.add("is-visible");
-      const linkBox = link.getBoundingClientRect();
-      const previewBox = certificatePreview.getBoundingClientRect();
-      const left = Math.max(14, Math.min(linkBox.left, window.innerWidth - previewBox.width - 14));
-      const top = linkBox.bottom + previewBox.height + 16 <= window.innerHeight
-        ? linkBox.bottom + 10
-        : Math.max(14, linkBox.top - previewBox.height - 10);
-      certificatePreview.style.left = `${left}px`;
-      certificatePreview.style.top = `${top}px`;
-    };
-    link.addEventListener("pointerenter", showPreview);
-    link.addEventListener("pointerleave", hideCertificatePreview);
-    link.addEventListener("focus", showPreview);
-    link.addEventListener("blur", hideCertificatePreview);
-  });
-  certificatePreview?.addEventListener("pointerenter", () => window.clearTimeout(previewTimer));
-  certificatePreview?.addEventListener("pointerleave", hideCertificatePreview);
-  document.addEventListener("keydown", event => {
-    if (event.key === "Escape" && certificatePreview && !certificatePreview.hidden) {
-      window.clearTimeout(previewTimer);
-      certificatePreview.hidden = true;
-      certificatePreview.classList.remove("is-visible");
-    }
-  });
   progressButtons.forEach(button => {
     button.addEventListener("click", () => {
       slides[Number(button.dataset.experienceGoTo)]?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  });
+  deck.querySelectorAll("[data-experience-photo-jump]").forEach(button => {
+    button.addEventListener("click", () => {
+      slides[Number(button.dataset.experiencePhotoJump)]?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
   });
   deck.querySelectorAll("[data-experience-next]").forEach(button => {
@@ -99,5 +54,48 @@
       slides[Number(button.dataset.experienceNext)]?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
   });
+
+  const preview = document.createElement("img");
+  preview.className = "experience-certificate-preview";
+  preview.alt = "";
+  document.body.appendChild(preview);
+  slides.forEach(slide => {
+    const copy = slide.querySelector(".experience-slide-copy");
+    if (!copy) return;
+    copy.addEventListener("wheel", event => {
+      const canScrollDown = copy.scrollTop + copy.clientHeight < copy.scrollHeight - 2;
+      const canScrollUp = copy.scrollTop > 2;
+      if ((event.deltaY > 0 && canScrollDown) || (event.deltaY < 0 && canScrollUp)) event.preventDefault();
+      if ((event.deltaY > 0 && canScrollDown) || (event.deltaY < 0 && canScrollUp)) copy.scrollTop += event.deltaY;
+    }, { passive: false });
+  });
+
+  deck.querySelectorAll("[data-preview]").forEach(item => {
+    const show = event => {
+      preview.src = item.dataset.preview;
+      preview.classList.add("is-visible");
+      const rect = item.getBoundingClientRect();
+      preview.style.left = `${Math.min(window.innerWidth - preview.offsetWidth - 16, Math.max(16, rect.right + 12))}px`;
+      preview.style.top = `${Math.min(window.innerHeight - preview.offsetHeight - 16, Math.max(16, rect.top))}px`;
+    };
+    item.addEventListener("mouseenter", show);
+    item.addEventListener("focus", show);
+    item.addEventListener("mouseleave", () => preview.classList.remove("is-visible"));
+    item.addEventListener("blur", () => preview.classList.remove("is-visible"));
+  });
+  if (window.matchMedia("(pointer:fine)").matches) {
+    const snow = deck.closest("body")?.querySelector(".seasonal-snowfall") || document.querySelector(".seasonal-snowfall");
+    let frame;
+    window.addEventListener("pointermove", event => {
+      if (!snow) return;
+      if (frame) cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const x = (event.clientX / window.innerWidth - .5) * 18;
+        const y = (event.clientY / window.innerHeight - .5) * 12;
+        snow.style.transform = `translate3d(${x}px,${y}px,0)`;
+      });
+    }, { passive: true });
+  }
+
   setActiveSlide(0);
 })();

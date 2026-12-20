@@ -11,6 +11,7 @@ from urllib.parse import quote, urlencode, urljoin, urlparse
 import requests
 from django.conf import settings
 from django.core.paginator import Paginator
+from django.core.cache import cache
 from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
 from django.db.models import Case, Count, IntegerField, Q, Value, When
@@ -34,19 +35,19 @@ from apps.catalog.instagram import (
 )
 from apps.catalog.forms import (
     AddOnPricingFormSet,
+    ExperienceCredentialFormSet,
+    ExperienceSlideFormSet,
     PortfolioCategoryForm,
     PortfolioCategoryFormSet,
     PortfolioMediaFormSet,
     PortfolioSettingsForm,
-    ExperienceCredentialFormSet,
-    ExperienceSlideFormSet,
     ServicePricingFormSet,
 )
 from apps.catalog.models import (
-    InstagramAccessToken,
-    InstagramMedia,
     ExperienceCredential,
     ExperienceSlide,
+    InstagramAccessToken,
+    InstagramMedia,
     PortfolioCategory,
     PortfolioSettings,
     Service,
@@ -291,8 +292,24 @@ def portfolio(request):
     return render(request, "portfolio_page.html", context)
 
 
+def _ensure_experience_slides():
+    defaults = [
+        (0, "Eusnolia · Fotografía", "APERTURA", "Una vida contada con luz", "Una presentación para descubrir a la persona detrás de la cámara: sus comienzos, lo que ha aprendido y la forma en que transforma instantes en recuerdos."),
+        (1, "Capítulo I · El comienzo", "PRIMERA MIRADA", "Todo empezó con una mirada", "Este es el lugar para contar el primer recuerdo real que marcó el encuentro de Eusnolia con la fotografía."),
+        (2, "Capítulo II · Aprendizaje", "FORMACIÓN Y OFICIO", "Aprender a mirar mejor", "Completa este capítulo con estudios, cursos, certificaciones y mentores que Eusnolia quiera destacar."),
+        (3, "Capítulo III · La experiencia", "DEL ENCUENTRO A LA IMAGEN", "Una sesión también es una historia", "Describe cómo prepara Eusnolia cada encuentro y cómo acompaña a las personas hasta crear una imagen que perdure."),
+        (4, "Cierre · Fuentes y memoria", "REFERENCIAS", "Una historia con fuentes claras", "Registra datos históricos, citas y procedencias siguiendo las normas APA 7.ª edición."),
+    ]
+    for sort_order, eyebrow, chapter_label, title, body in defaults:
+        ExperienceSlide.objects.get_or_create(
+            sort_order=sort_order,
+            defaults={"eyebrow": eyebrow, "chapter_label": chapter_label, "title": title, "body": body},
+        )
+
+
 def experience(request):
     portfolio_settings = PortfolioSettings.objects.only("season_mode").filter(pk=1).first()
+    _ensure_experience_slides()
     client = None
     if request.user.is_authenticated:
         client = Client.objects.filter(user=request.user, role=Client.Role.CLIENT).first()
@@ -386,18 +403,76 @@ def instagram_media_proxy(request, media_id, item_index):
     range_header = request.headers.get("Range", "")
     if range_header and re.fullmatch(r"bytes=\d*-\d*", range_header):
         request_headers["Range"] = range_header
+    else:
+        request_headers.update({
+            "Accept": "image/avif,image/webp,image/*,video/*,*/*;q=0.8",
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36",
+            "Referer": "https://www.instagram.com/",
+        })
     request_url = media_url
     redirect_statuses = {301, 302, 303, 307, 308}
+    transient_statuses = {429, 502, 503, 504}
+
     for redirect_count in range(6):
-        try:
-            upstream = requests.get(
-                request_url,
-                headers=request_headers,
-                stream=True,
-                timeout=(5, 25),
-                allow_redirects=False,
-            )
-        except requests.RequestException:
+        upstream = None
+        for attempt in range(3):
+            try:
+                candidate = requests.get(
+                    request_url,
+                    headers=request_headers,
+                    stream=True,
+                    timeout=(5, 25),
+                    allow_redirects=False,
+                )
+            except requests.RequestException as exc:
+                logger.warning("Instagram media proxy attempt %s failed for %s: %s", attempt + 1, request_url, exc)
+                if attempt < 2:
+                    time.sleep(min(0.15 * (attempt + 1), 0.3))
+                    continue
+                if _is_trusted_instagram_media_url(request_url):
+                    return redirect(request_url)
+                return HttpResponse(status=502)
+
+            if candidate.status_code == 403:
+                candidate.close()
+                refresh_key = f"instagram-media-refresh:{media_id}"
+                if cache.add(refresh_key, True, timeout=600):
+                    try:
+                        sync_instagram_media()
+                        refreshed_media = InstagramMedia.objects.filter(pk=media_id).first()
+                        refreshed_items = refreshed_media.media_items if refreshed_media and isinstance(refreshed_media.media_items, list) else []
+                        refreshed_item = refreshed_items[item_index] if item_index < len(refreshed_items) and isinstance(refreshed_items[item_index], dict) else None
+                        if refreshed_item:
+                            refreshed_url = refreshed_item.get("thumbnail_url") if thumbnail else refreshed_item.get("url")
+                            refreshed_url = refreshed_url or refreshed_item.get("url") or refreshed_media.image_url
+                            if _is_trusted_instagram_media_url(refreshed_url):
+                                request_url = refreshed_url
+                                media_url = refreshed_url
+                                continue
+                    except Exception:
+                        logger.exception("Instagram media refresh failed for media %s", media_id)
+                if _is_trusted_instagram_media_url(media_url):
+                    return redirect(media_url)
+                return HttpResponse(status=403)
+
+            if candidate.status_code not in transient_statuses:
+                upstream = candidate
+                break
+            retry_after = candidate.headers.get("Retry-After")
+            candidate.close()
+            logger.warning("Instagram CDN transient status %s for %s (attempt %s)", candidate.status_code, request_url, attempt + 1)
+            if attempt < 2:
+                try:
+                    delay = min(max(float(retry_after or 0), 0.15 * (attempt + 1)), 1.0)
+                except (TypeError, ValueError):
+                    delay = 0.15 * (attempt + 1)
+                time.sleep(delay)
+                continue
+            if _is_trusted_instagram_media_url(request_url):
+                return redirect(request_url)
+            return HttpResponse(status=502)
+
+        if upstream is None:
             return HttpResponse(status=502)
         if upstream.status_code not in redirect_statuses:
             break
@@ -410,6 +485,8 @@ def instagram_media_proxy(request, media_id, item_index):
 
     if upstream.status_code not in {200, 206, 416}:
         upstream.close()
+        if _is_trusted_instagram_media_url(request_url):
+            return redirect(request_url)
         return HttpResponse(status=502)
     content_type = upstream.headers.get("Content-Type", "").split(";", 1)[0].lower()
     if not (content_type.startswith("image/") or content_type.startswith("video/")):
@@ -480,20 +557,19 @@ def admin_experience(request):
     if not has_admin_access(request.user):
         return redirect("admin_dashboard")
 
+    _ensure_experience_slides()
     portfolio_settings = PortfolioSettings.objects.filter(pk=1).first()
-    slide_queryset = ExperienceSlide.objects.order_by("sort_order")
-    credential_queryset = ExperienceCredential.objects.all()
     is_bound = request.method == "POST"
     slide_formset = ExperienceSlideFormSet(
         request.POST if is_bound else None,
         request.FILES if is_bound else None,
-        queryset=slide_queryset,
+        queryset=ExperienceSlide.objects.order_by("sort_order"),
         prefix="slides",
     )
     credential_formset = ExperienceCredentialFormSet(
         request.POST if is_bound else None,
         request.FILES if is_bound else None,
-        queryset=credential_queryset,
+        queryset=ExperienceCredential.objects.all(),
         prefix="credentials",
     )
     if is_bound and "save_experience" in request.POST:
