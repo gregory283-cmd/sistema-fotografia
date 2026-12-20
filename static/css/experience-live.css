@@ -57,7 +57,7 @@ html, body.is-experiencia, body.is-experiencia .experience-deck { width:100%!imp
 .exp-footer{width:100%;max-width:none!important;padding-right:clamp(64px,7vw,88px)}
 .exp-camera,.exp-media-scrim,.exp-media-caption,.bg-vignette,#snow-canvas,.seasonal-snowfall { pointer-events:none!important; }
 .exp-copy-scroll{max-width:72ch}
-@media(max-width:899px){.exp-media-col,.exp-copy-col{position:absolute!important}.exp-media-col{left:0!important;top:0!important;width:100%!important;height:36svh}.exp-copy-col{left:0!important;top:38svh!important;width:100%!important;height:56svh}.exp-stage[data-layout] .exp-media-col,.exp-stage[data-layout] .exp-copy-col{transition:none!important}}
+@media(max-width:899px){.exp-media-col,.exp-copy-col{position:absolute!important}.exp-media-col{left:0!important;top:0!important;width:100%!important;height:36svh!important}.exp-copy-col{left:0!important;top:38svh!important;width:100%!important;height:calc(100% - 38svh)!important}.exp-stage[data-layout] .exp-media-col,.exp-stage[data-layout] .exp-copy-col{transition:none!important}}
 @media(prefers-reduced-motion:reduce){.exp-media-col,.exp-copy-col{transition-duration:1ms!important}}
 
 /* Editorial fill overrides: 70% column */
@@ -86,3 +86,24 @@ html, body.is-experiencia, body.is-experiencia .experience-deck { width:100%!imp
 .exp-media-col::after { content:""; position:absolute; z-index:3; right:0; bottom:0; left:0; height:55%; background:linear-gradient(to top,rgba(7,17,13,.85)0%,rgba(7,17,13,.35)28%,transparent55%); pointer-events:none; }
 .exp-media-caption { z-index:5; }
 @media(min-width:1200px){.exp-copy-inner > .exp-copy-content > .exp-body:nth-of-type(n+2){max-width:none;} }
+
+.exp-copy-scroll{scroll-behavior:auto!important}
+.exp-copy-inner{padding-bottom:clamp(88px,12vh,132px)!important}
+.exp-read-status[hidden]{display:none!important}
+.exp-slide-copy:not(.is-active) .exp-read-status{display:none!important}
+.exp-read-status{position:absolute;z-index:12;left:0;right:clamp(20px,2vw,32px);bottom:0;display:flex;align-items:center;justify-content:center;gap:10px;min-height:48px;box-sizing:border-box;padding:16px 10px 8px;border:0;background:linear-gradient(transparent,#0a1712 72%);color:#d8b96f;font:600 .68rem/1.35 "DM Sans",sans-serif;letter-spacing:.1em;text-align:center;text-transform:uppercase;opacity:0;visibility:hidden;transform:translate3d(0,8px,0);transition:opacity 260ms ease,transform 260ms ease,visibility 0s linear 260ms}
+.exp-read-status.is-visible{opacity:1;visibility:visible;transform:translate3d(0,0,0);transition:opacity 260ms ease,transform 260ms ease,visibility 0s}
+.exp-read-status.is-action{left:50%;right:auto;width:max-content;max-width:calc(100% - 32px);min-height:46px;padding:11px 18px;border:1px solid rgba(212,175,110,.5);border-radius:999px;background:rgba(7,23,17,.82);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#f2ede1;pointer-events:auto;cursor:pointer;box-shadow:0 6px 24px rgba(0,0,0,.16)}
+.exp-read-status-next.is-action{transform:translate3d(-50%,8px,0)}
+.exp-read-status-next.is-action.is-visible{transform:translate3d(-50%,0,0)}
+.exp-read-status.is-action:hover{border-color:rgba(212,175,110,.82);background:rgba(13,38,28,.92)}
+.exp-read-status.is-action:focus-visible{outline:2px solid #d4af6e;outline-offset:3px}
+.exp-read-status.is-prev{top:8px;bottom:auto;min-height:42px;padding-block:9px}
+.exp-read-status-prev.is-action{transform:translate3d(-50%,-8px,0)}
+.exp-read-status-prev.is-action.is-visible{transform:translate3d(-50%,0,0)}
+.exp-read-arrow{width:17px;height:17px;flex:0 0 17px;fill:none;stroke:#d4af6e;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;animation:exp-read-arrow-down 1.5s ease-in-out infinite}
+.exp-read-status-prev .exp-read-arrow{animation-name:exp-read-arrow-up}
+@keyframes exp-read-arrow-down{0%,100%{transform:translateY(-2px)}50%{transform:translateY(3px)}}
+@keyframes exp-read-arrow-up{0%,100%{transform:translateY(2px)}50%{transform:translateY(-3px)}}
+@media(prefers-reduced-motion:reduce){.exp-read-status,.exp-read-status.is-visible{transition-duration:1ms}.exp-read-arrow{animation:none}}
+@media(max-width:899px){.exp-read-status{right:20px;bottom:2px}.exp-read-status.is-action{right:auto;max-width:calc(100% - 88px);padding-inline:13px;font-size:.62rem}.exp-read-status.is-prev{top:6px;bottom:auto}}
