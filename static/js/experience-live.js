@@ -163,9 +163,22 @@
     if(down){if(max>4&&el.scrollTop<max-2){el.scrollTop=Math.min(max,el.scrollTop+innerHeight*.24);updateStatus(active)}else goTo(active+1)}
     if(up){if(max>4&&el.scrollTop>2){el.scrollTop=Math.max(0,el.scrollTop-innerHeight*.24);updateStatus(active)}else goTo(active-1)}
   });
-  deck.addEventListener("touchstart",event=>{touchStartY=event.touches[0]?.clientY??null},{passive:true});
-  deck.addEventListener("touchend",event=>{if(touchStartY===null)return;const delta=touchStartY-(event.changedTouches[0]?.clientY??touchStartY);touchStartY=null;if(Math.abs(delta)<48)return;const el=scroller();const max=Math.max(0,el.scrollHeight-el.clientHeight);if(delta>0&&(max<=4||el.scrollTop>=max-4))goTo(active+1);if(delta<0&&(max<=4||el.scrollTop<=4))goTo(active-1)}, {passive:true});
-  segmentEls.forEach(segment=>segment.addEventListener("click",()=>goToSlide(Number(segment.dataset.target), { force:true }));
+  deck.addEventListener("touchstart", event => {
+    touchStartY = event.touches[0]?.clientY ?? null;
+  }, { passive:true });
+  deck.addEventListener("touchend", event => {
+    if (touchStartY === null) return;
+    const delta = touchStartY - (event.changedTouches[0]?.clientY ?? touchStartY);
+    touchStartY = null;
+    if (Math.abs(delta) < 48) return;
+    const el = scroller();
+    const max = Math.max(0, el.scrollHeight - el.clientHeight);
+    if (delta > 0 && (max <= 4 || el.scrollTop >= max - 4)) goToSlide(active + 1);
+    if (delta < 0 && (max <= 4 || el.scrollTop <= 4)) goToSlide(active - 1);
+  }, { passive:true });
+  segmentEls.forEach(segment => {
+    segment.addEventListener("click", () => goToSlide(Number(segment.dataset.target), { force:true }));
+  });
 
   const canvas = document.getElementById("snow-canvas");
   if (canvas) { const ctx=canvas.getContext("2d"); let flakes=[]; const resize=()=>{canvas.width=innerWidth*Math.min(devicePixelRatio||1,2);canvas.height=innerHeight*Math.min(devicePixelRatio||1,2);ctx.setTransform(Math.min(devicePixelRatio||1,2),0,0,Math.min(devicePixelRatio||1,2),0,0);flakes=Array.from({length:32},()=>({x:Math.random()*innerWidth,y:Math.random()*innerHeight,r:3+Math.random()*8,v:.12+Math.random()*.28,o:.08+Math.random()*.16}))}; const draw=()=>{ctx.clearRect(0,0,innerWidth,innerHeight);flakes.forEach(p=>{ctx.strokeStyle=`rgba(242,237,225,${p.o})`;ctx.beginPath();ctx.moveTo(p.x-p.r,p.y);ctx.lineTo(p.x+p.r,p.y);ctx.moveTo(p.x,p.y-p.r);ctx.lineTo(p.x,p.y+p.r);ctx.stroke();p.y+=p.v;if(p.y>innerHeight)p.y=-10});requestAnimationFrame(draw)}; resize(); addEventListener("resize",resize); draw(); }
