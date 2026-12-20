@@ -14,10 +14,17 @@
       if (active) slide.setAttribute("aria-current", "step");
       else slide.removeAttribute("aria-current");
     });
+    deck.dataset.side = activeIndex === 1 || activeIndex === 3 ? "right" : "left";
     if (portrait) {
       const photo = slides[activeIndex]?.dataset.experiencePhoto;
-      portrait.src = photo || portrait.dataset.defaultSrc;
-      portrait.closest(".experience-portrait-frame")?.style.setProperty("--portrait-scale", "1");
+      const nextSource = photo || portrait.dataset.defaultSrc;
+      if (portrait.getAttribute("src") !== nextSource) {
+        portrait.style.opacity = "0";
+        window.setTimeout(() => {
+          portrait.src = nextSource;
+          portrait.style.opacity = "1";
+        }, 180);
+      }
     }
   }
 
@@ -35,13 +42,7 @@
         nearest = slide;
       }
     });
-    const index = slides.indexOf(nearest);
-    setActiveSlide(index);
-    const rect = nearest.getBoundingClientRect();
-    const progress = Math.max(-1, Math.min(1, (viewportCenter - (rect.top + rect.height * .5)) / Math.max(rect.height, 1)));
-    deck.style.setProperty("--scroll-progress", progress.toFixed(3));
-    const copy = nearest.querySelector(".experience-slide-copy");
-    if (copy) copy.style.transform = `translateY(${(progress * 10).toFixed(1)}px)`;
+    setActiveSlide(slides.indexOf(nearest));
   };
 
   const observer = new IntersectionObserver(entries => {
