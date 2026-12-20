@@ -46,18 +46,43 @@
     scene.innerHTML = `<img src="${esc(chapter.image_url || fallback)}" alt="${esc(chapter.image_alt || chapter.title)}" loading="eager" decoding="async" style="object-position:${esc(chapter.object_position || "50% 15%")}">`;
     scenes.appendChild(scene);
 
-    const blocks = (chapter.blocks || []).map(block => {
-      if (block.type === "quote") return `<blockquote class="exp-quote"><p>${esc(block.text)}</p>${block.cite ? `<cite>${esc(block.cite)}</cite>` : ""}</blockquote>`;
-      if (block.type === "highlight_grid") return `<div class="exp-grid-block">${(block.items || []).map(item => `<div class="exp-grid-card"><strong>${esc(item.value)}</strong><b>${esc(item.label)}</b><p>${esc(item.detail || "")}</p></div>`).join("")}</div>`;
-      if (block.type === "timeline_item") return `<div class="exp-timeline-item"><span class="exp-timeline-year">${esc(block.year)}</span><div class="exp-timeline-main"><b>${esc(block.title)}</b><p>${esc(block.text)}</p></div></div>`;
-      if (block.type === "checklist") return `<div class="exp-checklist"><strong>${esc(block.title || block.heading || "")}</strong><ul>${(block.items || []).map(item => `<li>${esc(item)}</li>`).join("")}</ul></div>`;
-      if (block.type === "reference_apa") return `<p class="exp-reference">${block.text || ""}</p>`;
-      return `<p class="exp-body">${esc(block.text)}</p>`;
-    }).join("");
+    const blockMarkup = [];
+    let timelineItems = [];
+    let referenceItems = [];
+    const flushTimeline = () => {
+      if (!timelineItems.length) return;
+      blockMarkup.push(`<div class="exp-timeline-list">${timelineItems.join("")}</div>`);
+      timelineItems = [];
+    };
+    const flushReferences = () => {
+      if (!referenceItems.length) return;
+      blockMarkup.push(`<div class="exp-reference-list">${referenceItems.join("")}</div>`);
+      referenceItems = [];
+    };
+    (chapter.blocks || []).forEach(block => {
+      if (block.type === "timeline_item") {
+        flushReferences();
+        timelineItems.push(`<div class="exp-timeline-item"><span class="exp-timeline-year">${esc(block.year)}</span><div class="exp-timeline-main"><b>${esc(block.title)}</b><p>${esc(block.text)}</p></div></div>`);
+        return;
+      }
+      flushTimeline();
+      if (block.type === "reference_apa") {
+        referenceItems.push(`<p class="exp-reference">${block.text || ""}</p>`);
+        return;
+      }
+      flushReferences();
+      if (block.type === "quote") blockMarkup.push(`<blockquote class="exp-quote"><p>${esc(block.text)}</p>${block.cite ? `<cite>${esc(block.cite)}</cite>` : ""}</blockquote>`);
+      else if (block.type === "highlight_grid") blockMarkup.push(`<div class="exp-grid-block">${(block.items || []).map(item => `<div class="exp-grid-card"><span class="exp-grid-label">${esc(item.label)}</span><strong class="exp-grid-value">${esc(item.value)}</strong><p class="exp-grid-detail">${esc(item.detail || "")}</p></div>`).join("")}</div>`);
+      else if (block.type === "checklist") blockMarkup.push(`<div class="exp-checklist"><strong>${esc(block.title || block.heading || "")}</strong><ul>${(block.items || []).map(item => `<li>${esc(item)}</li>`).join("")}</ul></div>`);
+      else blockMarkup.push(`<p class="exp-body">${esc(block.text)}</p>`);
+    });
+    flushTimeline();
+    flushReferences();
+    const blocks = blockMarkup.join("");
     const article = document.createElement("article");
     article.className = `exp-slide-copy${index === 0 ? " is-active" : ""}`;
     article.dataset.index = String(index);
-    article.innerHTML = `<div class="exp-copy-scroll" tabindex="0"><div class="exp-copy-inner"><div class="exp-copy-content"><p class="exp-kicker">${esc(chapter.kicker)}</p><div class="exp-chapter-row"><span>${esc(chapter.chapter_label)}</span><span>${esc(chapter.number || pad(index + 1))}</span></div><h1 class="exp-slide-title">${esc(chapter.title)}</h1>${blocks}</div></div></div><button class="exp-read-status exp-read-status-next" type="button" hidden></button><button class="exp-read-status exp-read-status-prev" type="button" hidden></button>`;
+    article.innerHTML = `<div class="exp-copy-scroll" tabindex="0"><div class="exp-copy-inner"><header class="exp-copy-heading"><p class="exp-kicker">${esc(chapter.kicker)}</p><div class="exp-chapter-row"><span>${esc(chapter.chapter_label)}</span><span>${esc(chapter.number || pad(index + 1))}</span></div><h1 class="exp-slide-title">${esc(chapter.title)}</h1></header><div class="exp-copy-content">${blocks}</div></div></div><button class="exp-read-status exp-read-status-next" type="button" hidden></button><button class="exp-read-status exp-read-status-prev" type="button" hidden></button>`;
     copyLayer.appendChild(article);
   });
 
