@@ -31,7 +31,6 @@
     if (!portrait || !nextPortrait) return;
     const nextSource = source || fallback;
     if (portrait.getAttribute("src") === nextSource) return;
-    nextPortrait.src = nextSource;
     nextPortrait.onload = () => {
       nextPortrait.classList.add("is-visible");
       portrait.classList.add("is-fading");
@@ -42,12 +41,12 @@
         nextPortrait.removeAttribute("src");
       }, 420);
     };
+    nextPortrait.src = nextSource;
   }
 
   function setActiveSlide(index, direction = 0) {
     if (!slides.length || isTransitioning && index !== activeIndex) return;
     const nextIndex = Math.max(0, Math.min(index, slides.length - 1));
-    if (nextIndex === activeIndex && deck.dataset.activeSlide === String(nextIndex)) return;
     isTransitioning = true;
     const previousIndex = activeIndex;
     activeIndex = nextIndex;
