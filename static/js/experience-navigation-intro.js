@@ -20,13 +20,18 @@
     const overlay = document.createElement('div');
     overlay.dataset.experienceIntroOverlay = '';
     overlay.className = 'experience-intro-overlay';
-    overlay.innerHTML = '<video muted autoplay playsinline webkit-playsinline preload="auto"></video><button type="button" class="experience-intro-skip">Saltar intro</button>';
+    overlay.innerHTML = '<video autoplay playsinline webkit-playsinline preload="auto"></video><button type="button" class="experience-intro-sound" aria-label="Silenciar video">Silenciar</button><button type="button" class="experience-intro-skip">Saltar intro</button>';
     document.body.appendChild(overlay);
 
     const video = overlay.querySelector('video');
+    const soundButton = overlay.querySelector('.experience-intro-sound');
     const skip = overlay.querySelector('.experience-intro-skip');
     video.src = document.querySelector('script[data-experience-intro-source]')?.textContent.trim()
       || '/static/images/historia.mp4';
+    video.defaultPlaybackRate = 2;
+    video.playbackRate = 2;
+    video.muted = false;
+    video.volume = 1;
 
     let navigating = false;
     let timeoutId;
@@ -45,6 +50,18 @@
 
     function skipIntro() { navigate(); }
     skip.addEventListener('click', skipIntro);
+    soundButton.addEventListener('click', event => {
+      event.preventDefault();
+      event.stopPropagation();
+      video.muted = !video.muted;
+      soundButton.textContent = video.muted ? 'Activar sonido' : 'Silenciar';
+      soundButton.setAttribute('aria-label', video.muted ? 'Activar sonido' : 'Silenciar video');
+      if (!video.muted && video.paused) video.play().catch(() => {
+        video.muted = true;
+        soundButton.textContent = 'Activar sonido';
+        soundButton.setAttribute('aria-label', 'Activar sonido');
+      });
+    });
     const escapeHandler = event => {
       if (event.key === 'Escape') skipIntro();
     };
@@ -65,7 +82,12 @@
     timeoutId = window.setTimeout(navigate, 7000);
     try {
       const playPromise = video.play();
-      if (playPromise && typeof playPromise.catch === 'function') playPromise.catch(navigate);
+      if (playPromise && typeof playPromise.catch === 'function') playPromise.catch(() => {
+        video.muted = true;
+        soundButton.textContent = 'Activar sonido';
+        soundButton.setAttribute('aria-label', 'Activar sonido');
+        video.play().catch(navigate);
+      });
     } catch (_) { navigate(); }
 
     overlay.addEventListener('pageshow', resetOverlay);

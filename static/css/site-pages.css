@@ -226,6 +226,7 @@ html[data-season="amor-amistad"] .topbar .main-nav { --season-accent: #e99aaa; }
 .experience-intro-overlay.is-visible{opacity:1}.experience-intro-overlay video{width:100%;height:100%;display:block;object-fit:cover;object-position:center;opacity:0;transform:scale(1.03);transition:opacity600ms cubic-bezier(.22,1,.36,1),transform600ms cubic-bezier(.22,1,.36,1)}
 .experience-intro-overlay.video-ready video{opacity:1;transform:scale(1)}.experience-intro-overlay.is-leaving{opacity:0}.experience-intro-overlay.is-leaving video{opacity:0;transform:scale(1.02)}
 .experience-intro-skip{position:absolute;right:24px;bottom:24px;z-index:2;padding:9px 14px;border:1px solid rgba(216,185,111,.42);border-radius:999px;background:rgba(7,17,13,.52);color:#f2ede1;font-size:12px;opacity:.65;pointer-events:auto;cursor:pointer}
-@media(max-width:600px){.experience-intro-skip{right:14px;bottom:14px}}
+.experience-intro-sound{position:absolute;right:124px;bottom:24px;z-index:2;padding:9px 14px;border:1px solid rgba(216,185,111,.42);border-radius:999px;background:rgba(7,17,13,.72);color:#f2ede1;font-size:12px;opacity:.82;pointer-events:auto;cursor:pointer}
+@media(max-width:600px){.experience-intro-skip{right:14px;bottom:14px}.experience-intro-sound{right:108px;bottom:14px}}
 @media(prefers-reduced-motion:reduce){.experience-intro-overlay,.experience-intro-overlay video{transition-duration:1ms!important;transform:none!important}}
 .experience-intro-overlay{z-index:99999!important}.experience-intro-overlay.is-leaving{opacity:1!important}.experience-intro-overlay.is-leaving video{transition:opacity420ms ease,transform420ms ease}

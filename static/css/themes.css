@@ -550,14 +550,24 @@ html[data-season="christmas"] .seasonal-snowfall::after {
   will-change: transform;
 }
 html[data-season="christmas"] .seasonal-snowfall::before {
-  background-size: 420px 560px;
-  opacity: .3;
+  background-size: 250px 333px;
+  opacity: .46;
   animation-duration: 72s;
 }
 html[data-season="christmas"] .seasonal-snowfall::after {
   background-position: 110px 170px;
-  background-size: 640px 850px;
-  opacity: .14;
+  background-size: 380px 507px;
+  opacity: .26;
+  animation-duration: 104s;
+}
+html[data-season="christmas"][data-theme] body.admin-module-page .seasonal-snowfall::before {
+  background-size: 250px 333px;
+  opacity: .46;
+  animation-duration: 72s;
+}
+html[data-season="christmas"][data-theme] body.admin-module-page .seasonal-snowfall::after {
+  background-size: 380px 507px;
+  opacity: .26;
   animation-duration: 104s;
 }
 html[data-season="christmas"] body.account-page .account-shell,
@@ -574,14 +584,24 @@ html[data-season="christmas"] body.admin-agenda-page #admin-view {
     background-image: linear-gradient(to top, rgba(236,245,251,.1), rgba(233,242,249,.035) 6px, transparent 16px);
   }
   html[data-season="christmas"] .seasonal-snowfall::before {
-    background-size: 720px 960px;
-    opacity: .18;
-    animation-duration: 100s;
+    background-size: 200px 267px;
+    opacity: .5;
+    animation-duration: 64s;
   }
   html[data-season="christmas"] .seasonal-snowfall::after {
-    background-size: 1080px 1440px;
-    opacity: .07;
-    animation-duration: 140s;
+    background-size: 300px 400px;
+    opacity: .28;
+    animation-duration: 96s;
+  }
+  html[data-season="christmas"][data-theme] body.admin-module-page .seasonal-snowfall::before {
+    background-size: 200px 267px;
+    opacity: .5;
+    animation-duration: 64s;
+  }
+  html[data-season="christmas"][data-theme] body.admin-module-page .seasonal-snowfall::after {
+    background-size: 300px 400px;
+    opacity: .28;
+    animation-duration: 96s;
   }
 }
 html[data-theme="light"] .portfolio-filters button { border-color: transparent; color: #46534b; }

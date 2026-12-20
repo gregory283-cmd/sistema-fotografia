@@ -402,6 +402,41 @@
   });
 
   const canvas = document.getElementById("snow-canvas");
-  if (canvas) { const ctx=canvas.getContext("2d"); let flakes=[]; const resize=()=>{canvas.width=innerWidth*Math.min(devicePixelRatio||1,2);canvas.height=innerHeight*Math.min(devicePixelRatio||1,2);ctx.setTransform(Math.min(devicePixelRatio||1,2),0,0,Math.min(devicePixelRatio||1,2),0,0);flakes=Array.from({length:32},()=>({x:Math.random()*innerWidth,y:Math.random()*innerHeight,r:3+Math.random()*8,v:.12+Math.random()*.28,o:.08+Math.random()*.16}))}; const draw=()=>{ctx.clearRect(0,0,innerWidth,innerHeight);flakes.forEach(p=>{ctx.strokeStyle=`rgba(242,237,225,${p.o})`;ctx.beginPath();ctx.moveTo(p.x-p.r,p.y);ctx.lineTo(p.x+p.r,p.y);ctx.moveTo(p.x,p.y-p.r);ctx.lineTo(p.x,p.y+p.r);ctx.stroke();p.y+=p.v;if(p.y>innerHeight)p.y=-10});requestAnimationFrame(draw)}; resize(); addEventListener("resize",resize); draw(); }
+  if (canvas) {
+    const ctx = canvas.getContext("2d");
+    let flakes = [];
+    const resize = () => {
+      const ratio = Math.min(devicePixelRatio || 1, 2);
+      canvas.width = innerWidth * ratio;
+      canvas.height = innerHeight * ratio;
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      const count = Math.min(120, Math.max(56, Math.round(innerWidth * innerHeight / 12000)));
+      flakes = Array.from({ length: count }, () => ({
+        x: Math.random() * innerWidth,
+        y: Math.random() * innerHeight,
+        r: 1.6 + Math.random() * 3.4,
+        v: .16 + Math.random() * .32,
+        o: .16 + Math.random() * .24
+      }));
+    };
+    const draw = () => {
+      ctx.clearRect(0, 0, innerWidth, innerHeight);
+      flakes.forEach(flake => {
+        ctx.strokeStyle = `rgba(242,237,225,${flake.o})`;
+        ctx.beginPath();
+        ctx.moveTo(flake.x - flake.r, flake.y);
+        ctx.lineTo(flake.x + flake.r, flake.y);
+        ctx.moveTo(flake.x, flake.y - flake.r);
+        ctx.lineTo(flake.x, flake.y + flake.r);
+        ctx.stroke();
+        flake.y += flake.v;
+        if (flake.y > innerHeight) flake.y = -10;
+      });
+      requestAnimationFrame(draw);
+    };
+    resize();
+    addEventListener("resize", resize);
+    draw();
+  }
   console.info("[Experiencia] Ready:", chapters.length, "chapters");
 })();
