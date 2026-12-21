@@ -47,3 +47,32 @@
     </section>
   </div>
 </div>
+<style>
+  body.lightbox-open .topbar { top: -120px !important; visibility: hidden; pointer-events: none; }
+  body.lightbox-returned .topbar { top: 0 !important; visibility: visible !important; pointer-events: auto !important; }
+</style>
+<script>
+  (() => {
+    const lightbox = document.getElementById("lightbox");
+    const topbar = document.querySelector(".topbar");
+    if (!lightbox || !topbar) return;
+    let wasOpen = false;
+    const releaseReturnedHeader = () => document.body.classList.remove("lightbox-returned");
+    window.addEventListener("wheel", releaseReturnedHeader, { passive: true });
+    window.addEventListener("touchstart", releaseReturnedHeader, { passive: true });
+    window.addEventListener("keydown", event => {
+      if (["ArrowDown", "PageDown", "ArrowUp", "PageUp", " "].includes(event.key)) releaseReturnedHeader();
+    });
+    const syncNavigation = () => {
+      const isOpen = !lightbox.classList.contains("hidden");
+      document.body.classList.toggle("lightbox-open", isOpen);
+      topbar.classList.toggle("is-scroll-hidden", isOpen);
+      if (isOpen) document.body.classList.remove("lightbox-returned");
+      else if (wasOpen) document.body.classList.add("lightbox-returned");
+      wasOpen = isOpen;
+    };
+    const observer = new MutationObserver(syncNavigation);
+    observer.observe(lightbox, { attributes: true, attributeFilter: ["class"] });
+    syncNavigation();
+  })();
+</script>
