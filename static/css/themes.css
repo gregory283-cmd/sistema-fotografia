@@ -220,7 +220,8 @@ html[data-theme="light"] .account-page:not(.client-dashboard-page) .account-back
 html[data-theme="light"] body.account-page:not(.client-dashboard-page) { background: #e6e7e1; }
 html[data-theme="light"] body.account-page.client-dashboard-page { background: var(--client-paper); }
 html[data-theme="light"] .account-form label,
-html[data-theme="light"] .notification-preferences-form label { color: #414a43; }
+html[data-theme="light"] .notification-preferences-form label { color: var(--client-ink, var(--text)); }
+html[data-theme="light"] .account-form label { color: var(--text); }
 
 html[data-theme="light"] .pin-modal,
 html[data-theme="light"] .phone-modal { border-color: var(--line); background: #fffefa; color: var(--text); }
@@ -233,44 +234,20 @@ html[data-theme="light"] .phone-setup-form label,
 html[data-theme="light"] .phone-setup-form .phone-consent { color: #414a43; }
 html[data-theme="light"] .modal-backdrop { background: rgba(28, 33, 29, .48); }
 
-html[data-theme="light"] .client-dashboard-page {
-  --client-ink: #252b27;
-  --client-muted: #59645d;
-  --client-line: rgba(37, 43, 39, .18);
-  --client-paper: #e5e6e0;
-  --client-surface: #f0efe8;
-  --client-green: #496b55;
-  --client-copper: #986844;
-  --client-card-head: #e1e3dc;
-  --client-detail-surface: #e9eae4;
-  --client-date-surface: #d7e0d7;
-}
-html[data-theme="dark"] .client-dashboard-page {
-  --client-ink: #f4f1ec;
-  --client-muted: #aaa69f;
-  --client-line: rgba(255, 255, 255, .12);
-  --client-paper: #09090b;
-  --client-surface: #141416;
-  --client-green: #91b79d;
-  --client-copper: #d1b58d;
-  --client-card-head: #191a1c;
-  --client-detail-surface: #111214;
-  --client-date-surface: #28352d;
+html[data-theme] .client-dashboard-page {
+  --client-ink: var(--text);
+  --client-muted: var(--muted);
+  --client-line: var(--line);
+  --client-paper: var(--bg);
+  --client-surface: color-mix(in srgb, var(--panel) 92%, transparent);
+  --client-green: var(--green);
+  --client-copper: var(--gold);
+  --client-card-head: color-mix(in srgb, var(--panel) 92%, var(--gold) 8%);
+  --client-detail-surface: color-mix(in srgb, var(--panel) 85%, var(--gold) 15%);
+  --client-date-surface: color-mix(in srgb, var(--panel) 78%, var(--gold) 22%);
   background: var(--client-paper);
   color: var(--client-ink);
 }
-html[data-theme="dark"] .client-dashboard-page .client-metric-featured,
-html[data-theme="dark"] .client-dashboard-page .client-upcoming-date { background: #202a23; }
-html[data-theme="light"] .client-dashboard-page .client-metric-featured,
-html[data-theme="light"] .client-dashboard-page .client-upcoming-date { background: #dce1d9; }
-html[data-theme="dark"] .client-dashboard-page .client-album-cover { background: #202225; color: #a4aaa4; }
-html[data-theme="dark"] .client-dashboard-page .client-album-status { background: #252628; color: #c2c2bd; }
-html[data-theme="dark"] .client-dashboard-page .client-album-status.is-available { background: #203126; color: #a8d2b2; }
-html[data-theme="dark"] .client-dashboard-page .session-status { background: rgba(209,181,141,.1); color: #ead4b4; }
-html[data-theme="dark"] .client-dashboard-page .client-demo-delete-button { border-color: rgba(230, 133, 124, .34); background: rgba(230, 133, 124, .1); color: #f0aaa2; }
-html[data-theme="dark"] .client-dashboard-page .client-demo-badge { border-color: rgba(209,181,141,.28); background: rgba(209,181,141,.1); color: #ead4b4; }
-html[data-theme="dark"] .client-dashboard-page .notification-preferences-form input.settings-phone-input { background: #111114; color: var(--client-ink); }
-html[data-theme="dark"] .client-dashboard-page .notification-preferences-form .today-button { background: #31483a; color: #eef4ef; }
 
 .theme-toggle {
   display: inline-grid;

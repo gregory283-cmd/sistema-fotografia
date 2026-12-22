@@ -64,8 +64,19 @@
         locale: "es"
       });
     }
-    if (document.getElementById("client-login-state")) {
-      window.google.accounts.id.prompt();
+    if (config.dataset.oneTap === "true") {
+      const requestPrompt = () => window.google.accounts.id.prompt();
+      const intro = document.getElementById("site-intro");
+      if (intro && !intro.hidden) {
+        const observer = new MutationObserver(() => {
+          if (!intro.hidden) return;
+          observer.disconnect();
+          requestPrompt();
+        });
+        observer.observe(intro, { attributes: true, attributeFilter: ["hidden"] });
+      } else {
+        requestPrompt();
+      }
     }
   };
   googleScript.onerror = () => {

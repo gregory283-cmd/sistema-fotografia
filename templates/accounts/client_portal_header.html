@@ -1,0 +1,11 @@
+{% load static %}
+<header class="client-portal-header">
+  <a class="client-portal-brand" href="{% url 'home' %}" aria-label="Eusnolia Fotografía, inicio">
+    <img src="{% static 'images/logo dorado.png' %}" data-light-src="{% static 'images/negro.png' %}" data-dark-src="{% static 'images/logo dorado.png' %}" alt="Eusnolia Fotografía">
+  </a>
+  <div class="client-portal-header-actions">
+    <a class="client-site-link" href="{% url 'home' %}"><i data-lucide="arrow-up-right" aria-hidden="true"></i><span>Volver al sitio</span></a>
+    <button class="theme-toggle" type="button" data-theme-toggle aria-label="Cambiar tema" title="Cambiar tema"><i data-lucide="sun"></i></button>
+    {% include 'catalog/client_account_menu.html' %}
+  </div>
+</header>

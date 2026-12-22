@@ -20,6 +20,11 @@
 .portfolio-page-intro > p:not(.eyebrow) { max-width: 620px; margin: 12px 0 18px; color: var(--muted); font-size: 13px; line-height: 1.65; }
 .portfolio-page-intro .primary-button { justify-self: start; text-decoration: none; }
 .home-page .hero-copy .primary-button { text-decoration: none; }
+.hero-client-signin { display: grid; width: min(100%, 360px); gap: 7px; margin-top: 18px; }
+.hero-client-signin > span { color: var(--muted); font-size: 10px; font-weight: 600; }
+.hero-google-signin { min-height: 44px; max-width: 100%; }
+.hero-google-signin iframe { max-width: 100%; }
+.hero-client-signin > p { min-height: 16px; margin: 0; color: var(--muted); font-size: 10px; line-height: 1.4; }
 .portfolio-page .portfolio-section { padding: 34px 0 0; }
 .portfolio-page .portfolio-section .masonry { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .portfolio-page .portfolio-section .portfolio-item { height: 320px; }

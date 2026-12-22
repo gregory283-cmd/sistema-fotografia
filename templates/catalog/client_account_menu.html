@@ -1,10 +1,17 @@
 <div class="client-account-menu" data-client-account-menu>
-  <button class="client-account-menu-trigger" type="button" data-client-account-trigger aria-label="Mi cuenta y opciones de sesión" aria-expanded="false" aria-haspopup="menu" aria-controls="client-account-menu-panel">
+  <button class="client-account-menu-trigger" type="button" data-client-account-trigger aria-label="Abrir menú de cuenta de {{ client_account.name }}" aria-expanded="false" aria-haspopup="menu" aria-controls="client-account-menu-panel">
     <span class="client-account-menu-avatar"><i data-lucide="circle-user-round" aria-hidden="true"></i>{% if client_account.google_picture_url %}<img src="{{ client_account.google_picture_url }}" alt="" referrerpolicy="no-referrer">{% endif %}</span>
-    <span class="client-account-menu-label">Mi cuenta</span><i class="client-account-menu-chevron" data-lucide="chevron-down" aria-hidden="true"></i>
+    <span class="client-account-menu-label">{{ client_account.name|truncatechars:18 }}</span><i class="client-account-menu-chevron" data-lucide="chevron-down" aria-hidden="true"></i>
   </button>
   <div class="client-account-menu-panel" id="client-account-menu-panel" role="menu" hidden>
-    <a href="{% url 'client_account' %}#client-account-state" role="menuitem"><i data-lucide="user-round" aria-hidden="true"></i> Mi perfil</a>
+    <header class="client-account-menu-profile" role="presentation">
+      <span class="client-account-menu-avatar"><i data-lucide="circle-user-round" aria-hidden="true"></i>{% if client_account.google_picture_url %}<img src="{{ client_account.google_picture_url }}" alt="" referrerpolicy="no-referrer">{% endif %}</span>
+      <span class="client-account-menu-profile-copy"><b>{{ client_account.name }}</b><span>{{ client_account.email }}</span><small class="{% if not client_email_verified %}is-unverified{% endif %}"><i data-lucide="{% if client_email_verified %}badge-check{% else %}badge-alert{% endif %}" aria-hidden="true"></i>{% if client_email_verified %}Correo verificado{% else %}Verificación no disponible{% endif %}</small></span>
+    </header>
+    <a href="{% url 'client-profile' %}" role="menuitem"><i data-lucide="user-round" aria-hidden="true"></i> Mi perfil</a>
+    <a href="{% url 'client_account' %}#client-settings-section" role="menuitem"><i data-lucide="settings-2" aria-hidden="true"></i> Ajustes</a>
+    <a href="{% url 'home' %}" role="menuitem"><i data-lucide="arrow-up-right" aria-hidden="true"></i> Volver al sitio</a>
+    <span class="client-account-menu-separator" role="separator"></span>
     <form id="client-logout-form" method="post" action="{% url 'client-logout' %}" data-client-logout-form>
       {% csrf_token %}
       <button type="submit" role="menuitem"><i data-lucide="log-out" aria-hidden="true"></i> Cerrar sesión</button>

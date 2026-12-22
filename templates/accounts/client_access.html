@@ -110,17 +110,19 @@
     .account-back:hover { color: #f4f1ec; }
     @media (max-width: 760px) { .account-shell { grid-template-columns: 1fr; } .account-page:not(.client-dashboard-page) .account-image { display: flex; min-height: 34svh; height: 34svh; padding: 20px 24px; background-position: center 27%; } .account-image > div { padding-left: 15px; } .account-page:not(.client-dashboard-page) .account-image h1 { max-width: 420px; font-size: clamp(34px, 9vw, 48px); } .account-page:not(.client-dashboard-page) .account-image p { margin-top: 8px; font-size: 12px; } .account-panel { min-height: 66svh; padding: 38px 24px 44px; } .account-brand { top: 18px; left: 22px; } .client-portal-layout { grid-template-columns: 1fr; gap: 14px; } .client-sidebar { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 0 8px; border-right: 0; border-bottom: 1px solid rgba(255,255,255,.1); } .client-sidebar button { justify-content: center; border-left: 0; border-bottom: 2px solid transparent; } .client-sidebar button:hover, .client-sidebar button.active { border-bottom-color: #d1b58d; } }
   </style>
-  <link rel="stylesheet" href="{% static 'css/client-dashboard.css' %}?v=20261222-1">
-  <link rel="stylesheet" href="{% static 'css/client-account-menu.css' %}?v=20261209-1">
-  <link rel="stylesheet" href="{% static 'css/themes.css' %}?v=20261222-1">
+  <link rel="stylesheet" href="{% static 'css/client-dashboard.css' %}?v=20261222-2">
+  <link rel="stylesheet" href="{% static 'css/client-account-menu.css' %}?v=20261222-2">
+  <link rel="stylesheet" href="{% static 'css/themes.css' %}?v=20261222-2">
   <link rel="stylesheet" href="{% static 'css/admin-mobile-entry.css' %}?v=20261130-1">
   <link rel="stylesheet" href="{% static 'css/access-transition.css' %}?v=20261202-2">
   <link rel="stylesheet" href="{% static 'css/social-links.css' %}?v=20261204-3">
 </head>
 <body class="account-page{% if client_account %} client-dashboard-page{% endif %}">
   <div class="seasonal-snowfall" aria-hidden="true"></div>
-  <a class="brand account-brand" href="{% url 'home' %}" aria-label="Eusnolia Fotografía, inicio"><img class="brand-logo" src="{% static 'images/logo dorado.png' %}" data-light-src="{% static 'images/negro.png' %}" data-dark-src="{% static 'images/logo dorado.png' %}" alt="Eusnolia Fotografía"></a>
-  <button class="theme-toggle account-theme-toggle" type="button" data-theme-toggle aria-label="Cambiar tema" title="Cambiar tema"><i data-lucide="sun"></i></button>
+  {% if client_account %}{% include 'accounts/client_portal_header.html' %}{% else %}
+    <a class="brand account-brand" href="{% url 'home' %}" aria-label="Eusnolia Fotografía, inicio"><img class="brand-logo" src="{% static 'images/logo dorado.png' %}" data-light-src="{% static 'images/negro.png' %}" data-dark-src="{% static 'images/logo dorado.png' %}" alt="Eusnolia Fotografía"></a>
+    <button class="theme-toggle account-theme-toggle" type="button" data-theme-toggle aria-label="Cambiar tema" title="Cambiar tema"><i data-lucide="sun"></i></button>
+  {% endif %}
   {% include 'catalog/access_transition.html' %}
   {% include 'catalog/social_links.html' %}
   <main class="account-shell{% if client_account %} client-dashboard-shell{% endif %}">
@@ -133,11 +135,6 @@
               <p class="eyebrow"><i class="season-ornament" data-site-season-icon aria-hidden="true"></i>Tu espacio privado</p>
               <h2 id="account-title">Hola, {{ client_account.name }}</h2>
               <p class="account-description">Tus sesiones, recuerdos y entregas, en un solo lugar.</p>
-            </div>
-            <div class="client-dashboard-actions">
-              <div class="client-account-identity"><span class="client-account-identity-avatar">{% if client_account.google_picture_url %}<img src="{{ client_account.google_picture_url }}" alt="" referrerpolicy="no-referrer">{% else %}<i data-lucide="circle-user-round" aria-hidden="true"></i>{% endif %}</span><div><span>Cuenta verificada</span><b>{{ client_account.email }}</b></div></div>
-              <a class="client-site-link" href="{% url 'home' %}"><i data-lucide="arrow-up-right"></i> Volver al sitio</a>
-              {% include 'catalog/client_account_menu.html' %}
             </div>
           </header>
           {% if not client_account.phone %}
@@ -162,11 +159,12 @@
               <button class="active" type="button" data-client-section="overview"><i data-lucide="layout-dashboard"></i> Resumen</button>
               <button type="button" data-client-section="sessions"><i data-lucide="calendar-days"></i> Sesiones</button>
               <button type="button" data-client-section="albums"><i data-lucide="images"></i> Mis álbumes</button>
-              <button type="button" data-client-section="settings"><i data-lucide="settings-2"></i> Ajustes</button>
+              <a href="{% url 'client-profile' %}" aria-label="Abrir Mi perfil"><i data-lucide="user-round"></i><span>Mi perfil</span></a>
+              <button type="button" data-client-section="settings" data-nav-settings><i data-lucide="settings-2"></i> Ajustes</button>
             </nav>
             <div class="client-account-content">
-              <section id="client-overview-section" class="client-account-section client-overview" aria-labelledby="client-overview-title">
-                <div class="client-section-heading"><div><p class="client-section-kicker">PANEL DEL CLIENTE</p><h3 id="client-overview-title">Tu historia, en un solo lugar</h3><p>Todo lo que necesitas para disfrutar cada momento.</p></div><button id="client-demo-delete-open" class="client-demo-delete-button" type="button" hidden><i data-lucide="trash-2"></i> Eliminar datos de prueba</button></div>
+              <section id="client-overview-section" class="client-account-section client-overview" aria-label="Resumen de tu cuenta">
+                <div class="client-overview-toolbar"><button id="client-demo-delete-open" class="client-demo-delete-button" type="button" hidden><i data-lucide="trash-2"></i> Eliminar datos de prueba</button></div>
                 <div class="client-metrics" aria-label="Resumen de tu cuenta">
                   <article class="client-metric"><span>Sesiones</span><b id="client-metric-sessions">—</b><i data-lucide="calendar-check-2"></i></article>
                   <article class="client-metric"><span>Álbumes</span><b id="client-metric-albums">—</b><i data-lucide="images"></i></article>
@@ -237,7 +235,7 @@
       {% else %}
         <div class="account-state" id="client-login-state">
           <p class="eyebrow"><i class="season-ornament" data-site-season-icon aria-hidden="true"></i>Acceso de clientes</p><h2 id="account-title">Mi cuenta</h2>
-          <p class="account-description">Entra con Google o recibe un código seguro en tu correo.</p>
+          <p class="account-description">Recibe un código seguro en tu correo para acceder a tu espacio.</p>
           <div class="account-mode-switch" role="group" aria-label="Acceso de clientes">
             <button id="client-login-mode" type="button" aria-pressed="true">Iniciar sesión</button>
             <button id="client-register-mode" type="button" aria-pressed="false">Crear cuenta</button>
@@ -250,12 +248,6 @@
               <label for="client-login-email">Correo electrónico<input id="client-login-email" class="client-field" name="email" type="email" autocomplete="email" maxlength="254" required></label>
               <button id="client-login-send" class="primary-button full" type="submit">Enviar código</button>
             </form>
-            {% if google_client_id %}
-              <div id="client-google-signin-section" class="google-signin-section">
-                <div class="google-signin-divider"><span>o continúa con</span></div>
-                <div id="google-signin-button" class="google-signin"></div>
-              </div>
-            {% endif %}
             <form class="account-form" id="client-register-form" hidden>
               {% csrf_token %}
               <input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px">
@@ -275,14 +267,11 @@
       <a class="account-back" href="{% url 'home' %}"><i data-lucide="arrow-left"></i> Volver al sitio</a>
     </section>
   </main>
-  <form id="google-auth-csrf" hidden>{% csrf_token %}</form>
-  <div id="google-auth-config" data-client-id="{{ google_client_id }}" hidden></div>
   <script>window.apiUrl = path => `${window.API_BASE_URL || ""}${path}`; lucide.createIcons();</script>
   <script src="{% static 'js/themes.js' %}?v=20261206-3"></script>
   <script src="{% static 'js/field-requirements.js' %}"></script>
-  <script src="{% static 'js/account.js' %}?v=20261222-1"></script>
-  <script src="{% static 'js/client-account-menu.js' %}?v=20261209-1"></script>
-  <script src="{% static 'js/google-auth.js' %}?v=20261222-1"></script>
+  <script src="{% static 'js/account.js' %}?v=20261222-2"></script>
+  <script src="{% static 'js/client-account-menu.js' %}?v=20261222-2"></script>
   <script src="{% static 'js/admin-mobile-entry.js' %}?v=20261206-4"></script>
   <script src="{% static 'js/access-transition.js' %}?v=20261222-1" defer></script>
 </body>

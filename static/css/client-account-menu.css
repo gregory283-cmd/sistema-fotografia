@@ -1,20 +1,39 @@
-.client-account-menu { position: relative; z-index: 90; }
-.client-account-menu-trigger { display: inline-flex; min-height: 40px; align-items: center; gap: 8px; padding: 3px 11px 3px 4px; border: 1px solid rgba(224,169,109,.26); border-radius: 999px; background: rgba(224,169,109,.08); color: #ead4b4; font-size: 11px; font-weight: 700; }
-.client-account-menu-trigger:hover, .client-account-menu-trigger[aria-expanded="true"] { border-color: rgba(224,169,109,.56); background: rgba(224,169,109,.15); }
-.client-account-menu-avatar { position: relative; display: grid; width: 32px; height: 32px; flex: 0 0 32px; place-items: center; overflow: hidden; border: 1px solid rgba(224,169,109,.4); border-radius: 50%; background: rgba(9,18,17,.8); color: #d1b58d; }
+.client-account-menu {
+  --menu-surface: var(--panel, #111114);
+  --menu-text: var(--text, #f4f1ec);
+  --menu-muted: var(--muted, #a39f99);
+  --menu-accent: var(--gold, #d1b58d);
+  --menu-line: var(--line, rgba(255,255,255,.1));
+  position: relative;
+  z-index: 120;
+}
+.client-account-menu-trigger { display: inline-flex; min-height: 42px; max-width: min(260px, 42vw); align-items: center; gap: 9px; padding: 3px 12px 3px 4px; border: 1px solid color-mix(in srgb, var(--menu-accent) 32%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--menu-accent) 9%, var(--menu-surface)); color: var(--menu-text); font-size: 11px; font-weight: 700; }
+.client-account-menu-trigger:hover, .client-account-menu-trigger[aria-expanded="true"] { border-color: color-mix(in srgb, var(--menu-accent) 65%, transparent); background: color-mix(in srgb, var(--menu-accent) 15%, var(--menu-surface)); }
+.client-account-menu-avatar { position: relative; display: grid; width: 34px; height: 34px; flex: 0 0 34px; place-items: center; overflow: hidden; border: 1px solid color-mix(in srgb, var(--menu-accent) 48%, transparent); border-radius: 50%; background: color-mix(in srgb, var(--menu-surface) 85%, var(--menu-accent)); color: var(--menu-accent); }
 .client-account-menu-avatar > svg { width: 18px; height: 18px; }
 .client-account-menu-avatar > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.client-account-menu-chevron { width: 13px; height: 13px; color: rgba(234,212,180,.7); }
-.client-account-menu-panel { position: absolute; top: calc(100% + 8px); right: 0; z-index: 120; display: grid; width: max-content; min-width: 184px; gap: 3px; padding: 6px; border: 1px solid rgba(224,169,109,.25); border-radius: 6px; background: rgba(12,18,17,.98); box-shadow: 0 14px 32px rgba(0,0,0,.32); }
+.client-account-menu-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.client-account-menu-chevron { width: 13px; height: 13px; flex: 0 0 13px; color: var(--menu-muted); }
+.client-account-menu-panel { position: absolute; top: calc(100% + 8px); right: 0; z-index: 300; display: grid; width: min(320px, calc(100vw - 24px)); gap: 3px; padding: 8px; border: 1px solid var(--menu-line); border-radius: 7px; background: var(--menu-surface); color: var(--menu-text); box-shadow: 0 16px 42px rgba(0,0,0,.24); }
 .client-account-menu-panel[hidden] { display: none; }
-.client-account-menu-panel a, .client-account-menu-panel form > button { display: flex; width: 100%; min-height: 40px; align-items: center; gap: 9px; padding: 0 10px; border: 0; border-radius: 4px; background: transparent; color: rgba(244,241,236,.84); font: inherit; font-size: 11px; text-align: left; text-decoration: none; cursor: pointer; }
-.client-account-menu-panel a:hover, .client-account-menu-panel form > button:hover { background: rgba(224,169,109,.1); color: #f1d6ac; }
-.client-account-menu-panel a svg, .client-account-menu-panel form > button svg { width: 15px; height: 15px; color: #d1b58d; }
+.client-account-menu-profile { display: grid; grid-template-columns: 42px minmax(0,1fr); align-items: center; gap: 11px; padding: 8px 7px 12px; border-bottom: 1px solid var(--menu-line); }
+.client-account-menu-profile .client-account-menu-avatar { width: 42px; height: 42px; }
+.client-account-menu-profile-copy { display: grid; min-width: 0; gap: 4px; }
+.client-account-menu-profile-copy > b, .client-account-menu-profile-copy > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.client-account-menu-profile-copy > b { font-size: 12px; }
+.client-account-menu-profile-copy > span { color: var(--menu-muted); font-size: 10px; }
+.client-account-menu-profile-copy > small { display: inline-flex; align-items: center; gap: 4px; color: var(--green, #78c59b); font-size: 9px; }
+.client-account-menu-profile-copy > small.is-unverified { color: var(--menu-accent); }
+.client-account-menu-profile-copy > small svg { width: 12px; height: 12px; }
+.client-account-menu-panel a, .client-account-menu-panel form > button { display: flex; width: 100%; min-height: 42px; align-items: center; gap: 10px; padding: 0 10px; border: 0; border-radius: 4px; background: transparent; color: var(--menu-text); font: inherit; font-size: 11px; text-align: left; text-decoration: none; cursor: pointer; }
+.client-account-menu-panel a:hover, .client-account-menu-panel form > button:hover { background: color-mix(in srgb, var(--menu-accent) 11%, transparent); }
+.client-account-menu-panel a svg, .client-account-menu-panel form > button svg { width: 15px; height: 15px; color: var(--menu-accent); }
 .client-account-menu-panel form { margin: 0; }
 .client-account-menu-panel form > button:disabled { cursor: wait; opacity: .6; }
-.client-account-menu-error { max-width: 200px; margin: 2px 8px 6px; color: #e69da5; font-size: 10px; line-height: 1.4; }
+.client-account-menu-separator { height: 1px; margin: 4px 5px; background: var(--menu-line); }
+.client-account-menu-error { max-width: 260px; margin: 2px 8px 6px; color: var(--menu-accent); font-size: 10px; line-height: 1.4; }
 .client-account-menu-error[hidden] { display: none; }
 @media (max-width: 520px) {
-  .client-account-menu-trigger { width: 40px; min-height: 40px; justify-content: center; padding: 3px; }
+  .client-account-menu-trigger { width: 42px; min-height: 42px; justify-content: center; padding: 3px; }
   .client-account-menu-label, .client-account-menu-chevron { display: none; }
 }

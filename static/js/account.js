@@ -61,6 +61,24 @@
     button.addEventListener("click", () => showClientSection(button.dataset.clientSection));
   });
 
+  function showSectionFromHash() {
+    const section = document.getElementById(window.location.hash.slice(1));
+    if (!section?.classList.contains("client-account-section")) return;
+    showClientSection(section.id.replace(/^client-/, "").replace(/-section$/, ""));
+  }
+
+  showSectionFromHash();
+  window.addEventListener("hashchange", showSectionFromHash);
+
+  document.querySelectorAll("[data-profile-avatar] [data-avatar-image]").forEach(image => {
+    const useInitials = () => {
+      image.hidden = true;
+      image.closest("[data-profile-avatar]")?.classList.add("is-fallback");
+    };
+    image.addEventListener("error", useInitials, { once: true });
+    if (image.complete && !image.naturalWidth) useInitials();
+  });
+
   function csrfToken(form) {
     return form?.querySelector('[name="csrfmiddlewaretoken"]')?.value || "";
   }
@@ -458,6 +476,21 @@
     return card;
   }
 
+  function renderEmptyState(iconName, text, href, actionLabel) {
+    const empty = document.createElement("article");
+    empty.className = "client-empty-state";
+    const icon = document.createElement("i");
+    icon.dataset.lucide = iconName;
+    icon.setAttribute("aria-hidden", "true");
+    const copy = document.createElement("p");
+    copy.textContent = text;
+    const action = document.createElement("a");
+    action.href = href;
+    action.textContent = actionLabel;
+    empty.append(icon, copy, action);
+    return empty;
+  }
+
   function renderOverviewAlbum(gallery, appointment) {
     const item = document.createElement("article");
     item.className = "client-overview-album";
@@ -467,10 +500,18 @@
       cover.alt = "";
       cover.loading = "lazy";
       item.append(cover);
+    } else {
+      const placeholder = document.createElement("span");
+      placeholder.className = "client-overview-album-placeholder";
+      const icon = document.createElement("i");
+      icon.dataset.lucide = "image";
+      icon.setAttribute("aria-hidden", "true");
+      placeholder.append(icon);
+      item.append(placeholder);
     }
     const detail = document.createElement("div");
     const title = document.createElement("b");
-    title.textContent = appointment.service;
+    title.textContent = gallery.title || appointment.service;
     const caption = document.createElement("span");
     caption.textContent = gallery.photos.length
       ? `${gallery.photos.length} ${gallery.photos.length === 1 ? "foto" : "fotos"}`
@@ -526,10 +567,12 @@
       const overviewAlbums = document.getElementById("client-overview-albums-list");
       overviewAlbums.replaceChildren(...galleries.slice(0, 3).map(item => renderOverviewAlbum(item.gallery, item.appointment)));
       if (!galleries.length) {
-        const emptyAlbums = document.createElement("p");
-        emptyAlbums.className = "client-dashboard-message";
-        emptyAlbums.textContent = "Tus álbumes aparecerán aquí cuando estén listos.";
-        overviewAlbums.append(emptyAlbums);
+        overviewAlbums.append(renderEmptyState(
+          "images",
+          "Tus álbumes aparecerán aquí cuando estén listos.",
+          "/portafolio/",
+          "Explorar portafolio"
+        ));
       }
       const upcomingAppointment = appointments.find(appointment =>
         !["CANCELADO", "LIBERADO"].includes(appointment.status)
@@ -539,10 +582,12 @@
       upcomingContainer.replaceChildren();
       if (upcomingAppointment) upcomingContainer.append(renderOverviewAppointment(upcomingAppointment));
       else {
-        const emptyUpcoming = document.createElement("p");
-        emptyUpcoming.className = "client-dashboard-message";
-        emptyUpcoming.textContent = "Aún no tienes sesiones próximas.";
-        upcomingContainer.append(emptyUpcoming);
+        upcomingContainer.append(renderEmptyState(
+          "calendar-plus",
+          "Aún no tienes sesiones próximas.",
+          "/reservar/",
+          "Reservar sesión"
+        ));
       }
       if (!appointments.length) {
         dashboardMessage.textContent = "Todavía no hay sesiones asociadas a esta cuenta.";

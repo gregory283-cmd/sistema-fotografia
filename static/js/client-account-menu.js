@@ -8,6 +8,9 @@
     };
 
     trigger.addEventListener("click", () => setOpen(panel.hidden));
+    panel.querySelectorAll("a[href]").forEach(link => {
+      link.addEventListener("click", () => setOpen(false));
+    });
     menu.querySelectorAll(".client-account-menu-avatar img").forEach(image => {
       image.addEventListener("error", () => { image.hidden = true; }, { once: true });
     });

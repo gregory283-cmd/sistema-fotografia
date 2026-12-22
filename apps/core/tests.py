@@ -937,6 +937,15 @@ class BookingApiTests(TestCase):
         )
         client_record.user = user
         client_record.save(update_fields=["user"])
+        other_client = Client.objects.create(
+            name="Cuenta privada ajena",
+            email="other-private-profile@example.com",
+        )
+        other_user = get_user_model().objects.create_user(
+            username="other-private-profile", email=other_client.email, password=None
+        )
+        other_client.user = other_user
+        other_client.save(update_fields=["user"])
         self.client.force_login(user)
         booking_page = self.client.get("/reservar/")
         self.assertContains(booking_page, 'id="authenticated-client-context"')
@@ -2291,12 +2300,52 @@ class BookingApiTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'id="client-login-email-form"')
         self.assertContains(response, 'id="client-login-code-form"')
-        self.assertContains(response, 'id="google-signin-button"')
-        self.assertContains(response, "/static/js/google-auth.js")
+        self.assertNotContains(response, 'id="google-signin-button"')
+        self.assertNotContains(response, "/static/js/google-auth.js")
         self.assertContains(response, "/static/js/account.js")
         self.assertNotContains(response, 'aria-label="Acceso al panel administrativo"')
         self.assertNotContains(response, 'href="/gestion/"')
         self.assertContains(response, "/static/js/admin-mobile-entry.js")
+        with override_settings(GOOGLE_CLIENT_ID="public-test-client-id"):
+            homepage = HttpClient().get("/")
+        self.assertContains(homepage, 'id="google-signin-button"')
+        self.assertContains(homepage, 'data-one-tap="true"')
+        self.assertContains(homepage, "/static/js/google-auth.js")
+
+    def test_client_profile_is_authenticated_and_scoped_to_its_client(self):
+        anonymous = HttpClient().get("/mi-cuenta/perfil/")
+        self.assertRedirects(anonymous, "/mi-cuenta/?next=/mi-cuenta/perfil/", fetch_redirect_response=False)
+
+        client_record = Client.objects.create(
+            name="María Perfil",
+            email="maria-profile@example.com",
+            google_sub="maria-profile-google-sub",
+            google_picture_url="https://lh3.googleusercontent.com/profile-photo",
+        )
+        user = get_user_model().objects.create_user(
+            username="maria-profile-client", email=client_record.email, password=None
+        )
+        client_record.user = user
+        client_record.save(update_fields=["user"])
+        self.client.force_login(user)
+
+        response = self.client.get("/mi-cuenta/perfil/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "María Perfil")
+        self.assertContains(response, "maria-profile@example.com")
+        self.assertContains(response, "Google")
+        self.assertContains(response, 'referrerpolicy="no-referrer"')
+        self.assertContains(response, "M")
+        self.assertNotContains(response, "admin@example.com")
+        self.assertNotContains(response, "Cuenta privada ajena")
+
+        dashboard = self.client.get("/mi-cuenta/")
+        self.assertNotContains(dashboard, 'class="client-account-identity"')
+        self.assertContains(dashboard, 'href="/mi-cuenta/perfil/"')
+        self.assertContains(dashboard, "data-nav-settings")
+
+        self.client.force_login(get_user_model().objects.get(username="admin"))
+        self.assertEqual(self.client.get("/mi-cuenta/perfil/").status_code, 404)
 
     def test_admin_login_and_mutations_require_csrf(self):
         csrf_client = HttpClient(enforce_csrf_checks=True)

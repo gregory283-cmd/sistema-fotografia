@@ -16,6 +16,7 @@ urlpatterns = [
     path("gestion/ajustes/", views.admin_settings, name="admin-settings"),
     path("gestion/portafolio/", views.admin_portfolio, name="admin-portfolio"),
     path("gestion/presupuesto/", views.admin_pricing, name="admin-pricing"),
+    path("mi-cuenta/perfil/", views.client_profile, name="client-profile"),
     path("mi-cuenta/", views.client_account, name="client_account"),
     path("instagram/connect/", views.instagram_connect, name="instagram-connect"),
     path("instagram/callback/", views.instagram_oauth_callback, name="instagram-oauth-callback"),

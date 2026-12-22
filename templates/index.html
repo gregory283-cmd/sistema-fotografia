@@ -19,8 +19,8 @@
   <link rel="stylesheet" href="{% static 'css/portfolio.css' %}?v=20261206-5">
   <link rel="stylesheet" href="{% static 'css/access-transition.css' %}?v=20261202-2">
   <link rel="stylesheet" href="{% static 'css/social-links.css' %}?v=20261204-3">
-  <link rel="stylesheet" href="{% static 'css/site-pages.css' %}?v=20261220-5">
-  <link rel="stylesheet" href="{% static 'css/client-account-menu.css' %}?v=20261209-1">
+  <link rel="stylesheet" href="{% static 'css/site-pages.css' %}?v=20261222-1">
+  <link rel="stylesheet" href="{% static 'css/client-account-menu.css' %}?v=20261222-2">
   <link rel="stylesheet" href="{% static 'css/site-switch.css' %}?v=20261208-6">
   <link rel="stylesheet" href="{% static 'css/admin-experience.css' %}?v=20261130-4">
   <link rel="stylesheet" href="{% static 'css/admin-mobile-entry.css' %}?v=20261130-1">
@@ -160,6 +160,13 @@
         <h1>Momentos que<br><em>permanecen.</em></h1>
         <p class="hero-description">Retratos, bodas y campañas creados con una dirección cuidadosa y una estética atemporal.</p>
         <a class="primary-button" href="{% url 'booking' %}"><img class="christmas-booking-icon" src="{% static 'images/christmas-tree.svg' %}" alt="" aria-hidden="true"><span>Reservar sesión</span><i data-lucide="arrow-up-right" aria-hidden="true"></i></a>
+        {% if google_client_id and not client_account and not request.user.is_authenticated %}
+          <div class="hero-client-signin">
+            <span>Acceso rápido de clientes</span>
+            <div id="google-signin-button" class="hero-google-signin"></div>
+            <p id="google-auth-status" role="status" aria-live="polite"></p>
+          </div>
+        {% endif %}
       </div>
       <div class="hero-visual" data-reveal>
         <img class="christmas-hero-tree" src="{% static 'images/christmas-tree.svg' %}" alt="" aria-hidden="true" decoding="async">
@@ -337,6 +344,10 @@
 
   {% include 'catalog/portfolio_lightbox.html' %}
 
+  {% if google_client_id and not client_account and not request.user.is_authenticated %}
+  <form id="google-auth-csrf" hidden>{% csrf_token %}</form>
+  <div id="google-auth-config" data-client-id="{{ google_client_id }}" data-one-tap="true" hidden></div>
+  {% endif %}
   <script>
     window.apiUrl = path => `${window.API_BASE_URL || ""}${path}`;
   </script>
@@ -347,7 +358,8 @@
   <script src="{% static 'js/wizard.js' %}?v=20261209-1"></script>
   {% endif %}
   <script src="{% static 'js/site.js' %}?v=20261219-1" defer></script>
-  <script src="{% static 'js/client-account-menu.js' %}?v=20261209-1" defer></script>
+  {% if google_client_id and not client_account and not request.user.is_authenticated %}<script src="{% static 'js/google-auth.js' %}?v=20261222-hero" defer></script>{% endif %}
+  <script src="{% static 'js/client-account-menu.js' %}?v=20261222-2" defer></script>
   <script src="{% static 'js/site-intro.js' %}?v=20261129-9"></script>
   <script src="{% static 'js/admin-mobile-entry.js' %}?v=20261206-4"></script>
   <script src="{% static 'js/access-transition.js' %}?v=20261202-1" defer></script>

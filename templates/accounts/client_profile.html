@@ -1,0 +1,100 @@
+{% load static %}
+<!doctype html>
+<html lang="es" data-theme="dark" data-season="{{ season_mode|default:'classic' }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#09090b">
+  {% include 'catalog/favicon.html' %}
+  <script>try { document.documentElement.dataset.theme = localStorage.getItem("eusnolia-theme") || "dark"; } catch { document.documentElement.dataset.theme = "dark"; }</script>
+  <title>Mi perfil · Eusnolia Fotografía</title>
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&family=Playfair+Display:wght@500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+  <link rel="stylesheet" href="{% static 'css/client-dashboard.css' %}?v=20261222-2">
+  <link rel="stylesheet" href="{% static 'css/client-account-menu.css' %}?v=20261222-2">
+  <link rel="stylesheet" href="{% static 'css/themes.css' %}?v=20261222-2">
+  <link rel="stylesheet" href="{% static 'css/social-links.css' %}?v=20261204-3">
+</head>
+<body class="account-page client-dashboard-page client-profile-page">
+  <div class="seasonal-snowfall" aria-hidden="true"></div>
+  {% include 'catalog/social_links.html' %}
+  {% include 'accounts/client_portal_header.html' %}
+  <main class="account-shell client-dashboard-shell client-profile-main">
+    <section class="account-panel client-profile-panel" aria-labelledby="client-profile-title">
+      <header class="client-profile-heading">
+        <div>
+          <p class="eyebrow"><i class="season-ornament" data-site-season-icon aria-hidden="true"></i>Mi perfil</p>
+          <h1 id="client-profile-title">Tu identidad en Eusnolia</h1>
+          <p class="account-description">Consulta los datos asociados a tu espacio privado.</p>
+        </div>
+      </header>
+      <div class="client-portal-layout client-profile-layout">
+        <nav class="client-sidebar" aria-label="Navegación de Mi cuenta">
+          <span class="client-sidebar-label">MI CUENTA</span>
+          <a href="{% url 'client_account' %}#client-overview-section"><i data-lucide="layout-dashboard" aria-hidden="true"></i>Resumen</a>
+          <a href="{% url 'client_account' %}#client-sessions-section"><i data-lucide="calendar-days" aria-hidden="true"></i>Sesiones</a>
+          <a href="{% url 'client_account' %}#client-albums-section"><i data-lucide="images" aria-hidden="true"></i>Álbumes</a>
+          <a class="active" href="{% url 'client-profile' %}" aria-current="page"><i data-lucide="user-round" aria-hidden="true"></i>Mi perfil</a>
+          <a data-nav-settings href="{% url 'client_account' %}#client-settings-section"><i data-lucide="settings-2" aria-hidden="true"></i>Ajustes</a>
+        </nav>
+        <div class="client-profile-content">
+          <section class="client-profile-identity" aria-label="Identidad de la cuenta">
+            <div class="client-profile-avatar" data-profile-avatar>
+              <span class="client-avatar-initials" aria-hidden="true">{{ client_profile.initials }}</span>
+              {% if client_account.google_picture_url %}<img data-avatar-image src="{{ client_account.google_picture_url }}" alt="" referrerpolicy="no-referrer">{% endif %}
+            </div>
+            <div class="client-profile-identity-copy">
+              <p class="client-section-kicker">ESPACIO PRIVADO</p>
+              <h2>{{ client_account.name }}</h2>
+              <p class="client-profile-email">{{ client_account.email }}</p>
+              <div class="client-profile-badges">
+                <span class="client-profile-verified{% if not client_profile.email_verified %} is-unverified{% endif %}"><i data-lucide="{% if client_profile.email_verified %}badge-check{% else %}badge-alert{% endif %}" aria-hidden="true"></i>{% if client_profile.email_verified %}Correo verificado{% else %}Verificación no disponible{% endif %}</span>
+                <span class="client-profile-provider"><i data-lucide="{% if client_account.google_sub %}chrome{% else %}mail{% endif %}" aria-hidden="true"></i>{% if client_account.google_sub %}Conectado con Google{% else %}Código por correo{% endif %}</span>
+              </div>
+            </div>
+          </section>
+          <div class="client-profile-details-grid">
+            <section class="client-profile-section" aria-labelledby="client-profile-data-title">
+              <header class="client-profile-section-heading"><div><p class="client-section-kicker">DATOS DE CUENTA</p><h2 id="client-profile-data-title">Información personal</h2></div><i data-lucide="shield-check" aria-hidden="true"></i></header>
+              <dl class="client-profile-facts">
+                <div><dt>Nombre</dt><dd>{{ client_account.name }}</dd><small>Nombre registrado en tu cuenta</small></div>
+                <div><dt>Correo principal</dt><dd>{{ client_account.email }}</dd><small>{% if client_profile.email_verified %}Correo verificado{% else %}Verificación no disponible{% endif %}</small></div>
+                <div><dt>Teléfono de contacto</dt><dd>{{ client_account.phone|default:'No registrado' }}</dd><small>Usado para coordinar tus sesiones</small></div>
+                <div><dt>WhatsApp</dt><dd>{{ client_account.telefono_whatsapp|default:'No registrado' }}</dd><small>{% if client_account.whatsapp_verificado %}Número verificado{% else %}Sin verificar{% endif %}</small></div>
+                <div><dt>Cuenta</dt><dd>{{ client_profile.account_status }}</dd><small>Acceso de cliente</small></div>
+                <div><dt>Fecha de registro</dt><dd>{{ client_profile.created_at|date:'j F Y' }}</dd><small>Fecha de creación del usuario</small></div>
+                <div><dt>Último acceso</dt><dd>{% if client_profile.last_login %}{{ client_profile.last_login|date:'j F Y, H:i' }}{% else %}Sin accesos registrados{% endif %}</dd><small>Según la sesión de Django</small></div>
+              </dl>
+            </section>
+            <section class="client-profile-section" aria-labelledby="client-profile-contact-title">
+              <header class="client-profile-section-heading"><div><p class="client-section-kicker">CONTACTO Y AVISOS</p><h2 id="client-profile-contact-title">Preferencias</h2></div><i data-lucide="sliders-horizontal" aria-hidden="true"></i></header>
+              <form id="client-notification-preferences-form" class="notification-preferences-form client-profile-contact-form">
+                {% csrf_token %}
+                <p>Actualiza tu teléfono de contacto y los canales de notificación.</p>
+                <label class="settings-phone" for="client-settings-phone">Teléfono de contacto<input id="client-settings-phone" class="client-field settings-phone-input" type="tel" autocomplete="tel" value="{{ client_account.phone }}" placeholder="+58412…" maxlength="30" required></label>
+                <label><input id="client-email-notifications" type="checkbox" {% if client_account.email_notifications_consented_at or not client_account.notification_preferences_updated_at %}checked{% endif %}> Correo electrónico</label>
+                <label><input id="client-whatsapp-notifications" type="checkbox" {% if client_account.whatsapp_notifications_consented_at or not client_account.notification_preferences_updated_at %}checked{% endif %}> WhatsApp</label>
+                <button id="client-notification-preferences-save" class="today-button" type="submit"><i data-lucide="save" aria-hidden="true"></i> Guardar cambios</button>
+                <p id="client-notification-preferences-message" role="status" aria-live="polite"></p>
+              </form>
+            </section>
+          </div>
+          <section class="client-profile-activity" aria-label="Resumen de actividad">
+            <article><span>Sesiones realizadas</span><b>{{ client_profile.completed_sessions }}</b><a href="{% url 'client_account' %}#client-sessions-section">Ver sesiones <i data-lucide="arrow-up-right" aria-hidden="true"></i></a></article>
+            <article><span>Sesiones próximas</span><b>{{ client_profile.upcoming_sessions }}</b><a href="{% url 'client_account' %}#client-sessions-section">Ver agenda <i data-lucide="arrow-up-right" aria-hidden="true"></i></a></article>
+            <article><span>Álbumes asignados</span><b>{{ client_profile.albums }}</b><a href="{% url 'client_account' %}#client-albums-section">Mis álbumes <i data-lucide="arrow-up-right" aria-hidden="true"></i></a></article>
+            <article><span>Fotos listas</span><b>{{ client_profile.photos }}</b><a href="{% url 'client_account' %}#client-albums-section">Ver fotografías <i data-lucide="arrow-up-right" aria-hidden="true"></i></a></article>
+          </section>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script>window.apiUrl = path => `${window.API_BASE_URL || ""}${path}`; lucide.createIcons();</script>
+  <script src="{% static 'js/themes.js' %}?v=20261222-1"></script>
+  <script src="{% static 'js/account.js' %}?v=20261222-2"></script>
+  <script src="{% static 'js/client-account-menu.js' %}?v=20261222-2"></script>
+</body>
+</html>

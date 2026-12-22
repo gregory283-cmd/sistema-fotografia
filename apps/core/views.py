@@ -9,6 +9,7 @@ from pathlib import Path
 from urllib.parse import quote, urlencode, urljoin, urlparse
 
 import requests
+from django.contrib.auth.decorators import login_required
 from django.conf import settings
 from django.core.paginator import Paginator
 from django.core.cache import cache
@@ -16,7 +17,7 @@ from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
 from django.db.models import Case, Count, IntegerField, Q, Value, When
 from django.http import HttpResponse, JsonResponse, StreamingHttpResponse
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
@@ -24,7 +25,9 @@ from django.views.decorators.http import require_GET, require_http_methods
 from PIL import Image, UnidentifiedImageError
 
 from apps.accounts.auth import admin_required, has_admin_access
-from apps.accounts.models import AdminPasskey, Client
+from apps.accounts.models import AdminPasskey, Client, EmailVerification
+from apps.bookings.models import Appointment
+from apps.galleries.models import Gallery, GalleryImage
 from apps.bookings.notifications import process_due_notifications
 from apps.catalog.instagram import (
     InstagramSyncError,
@@ -209,6 +212,16 @@ def _pagination_numbers(page):
     return numbers
 
 
+def _client_email_verified(client):
+    if not client:
+        return False
+    return bool(client.google_sub) or EmailVerification.objects.filter(
+        email__iexact=client.email,
+        purpose=EmailVerification.Purpose.CLIENT_LOGIN,
+        consumed_at__isnull=False,
+    ).exists()
+
+
 def _public_site_context(request, portfolio_page_size):
     client = None
     if request.user.is_authenticated:
@@ -265,6 +278,7 @@ def _public_site_context(request, portfolio_page_size):
         hero_alt = latest_post.caption[:180] or hero_alt
     return {
         "client_account": client,
+        "client_email_verified": _client_email_verified(client),
         "google_client_id": settings.GOOGLE_CLIENT_ID,
         "instagram_posts": instagram_posts,
         "has_uncategorized_posts": visible_posts.filter(category__isnull=True).exists(),
@@ -400,6 +414,7 @@ def experience(request):
         client = Client.objects.filter(user=request.user, role=Client.Role.CLIENT).first()
     return render(request, "experience_page.html", {
         "client_account": client,
+        "client_email_verified": _client_email_verified(client),
         "season_mode": active_season(portfolio_settings.season_mode if portfolio_settings else "auto"),
         "experience_slides": slides,
         "experience_credentials": credentials,
@@ -894,11 +909,61 @@ def client_account(request):
             return redirect("admin_dashboard")
     return render(request, "accounts/client_access.html", {
         "client_account": client,
+        "client_email_verified": _client_email_verified(client),
         "google_client_id": settings.GOOGLE_CLIENT_ID,
         "season_mode": active_season(
             PortfolioSettings.objects.filter(pk=1).values_list("season_mode", flat=True).first() or "auto"
         ),
     })
+
+
+@login_required(login_url="client_account")
+def client_profile(request):
+    client = get_object_or_404(
+        Client.objects.select_related("user"),
+        user=request.user,
+        role=Client.Role.CLIENT,
+    )
+    email_verified = _client_email_verified(client)
+    name_parts = [part for part in client.name.split() if part]
+    initials = "".join(part[0] for part in name_parts[:2]).upper() or "C"
+    now = timezone.now()
+    client_galleries = Gallery.objects.filter(
+        Q(client_id=client.pk) | Q(appointment__client_id=client.pk)
+    ).distinct()
+    active_galleries = client_galleries.filter(status=Gallery.Status.ACTIVE).filter(
+        Q(expires_at__isnull=True) | Q(expires_at__gt=now)
+    )
+    upcoming_statuses = [
+        Appointment.Status.CONFIRMED,
+        Appointment.Status.CONFIRMED_FEMININE,
+    ]
+    context = {
+        "client_account": client,
+        "client_profile": {
+            "email_verified": email_verified,
+            "login_provider": "Google" if client.google_sub else "Código por correo",
+            "account_status": "Activa" if client.user.is_active else "Desactivada",
+            "created_at": client.user.date_joined or client.created_at,
+            "last_login": client.user.last_login,
+            "initials": initials,
+            "completed_sessions": Appointment.objects.filter(
+                client=client, status=Appointment.Status.DELIVERED
+            ).count(),
+            "upcoming_sessions": Appointment.objects.filter(
+                client=client,
+                date__gte=timezone.localdate(),
+                status__in=upcoming_statuses,
+            ).count(),
+            "albums": client_galleries.count(),
+            "photos": GalleryImage.objects.filter(gallery__in=active_galleries).count(),
+        },
+        "client_email_verified": email_verified,
+        "season_mode": active_season(
+            PortfolioSettings.objects.filter(pk=1).values_list("season_mode", flat=True).first() or "auto"
+        ),
+    }
+    return render(request, "accounts/client_profile.html", context)
 
 
 @require_GET
