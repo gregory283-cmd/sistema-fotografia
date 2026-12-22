@@ -1989,7 +1989,10 @@ class BookingApiTests(TestCase):
         self.assertEqual(response["Content-Type"], "video/mp4")
         self.assertEqual(response["Content-Range"], "bytes 0-3/8")
         self.assertEqual(b"".join(response.streaming_content), b"data")
-        self.assertEqual(fetch_media.call_args.kwargs["headers"], {"Range": "bytes=0-3"})
+        request_headers = fetch_media.call_args.kwargs["headers"]
+        self.assertEqual(request_headers["Range"], "bytes=0-3")
+        self.assertIn("User-Agent", request_headers)
+        self.assertEqual(request_headers["Referer"], "https://www.instagram.com/")
 
         media.media_items[0]["url"] = "https://example.com/asset.mp4"
         media.save(update_fields=["media_items"])
@@ -2010,6 +2013,33 @@ class BookingApiTests(TestCase):
         unauthorized_preview = HttpClient().get(f"/instagram/media/{media.pk}/0/?admin=1")
         self.assertEqual(unauthorized_preview.status_code, 403)
         self.assertEqual(self.client.get(f"/instagram/media/{media.pk}/0/").status_code, 404)
+
+    def test_instagram_media_proxy_keeps_failed_refresh_same_origin(self):
+        media = InstagramMedia.objects.create(
+            instagram_id="proxy-refresh-failure-test",
+            media_type="VIDEO",
+            media_items=[{
+                "type": "VIDEO",
+                "url": "https://instagram.fsci1-2.fna.fbcdn.net/sample.mp4",
+                "thumbnail_url": "https://scontent.cdninstagram.com/sample.jpg",
+            }],
+            image_url="https://scontent.cdninstagram.com/sample.jpg",
+            published_at=timezone.now(),
+        )
+        upstream = MagicMock(status_code=403)
+        upstream.headers = {}
+
+        with (
+            patch("apps.core.views.requests.get", return_value=upstream),
+            patch("apps.core.views.cache.add", return_value=True),
+            patch("apps.core.views.cache.delete") as release_refresh_lock,
+            patch("apps.core.views.sync_instagram_media", side_effect=RuntimeError("reconnect required")),
+        ):
+            response = self.client.get(f"/instagram/media/{media.pk}/0/")
+
+        self.assertEqual(response.status_code, 502)
+        self.assertNotIn("Location", response)
+        release_refresh_lock.assert_called_once_with(f"instagram-media-refresh:{media.pk}")
 
     def test_instagram_media_proxy_follows_only_trusted_cdn_redirects(self):
         media = InstagramMedia.objects.create(

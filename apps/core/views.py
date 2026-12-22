@@ -485,16 +485,14 @@ def instagram_media_proxy(request, media_id, item_index):
     if not _is_trusted_instagram_media_url(media_url):
         return HttpResponse(status=404)
 
-    request_headers = {}
+    request_headers = {
+        "Accept": "image/avif,image/webp,image/*,video/*,*/*;q=0.8",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36",
+        "Referer": "https://www.instagram.com/",
+    }
     range_header = request.headers.get("Range", "")
     if range_header and re.fullmatch(r"bytes=\d*-\d*", range_header):
         request_headers["Range"] = range_header
-    else:
-        request_headers.update({
-            "Accept": "image/avif,image/webp,image/*,video/*,*/*;q=0.8",
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36",
-            "Referer": "https://www.instagram.com/",
-        })
     request_url = media_url
     redirect_statuses = {301, 302, 303, 307, 308}
     transient_statuses = {429, 502, 503, 504}
@@ -515,8 +513,6 @@ def instagram_media_proxy(request, media_id, item_index):
                 if attempt < 2:
                     time.sleep(min(0.15 * (attempt + 1), 0.3))
                     continue
-                if _is_trusted_instagram_media_url(request_url):
-                    return redirect(request_url)
                 return HttpResponse(status=502)
 
             if candidate.status_code == 403:
@@ -535,11 +531,11 @@ def instagram_media_proxy(request, media_id, item_index):
                                 request_url = refreshed_url
                                 media_url = refreshed_url
                                 continue
+                        cache.delete(refresh_key)
                     except Exception:
+                        cache.delete(refresh_key)
                         logger.exception("Instagram media refresh failed for media %s", media_id)
-                if _is_trusted_instagram_media_url(media_url):
-                    return redirect(media_url)
-                return HttpResponse(status=403)
+                return HttpResponse(status=502)
 
             if candidate.status_code not in transient_statuses:
                 upstream = candidate
@@ -554,8 +550,6 @@ def instagram_media_proxy(request, media_id, item_index):
                     delay = 0.15 * (attempt + 1)
                 time.sleep(delay)
                 continue
-            if _is_trusted_instagram_media_url(request_url):
-                return redirect(request_url)
             return HttpResponse(status=502)
 
         if upstream is None:
@@ -571,8 +565,6 @@ def instagram_media_proxy(request, media_id, item_index):
 
     if upstream.status_code not in {200, 206, 416}:
         upstream.close()
-        if _is_trusted_instagram_media_url(request_url):
-            return redirect(request_url)
         return HttpResponse(status=502)
     content_type = upstream.headers.get("Content-Type", "").split(";", 1)[0].lower()
     if not (content_type.startswith("image/") or content_type.startswith("video/")):
