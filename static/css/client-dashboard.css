@@ -316,7 +316,7 @@ body.client-profile-page .social-contact-links { display: none !important; }
 .client-dashboard-page .client-dashboard-welcome .eyebrow { color: var(--client-copper); }
 .client-dashboard-page .client-dashboard-welcome h2 { margin: 0; color: var(--client-ink); font-size: clamp(32px, 3.2vw, 46px); line-height: 1.08; overflow-wrap: anywhere; }
 .client-dashboard-page .client-dashboard-welcome .account-description { margin-top: 7px; color: var(--client-muted); }
-.client-dashboard-page .client-portal-layout { grid-template-columns: 250px minmax(0, 1fr); align-items: stretch; max-width: 1600px; margin: 26px auto 0; }
+.client-dashboard-page .client-portal-layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); align-items: stretch; max-width: 1600px; margin: 26px auto 0; }
 .client-dashboard-page .client-sidebar { align-self: stretch; min-height: 100%; padding-right: 20px; border-right: 1px solid var(--client-line); }
 .client-dashboard-page .client-sidebar button,
 .client-dashboard-page .client-sidebar a { display: flex; min-width: 0; min-height: 50px; align-items: center; gap: 11px; padding: 0 13px; border: 0; border-left: 3px solid transparent; background: transparent; color: var(--client-muted); font: inherit; font-size: 13px; text-align: left; text-decoration: none; cursor: pointer; }
