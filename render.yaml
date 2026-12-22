@@ -16,6 +16,24 @@ services:
         sync: false
       - key: NOTIFICATIONS_SYNC
         value: "True"
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: EMAIL_BACKEND
+        value: django.core.mail.backends.smtp.EmailBackend
+      - key: EMAIL_HOST
+        sync: false
+      - key: EMAIL_PORT
+        sync: false
+      - key: EMAIL_HOST_USER
+        sync: false
+      - key: EMAIL_HOST_PASSWORD
+        sync: false
+      - key: EMAIL_USE_TLS
+        sync: false
+      - key: EMAIL_USE_SSL
+        sync: false
+      - key: DEFAULT_FROM_EMAIL
+        sync: false
       - key: CRON_SECRET_TOKEN
         generateValue: true
       - key: AWS_ACCESS_KEY_ID
