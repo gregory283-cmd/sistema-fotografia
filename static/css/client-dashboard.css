@@ -384,13 +384,20 @@ body.client-profile-page .social-contact-links { display: none !important; }
 .client-profile-contact-form label { color: var(--client-ink); }
 .client-profile-contact-form label.settings-phone { display: grid; }
 .client-profile-contact-form input.settings-phone-input { min-height: 42px; border-color: var(--client-line); background: var(--bg); color: var(--client-ink); }
-.client-profile-contact-form button { display: inline-flex; align-items: center; gap: 7px; border-color: var(--client-copper); background: var(--client-copper); color: var(--bg); }
+.client-profile-contact-form label:not(.settings-phone) { display: flex; width: fit-content; align-items: center; gap: 9px; min-height: 32px; margin: 2px 0; font-size: 12px; cursor: pointer; }
+.client-profile-contact-form input[type="checkbox"] { appearance: none; position: relative; width: 18px; height: 18px; flex: 0 0 18px; margin: 0; border: 1px solid color-mix(in srgb, var(--client-copper) 55%, var(--client-line)); border-radius: 4px; background: var(--bg); cursor: pointer; }
+.client-profile-contact-form input[type="checkbox"]:checked { border-color: var(--client-green); background: var(--client-green); }
+.client-profile-contact-form input[type="checkbox"]:checked::after { content: ""; position: absolute; left: 5px; top: 2px; width: 5px; height: 9px; border: solid #07110c; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.client-profile-contact-form input[type="checkbox"]:focus-visible { outline: 2px solid color-mix(in srgb, var(--client-green) 70%, white); outline-offset: 3px; }
+.client-profile-contact-form button { display: inline-flex; min-height: 42px; align-items: center; gap: 8px; margin-top: 4px; padding: 0 15px; border: 1px solid color-mix(in srgb, var(--client-green) 78%, white); border-radius: 5px; background: var(--client-green); color: #07110c; font-weight: 800; box-shadow: 0 8px 22px color-mix(in srgb, var(--client-green) 18%, transparent); }
+.client-profile-contact-form button:hover { background: color-mix(in srgb, var(--client-green) 88%, white); }
 .client-profile-contact-form button svg { width: 14px; height: 14px; }
 .client-profile-contact-form #client-notification-preferences-message { min-height: 18px; color: var(--client-muted); }
 .client-profile-activity { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.client-profile-activity article { display: grid; min-width: 0; gap: 8px; padding: 15px; border: 1px solid var(--client-line); border-radius: 6px; background: var(--client-surface); }
-.client-profile-activity article > span { color: var(--client-muted); font-size: 12px; }
+.client-profile-activity article { position: relative; display: grid; min-width: 0; gap: 8px; padding: 15px; border: 1px solid var(--client-line); border-radius: 6px; background: var(--client-surface); }
+.client-profile-activity article > span { padding-right: 34px; color: var(--client-muted); font-size: 12px; }
 .client-profile-activity article > b { color: var(--client-ink); font: 600 clamp(1.7rem, 2.5vw, 2.25rem)/1 "DM Sans", sans-serif; font-variant-numeric: tabular-nums lining-nums; }
+.client-profile-activity-icon { position: absolute; top: 14px; right: 14px; width: 22px; height: 22px; color: var(--client-copper); }
 .client-profile-activity a { display: inline-flex; align-items: center; gap: 5px; color: var(--client-copper); font-size: 11px; text-decoration: none; }
 .client-profile-activity a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .client-profile-activity a svg { width: 13px; height: 13px; }

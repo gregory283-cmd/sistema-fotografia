@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&family=Playfair+Display:wght@500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{% static 'css/styles.css' %}">
-  <link rel="stylesheet" href="{% static 'css/client-dashboard.css' %}?v=20261222-5">
+  <link rel="stylesheet" href="{% static 'css/client-dashboard.css' %}?v=20261222-6">
   <link rel="stylesheet" href="{% static 'css/client-account-menu.css' %}?v=20261222-3">
   <link rel="stylesheet" href="{% static 'css/themes.css' %}?v=20261222-2">
   <link rel="stylesheet" href="{% static 'css/social-links.css' %}?v=20261204-3">
@@ -83,10 +83,10 @@
             </section>
           </div>
           <section class="client-profile-activity" aria-label="Resumen de actividad">
-            <article><span>Sesiones realizadas</span><b>{{ client_profile.completed_sessions }}</b><a href="{% url 'client_account' %}#client-sessions-section">Ver sesiones <i data-lucide="arrow-up-right" aria-hidden="true"></i></a></article>
-            <article><span>Sesiones próximas</span><b>{{ client_profile.upcoming_sessions }}</b><a href="{% url 'client_account' %}#client-sessions-section">Ver agenda <i data-lucide="arrow-up-right" aria-hidden="true"></i></a></article>
-            <article><span>Álbumes asignados</span><b>{{ client_profile.albums }}</b><a href="{% url 'client_account' %}#client-albums-section">Mis álbumes <i data-lucide="arrow-up-right" aria-hidden="true"></i></a></article>
-            <article><span>Fotos listas</span><b>{{ client_profile.photos }}</b><a href="{% url 'client_account' %}#client-albums-section">Ver fotografías <i data-lucide="arrow-up-right" aria-hidden="true"></i></a></article>
+            <article><i class="client-profile-activity-icon" data-lucide="calendar-check" aria-hidden="true"></i><span>Sesiones realizadas</span><b>{{ client_profile.completed_sessions }}</b><a href="{% url 'client_account' %}#client-sessions-section">Ver sesiones <i data-lucide="arrow-up-right" aria-hidden="true"></i></a></article>
+            <article><i class="client-profile-activity-icon" data-lucide="calendar-days" aria-hidden="true"></i><span>Sesiones próximas</span><b>{{ client_profile.upcoming_sessions }}</b><a href="{% url 'client_account' %}#client-sessions-section">Ver agenda <i data-lucide="arrow-up-right" aria-hidden="true"></i></a></article>
+            <article><i class="client-profile-activity-icon" data-lucide="images" aria-hidden="true"></i><span>Álbumes asignados</span><b>{{ client_profile.albums }}</b><a href="{% url 'client_account' %}#client-albums-section">Mis álbumes <i data-lucide="arrow-up-right" aria-hidden="true"></i></a></article>
+            <article><i class="client-profile-activity-icon" data-lucide="sparkles" aria-hidden="true"></i><span>Fotos listas</span><b>{{ client_profile.photos }}</b><a href="{% url 'client_account' %}#client-albums-section">Ver fotografías <i data-lucide="arrow-up-right" aria-hidden="true"></i></a></article>
           </section>
         </div>
       </div>
