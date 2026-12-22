@@ -3,7 +3,6 @@
   const registerForm = document.getElementById("client-register-form");
   const codeForm = document.getElementById("client-login-code-form");
   const authOptions = document.getElementById("client-auth-options");
-  const googleSigninSection = document.getElementById("client-google-signin-section");
   const loginModeButton = document.getElementById("client-login-mode");
   const registerModeButton = document.getElementById("client-register-mode");
   const registerNote = document.getElementById("client-register-note");
@@ -40,7 +39,6 @@
     if (!emailForm || !registerForm) return;
     emailForm.hidden = isRegistration;
     registerForm.hidden = !isRegistration;
-    if (googleSigninSection) googleSigninSection.hidden = isRegistration;
     if (registerNote) registerNote.hidden = !isRegistration;
     loginModeButton?.setAttribute("aria-pressed", String(!isRegistration));
     registerModeButton?.setAttribute("aria-pressed", String(isRegistration));

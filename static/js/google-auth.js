@@ -50,20 +50,6 @@
       cancel_on_tap_outside: true,
       use_fedcm_for_prompt: true
     });
-    const button = document.getElementById("google-signin-button");
-    if (button) {
-      const containerWidth = Math.round(button.getBoundingClientRect().width);
-      window.google.accounts.id.renderButton(button, {
-        type: "standard",
-        theme: "filled_black",
-        size: "large",
-        shape: "rectangular",
-        text: "continue_with",
-        logo_alignment: "left",
-        width: Math.min(400, Math.max(120, containerWidth || 360)),
-        locale: "es"
-      });
-    }
     if (config.dataset.oneTap === "true") {
       const requestPrompt = () => window.google.accounts.id.prompt();
       const intro = document.getElementById("site-intro");

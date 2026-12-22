@@ -2308,7 +2308,7 @@ class BookingApiTests(TestCase):
         self.assertContains(response, "/static/js/admin-mobile-entry.js")
         with override_settings(GOOGLE_CLIENT_ID="public-test-client-id"):
             homepage = HttpClient().get("/")
-        self.assertContains(homepage, 'id="google-signin-button"')
+        self.assertNotContains(homepage, 'id="google-signin-button"')
         self.assertContains(homepage, 'data-one-tap="true"')
         self.assertContains(homepage, "/static/js/google-auth.js")
 
