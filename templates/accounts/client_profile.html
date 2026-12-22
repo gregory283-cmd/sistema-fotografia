@@ -83,10 +83,10 @@
             </section>
           </div>
           <section class="client-profile-activity" aria-label="Resumen de actividad">
-            <article><i class="client-profile-activity-icon" data-lucide="calendar-check" aria-hidden="true"></i><span>Sesiones realizadas</span><b>{{ client_profile.completed_sessions }}</b><a href="{% url 'client_account' %}#client-sessions-section">Ver sesiones <i data-lucide="arrow-up-right" aria-hidden="true"></i></a></article>
-            <article><i class="client-profile-activity-icon" data-lucide="calendar-days" aria-hidden="true"></i><span>Sesiones próximas</span><b>{{ client_profile.upcoming_sessions }}</b><a href="{% url 'client_account' %}#client-sessions-section">Ver agenda <i data-lucide="arrow-up-right" aria-hidden="true"></i></a></article>
-            <article><i class="client-profile-activity-icon" data-lucide="images" aria-hidden="true"></i><span>Álbumes asignados</span><b>{{ client_profile.albums }}</b><a href="{% url 'client_account' %}#client-albums-section">Mis álbumes <i data-lucide="arrow-up-right" aria-hidden="true"></i></a></article>
-            <article><i class="client-profile-activity-icon" data-lucide="sparkles" aria-hidden="true"></i><span>Fotos listas</span><b>{{ client_profile.photos }}</b><a href="{% url 'client_account' %}#client-albums-section">Ver fotografías <i data-lucide="arrow-up-right" aria-hidden="true"></i></a></article>
+            <article><span>Sesiones realizadas</span><b>{{ client_profile.completed_sessions }}</b><a href="{% url 'client_account' %}#client-sessions-section">Ver sesiones <i data-lucide="arrow-up-right" aria-hidden="true"></i></a></article>
+            <article><span>Sesiones próximas</span><b>{{ client_profile.upcoming_sessions }}</b><a href="{% url 'client_account' %}#client-sessions-section">Ver agenda <i data-lucide="arrow-up-right" aria-hidden="true"></i></a></article>
+            <article><span>Álbumes asignados</span><b>{{ client_profile.albums }}</b><a href="{% url 'client_account' %}#client-albums-section">Mis álbumes <i data-lucide="arrow-up-right" aria-hidden="true"></i></a></article>
+            <article><span>Fotos listas</span><b>{{ client_profile.photos }}</b><a href="{% url 'client_account' %}#client-albums-section">Ver fotografías <i data-lucide="arrow-up-right" aria-hidden="true"></i></a></article>
           </section>
         </div>
       </div>

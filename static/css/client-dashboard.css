@@ -88,7 +88,8 @@ body.client-dashboard-page main.account-shell:not(#admin-view) { display: block;
 .client-dashboard-page .client-metric { position: relative; min-height: 118px; padding: 20px; border: 1px solid var(--client-line); border-radius: 6px; background: var(--client-surface); }
 .client-dashboard-page .client-metric span { display: block; color: var(--client-muted); font-size: 11px; }
 .client-dashboard-page .client-metric b { display: block; margin-top: 15px; font-family: "Cormorant Garamond", Georgia, serif; font-size: 36px; font-weight: 600; line-height: 1; }
-.client-dashboard-page .client-metric > i { position: absolute; top: 19px; right: 18px; width: 19px; height: 19px; color: var(--client-green); }
+.client-dashboard-page .client-metric > i,
+.client-dashboard-page .client-metric > svg { position: absolute; top: 19px; right: 18px; width: 19px; height: 19px; color: var(--client-green); }
 .client-dashboard-page .client-metric-featured { border-color: var(--client-line); background: var(--client-surface); }
 .client-dashboard-page .client-overview-lower { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(250px, .85fr); gap: 32px; margin-top: 36px; }
 .client-dashboard-page .client-overview-feature,
@@ -268,7 +269,8 @@ body.client-dashboard-page main.account-shell:not(#admin-view) { display: block;
   .client-dashboard-page .client-metric { min-height: 96px; padding: 13px 11px; }
   .client-dashboard-page .client-metric span { max-width: 80%; font-size: 9px; }
   .client-dashboard-page .client-metric b { margin-top: 13px; font-size: 30px; }
-  .client-dashboard-page .client-metric > i { top: 12px; right: 10px; width: 15px; height: 15px; }
+  .client-dashboard-page .client-metric > i,
+  .client-dashboard-page .client-metric > svg { top: 12px; right: 10px; width: 15px; height: 15px; }
   .client-dashboard-page .session-heading { grid-template-columns: 46px minmax(0, 1fr) auto; gap: 10px; padding: 13px; }
   .client-dashboard-page .session-date-marker { width: 42px; height: 46px; }
   .client-dashboard-page .session-heading-copy h4 { font-size: 19px; }
@@ -334,7 +336,8 @@ body.client-profile-page .social-contact-links { display: none !important; }
 .client-dashboard-page .client-metric,
 .client-dashboard-page .client-metric-featured { min-width: 0; border: 1px solid var(--client-line); border-top: 2px solid color-mix(in srgb, var(--client-copper) 70%, transparent); border-radius: 6px; background: var(--client-surface); }
 .client-dashboard-page .client-metric b { font-family: "DM Sans", sans-serif; font-size: clamp(2rem, 3vw, 2.75rem); font-variant-numeric: tabular-nums lining-nums; font-weight: 600; line-height: 1; letter-spacing: 0; }
-.client-dashboard-page .client-metric > i { color: var(--client-copper); }
+.client-dashboard-page .client-metric > i,
+.client-dashboard-page .client-metric > svg { color: var(--client-copper); }
 .client-dashboard-page .client-overview-lower { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(20px, 3vw, 42px); margin-top: 34px; }
 .client-dashboard-page .client-overview-feature,
 .client-dashboard-page .client-overview-albums { min-width: 0; border-top-color: var(--client-line); }
@@ -379,25 +382,32 @@ body.client-profile-page .social-contact-links { display: none !important; }
 .client-profile-facts dt { color: var(--client-muted); font-size: 12px; }
 .client-profile-facts dd { margin: 5px 0 0; color: var(--client-ink); font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 .client-profile-facts small { display: block; margin-top: 5px; color: var(--client-muted); font-size: 11px; line-height: 1.45; }
-.client-dashboard-page .client-profile-contact-form { max-width: none; margin: 14px 0 0; padding: 0; border: 0; background: transparent; }
-.client-profile-contact-form > p { color: var(--client-muted); }
+.client-dashboard-page .client-profile-contact-form { display: grid; grid-template-columns: max-content max-content 1fr; max-width: none; gap: 13px; margin: 14px 0 0; padding: 0; border: 0; background: transparent; }
+.client-profile-contact-form > p,
+.client-profile-contact-form label.settings-phone,
+.client-profile-contact-form #client-notification-preferences-message { grid-column: 1 / -1; }
+.client-profile-contact-form > p { margin: 0; color: var(--client-muted); line-height: 1.55; }
 .client-profile-contact-form label { color: var(--client-ink); }
-.client-profile-contact-form label.settings-phone { display: grid; }
-.client-profile-contact-form input.settings-phone-input { min-height: 42px; border-color: var(--client-line); background: var(--bg); color: var(--client-ink); }
-.client-profile-contact-form label:not(.settings-phone) { display: flex; width: fit-content; align-items: center; gap: 9px; min-height: 32px; margin: 2px 0; font-size: 12px; cursor: pointer; }
-.client-profile-contact-form input[type="checkbox"] { appearance: none; position: relative; width: 18px; height: 18px; flex: 0 0 18px; margin: 0; border: 1px solid color-mix(in srgb, var(--client-copper) 55%, var(--client-line)); border-radius: 4px; background: var(--bg); cursor: pointer; }
-.client-profile-contact-form input[type="checkbox"]:checked { border-color: var(--client-green); background: var(--client-green); }
-.client-profile-contact-form input[type="checkbox"]:checked::after { content: ""; position: absolute; left: 5px; top: 2px; width: 5px; height: 9px; border: solid #07110c; border-width: 0 2px 2px 0; transform: rotate(45deg); }
-.client-profile-contact-form input[type="checkbox"]:focus-visible { outline: 2px solid color-mix(in srgb, var(--client-green) 70%, white); outline-offset: 3px; }
-.client-profile-contact-form button { display: inline-flex; min-height: 42px; align-items: center; gap: 8px; margin-top: 4px; padding: 0 15px; border: 1px solid color-mix(in srgb, var(--client-green) 78%, white); border-radius: 5px; background: var(--client-green); color: #07110c; font-weight: 800; box-shadow: 0 8px 22px color-mix(in srgb, var(--client-green) 18%, transparent); }
-.client-profile-contact-form button:hover { background: color-mix(in srgb, var(--client-green) 88%, white); }
-.client-profile-contact-form button svg { width: 14px; height: 14px; }
+.client-profile-contact-form label.settings-phone { display: grid; gap: 7px; font-size: 12px; font-weight: 700; }
+.client-profile-contact-form input.settings-phone-input { min-height: 44px; padding: 0 13px; border: 1px solid var(--client-line); border-radius: 5px; background: var(--bg); color: var(--client-ink); }
+.client-profile-contact-form input.settings-phone-input:focus { border-color: color-mix(in srgb, var(--client-copper) 72%, transparent); outline: 2px solid color-mix(in srgb, var(--client-copper) 18%, transparent); outline-offset: 1px; }
+.client-profile-contact-form label:not(.settings-phone) { display: inline-flex; width: fit-content; min-height: 34px; align-items: center; gap: 9px; padding: 5px 10px 5px 7px; border: 1px solid var(--client-line); border-radius: 5px; background: color-mix(in srgb, var(--client-surface) 92%, transparent); font-size: 12px; cursor: pointer; }
+.client-profile-contact-form input[type="checkbox"] { width: 17px !important; height: 17px; flex: 0 0 17px; accent-color: #71bf98; }
+.client-profile-contact-form button { justify-self: start; display: inline-flex; min-height: 42px; align-items: center; gap: 8px; padding: 0 16px; border: 1px solid #71bf98; border-radius: 5px; background: #71bf98; box-shadow: 0 8px 20px rgba(73,155,112,.16); color: #09130e; font-weight: 800; }
+.client-profile-contact-form button:hover { border-color: #86cea9; background: #86cea9; }
+.client-profile-contact-form button svg { width: 15px; height: 15px; }
 .client-profile-contact-form #client-notification-preferences-message { min-height: 18px; color: var(--client-muted); }
+@media (max-width: 680px) {
+  .client-dashboard-page .client-profile-contact-form { grid-template-columns: 1fr; }
+  .client-profile-contact-form > p,
+  .client-profile-contact-form label.settings-phone,
+  .client-profile-contact-form #client-notification-preferences-message { grid-column: 1; }
+  .client-profile-contact-form button { width: 100%; justify-content: center; }
+}
 .client-profile-activity { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.client-profile-activity article { position: relative; display: grid; min-width: 0; gap: 8px; padding: 15px; border: 1px solid var(--client-line); border-radius: 6px; background: var(--client-surface); }
-.client-profile-activity article > span { padding-right: 34px; color: var(--client-muted); font-size: 12px; }
+.client-profile-activity article { display: grid; min-width: 0; gap: 8px; padding: 15px; border: 1px solid var(--client-line); border-radius: 6px; background: var(--client-surface); }
+.client-profile-activity article > span { color: var(--client-muted); font-size: 12px; }
 .client-profile-activity article > b { color: var(--client-ink); font: 600 clamp(1.7rem, 2.5vw, 2.25rem)/1 "DM Sans", sans-serif; font-variant-numeric: tabular-nums lining-nums; }
-.client-profile-activity-icon { position: absolute; top: 14px; right: 14px; width: 22px; height: 22px; color: var(--client-copper); }
 .client-profile-activity a { display: inline-flex; align-items: center; gap: 5px; color: var(--client-copper); font-size: 11px; text-decoration: none; }
 .client-profile-activity a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .client-profile-activity a svg { width: 13px; height: 13px; }
@@ -449,7 +459,8 @@ body.client-profile-page .social-contact-links { display: none !important; }
   .client-dashboard-page .client-metric-featured { min-height: 100px; padding: 13px 10px; }
   .client-dashboard-page .client-metric span { max-width: 100%; font-size: 9px; line-height: 1.3; }
   .client-dashboard-page .client-metric b { margin-top: 13px; font-size: clamp(1.7rem, 8vw, 2.2rem); }
-  .client-dashboard-page .client-metric > i { top: 11px; right: 9px; width: 15px; height: 15px; }
+  .client-dashboard-page .client-metric > i,
+  .client-dashboard-page .client-metric > svg { top: 11px; right: 9px; width: 15px; height: 15px; }
   .client-dashboard-page .client-section-heading { flex-wrap: wrap; }
   .client-dashboard-page .client-section-heading h3 { font-size: 29px; }
   .client-profile-identity { align-items: flex-start; gap: 14px; padding: 16px; }
