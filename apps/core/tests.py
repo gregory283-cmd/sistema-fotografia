@@ -2014,6 +2014,35 @@ class BookingApiTests(TestCase):
         self.assertEqual(unauthorized_preview.status_code, 403)
         self.assertEqual(self.client.get(f"/instagram/media/{media.pk}/0/").status_code, 404)
 
+    def test_instagram_video_proxy_uses_open_range_when_client_omits_one(self):
+        media = InstagramMedia.objects.create(
+            instagram_id="proxy-video-open-range-test",
+            media_type="VIDEO",
+            media_items=[{
+                "type": "VIDEO",
+                "url": "https://instagram.fsci1-2.fna.fbcdn.net/sample.mp4",
+                "thumbnail_url": "https://scontent.cdninstagram.com/sample.jpg",
+            }],
+            image_url="https://scontent.cdninstagram.com/sample.jpg",
+            published_at=timezone.now(),
+        )
+        upstream = MagicMock(status_code=206)
+        upstream.headers = {
+            "Content-Type": "video/mp4",
+            "Content-Length": "4",
+            "Content-Range": "bytes 0-3/4",
+            "Accept-Ranges": "bytes",
+        }
+        upstream.iter_content.return_value = iter([b"data"])
+
+        with patch("apps.core.views.requests.get", return_value=upstream) as fetch_media:
+            response = self.client.get(f"/instagram/media/{media.pk}/0/")
+
+        self.assertEqual(response.status_code, 206)
+        self.assertEqual(response["Content-Range"], "bytes 0-3/4")
+        self.assertEqual(b"".join(response.streaming_content), b"data")
+        self.assertEqual(fetch_media.call_args.kwargs["headers"]["Range"], "bytes=0-")
+
     def test_instagram_media_proxy_keeps_failed_refresh_same_origin(self):
         media = InstagramMedia.objects.create(
             instagram_id="proxy-refresh-failure-test",

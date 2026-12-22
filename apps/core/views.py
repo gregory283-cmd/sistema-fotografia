@@ -493,6 +493,8 @@ def instagram_media_proxy(request, media_id, item_index):
     range_header = request.headers.get("Range", "")
     if range_header and re.fullmatch(r"bytes=\d*-\d*", range_header):
         request_headers["Range"] = range_header
+    elif not thumbnail and str(item.get("type", "")).upper() == "VIDEO":
+        request_headers["Range"] = "bytes=0-"
     request_url = media_url
     redirect_statuses = {301, 302, 303, 307, 308}
     transient_statuses = {429, 502, 503, 504}
