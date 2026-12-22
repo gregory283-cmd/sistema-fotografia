@@ -75,18 +75,20 @@
                 {% csrf_token %}
                 <p>Actualiza tu teléfono de contacto y los canales de notificación.</p>
                 <label class="settings-phone" for="client-settings-phone">Teléfono de contacto<input id="client-settings-phone" class="client-field settings-phone-input" type="tel" autocomplete="tel" value="{{ client_account.phone }}" placeholder="+58412…" maxlength="30" required></label>
-                <label><input id="client-email-notifications" type="checkbox" {% if client_account.email_notifications_consented_at or not client_account.notification_preferences_updated_at %}checked{% endif %}> Correo electrónico</label>
-                <label><input id="client-whatsapp-notifications" type="checkbox" {% if client_account.whatsapp_notifications_consented_at or not client_account.notification_preferences_updated_at %}checked{% endif %}> WhatsApp</label>
+                <div class="client-profile-notification-options">
+                  <label for="client-email-notifications"><input id="client-email-notifications" type="checkbox" {% if client_account.email_notifications_consented_at or not client_account.notification_preferences_updated_at %}checked{% endif %}> <span>Correo electrónico</span></label>
+                  <label for="client-whatsapp-notifications"><input id="client-whatsapp-notifications" type="checkbox" {% if client_account.whatsapp_notifications_consented_at or not client_account.notification_preferences_updated_at %}checked{% endif %}> <span>WhatsApp</span></label>
+                </div>
                 <button id="client-notification-preferences-save" class="today-button" type="submit"><i data-lucide="save" aria-hidden="true"></i> Guardar cambios</button>
                 <p id="client-notification-preferences-message" role="status" aria-live="polite"></p>
               </form>
             </section>
           </div>
           <section class="client-profile-activity" aria-label="Resumen de actividad">
-            <article><span>Sesiones realizadas</span><b>{{ client_profile.completed_sessions }}</b><a href="{% url 'client_account' %}#client-sessions-section">Ver sesiones <i data-lucide="arrow-up-right" aria-hidden="true"></i></a></article>
-            <article><span>Sesiones próximas</span><b>{{ client_profile.upcoming_sessions }}</b><a href="{% url 'client_account' %}#client-sessions-section">Ver agenda <i data-lucide="arrow-up-right" aria-hidden="true"></i></a></article>
-            <article><span>Álbumes asignados</span><b>{{ client_profile.albums }}</b><a href="{% url 'client_account' %}#client-albums-section">Mis álbumes <i data-lucide="arrow-up-right" aria-hidden="true"></i></a></article>
-            <article><span>Fotos listas</span><b>{{ client_profile.photos }}</b><a href="{% url 'client_account' %}#client-albums-section">Ver fotografías <i data-lucide="arrow-up-right" aria-hidden="true"></i></a></article>
+            <article><span>Sesiones realizadas</span><b>{{ client_profile.completed_sessions }}</b><i class="client-profile-activity-icon" data-lucide="calendar-days" aria-hidden="true"></i><a href="{% url 'client_account' %}#client-sessions-section">Ver sesiones <i data-lucide="arrow-up-right" aria-hidden="true"></i></a></article>
+            <article><span>Sesiones próximas</span><b>{{ client_profile.upcoming_sessions }}</b><i class="client-profile-activity-icon" data-lucide="calendar-clock" aria-hidden="true"></i><a href="{% url 'client_account' %}#client-sessions-section">Ver agenda <i data-lucide="arrow-up-right" aria-hidden="true"></i></a></article>
+            <article><span>Álbumes asignados</span><b>{{ client_profile.albums }}</b><i class="client-profile-activity-icon" data-lucide="images" aria-hidden="true"></i><a href="{% url 'client_account' %}#client-albums-section">Mis álbumes <i data-lucide="arrow-up-right" aria-hidden="true"></i></a></article>
+            <article><span>Fotos listas</span><b>{{ client_profile.photos }}</b><i class="client-profile-activity-icon" data-lucide="sparkles" aria-hidden="true"></i><a href="{% url 'client_account' %}#client-albums-section">Ver fotografías <i data-lucide="arrow-up-right" aria-hidden="true"></i></a></article>
           </section>
         </div>
       </div>
