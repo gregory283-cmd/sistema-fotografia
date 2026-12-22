@@ -88,7 +88,8 @@ body.client-dashboard-page main.account-shell:not(#admin-view) { display: block;
 .client-dashboard-page .client-metric { position: relative; min-height: 118px; padding: 20px; border: 1px solid var(--client-line); border-radius: 6px; background: var(--client-surface); }
 .client-dashboard-page .client-metric span { display: block; color: var(--client-muted); font-size: 11px; }
 .client-dashboard-page .client-metric b { display: block; margin-top: 15px; font-family: "Cormorant Garamond", Georgia, serif; font-size: 36px; font-weight: 600; line-height: 1; }
-.client-dashboard-page .client-metric > i { position: absolute; top: 19px; right: 18px; width: 19px; height: 19px; color: var(--client-green); }
+ .client-dashboard-page .client-metric > i,
+ .client-dashboard-page .client-metric > svg { position: absolute; top: 19px; right: 18px; width: 19px; height: 19px; color: var(--client-green); }
 .client-dashboard-page .client-metric-featured { border-color: var(--client-line); background: var(--client-surface); }
 .client-dashboard-page .client-overview-lower { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(250px, .85fr); gap: 32px; margin-top: 36px; }
 .client-dashboard-page .client-overview-feature,
@@ -268,7 +269,8 @@ body.client-dashboard-page main.account-shell:not(#admin-view) { display: block;
   .client-dashboard-page .client-metric { min-height: 96px; padding: 13px 11px; }
   .client-dashboard-page .client-metric span { max-width: 80%; font-size: 9px; }
   .client-dashboard-page .client-metric b { margin-top: 13px; font-size: 30px; }
-  .client-dashboard-page .client-metric > i { top: 12px; right: 10px; width: 15px; height: 15px; }
+  .client-dashboard-page .client-metric > i,
+  .client-dashboard-page .client-metric > svg { top: 12px; right: 10px; width: 15px; height: 15px; }
   .client-dashboard-page .session-heading { grid-template-columns: 46px minmax(0, 1fr) auto; gap: 10px; padding: 13px; }
   .client-dashboard-page .session-date-marker { width: 42px; height: 46px; }
   .client-dashboard-page .session-heading-copy h4 { font-size: 19px; }
@@ -334,7 +336,8 @@ body.client-profile-page .social-contact-links { display: none !important; }
 .client-dashboard-page .client-metric,
 .client-dashboard-page .client-metric-featured { min-width: 0; border: 1px solid var(--client-line); border-top: 2px solid color-mix(in srgb, var(--client-copper) 70%, transparent); border-radius: 6px; background: var(--client-surface); }
 .client-dashboard-page .client-metric b { font-family: "DM Sans", sans-serif; font-size: clamp(2rem, 3vw, 2.75rem); font-variant-numeric: tabular-nums lining-nums; font-weight: 600; line-height: 1; letter-spacing: 0; }
-.client-dashboard-page .client-metric > i { color: var(--client-copper); }
+ .client-dashboard-page .client-metric > i,
+ .client-dashboard-page .client-metric > svg { color: var(--client-copper); }
 .client-dashboard-page .client-overview-lower { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(20px, 3vw, 42px); margin-top: 34px; }
 .client-dashboard-page .client-overview-feature,
 .client-dashboard-page .client-overview-albums { min-width: 0; border-top-color: var(--client-line); }
@@ -384,6 +387,7 @@ body.client-profile-page .social-contact-links { display: none !important; }
 .client-profile-contact-form label { color: var(--client-ink); }
  .client-profile-contact-form label.settings-phone { display: grid; gap: 7px; }
  .client-profile-contact-form input.settings-phone-input { min-height: 42px; border-color: var(--client-line); background: var(--bg); color: var(--client-ink); }
+ .client-profile-contact-form { display: grid; width: 100%; }
  .client-profile-notification-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; }
  .client-profile-notification-options label { display: flex; min-height: 52px; align-items: center; gap: 9px; padding: 8px 10px; border: 1px solid var(--client-line); border-radius: 5px; background: color-mix(in srgb, var(--client-surface) 88%, var(--client-green) 12%); font-size: 12px; cursor: pointer; }
  .client-profile-notification-options input { width: 17px; height: 17px; flex: 0 0 17px; margin: 0; accent-color: var(--client-green); }
@@ -398,7 +402,8 @@ body.client-profile-page .social-contact-links { display: none !important; }
 .client-profile-activity article > b { grid-column: 1 / -1; }
 .client-profile-activity article > span { color: var(--client-muted); font-size: 12px; }
 .client-profile-activity article > b { color: var(--client-ink); font: 600 clamp(1.7rem, 2.5vw, 2.25rem)/1 "DM Sans", sans-serif; font-variant-numeric: tabular-nums lining-nums; }
- .client-profile-activity-icon { grid-column: 1; grid-row: 4; justify-self: start; align-self: end; width: 24px; height: 24px; color: var(--client-copper); }
+ .client-profile-activity-icon,
+ svg.client-profile-activity-icon { grid-column: 1; grid-row: 4; justify-self: start; align-self: end; width: 24px; height: 24px; color: var(--client-copper); }
  .client-profile-activity a { grid-column: 2; grid-row: 4; display: inline-flex; align-items: center; justify-self: end; align-self: end; gap: 5px; color: var(--client-copper); font-size: 11px; text-decoration: none; }
 .client-profile-activity a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .client-profile-activity a svg { width: 13px; height: 13px; }
@@ -449,7 +454,8 @@ body.client-profile-page .social-contact-links { display: none !important; }
   .client-dashboard-page .client-metric-featured { min-height: 100px; padding: 13px 10px; }
   .client-dashboard-page .client-metric span { max-width: 100%; font-size: 9px; line-height: 1.3; }
   .client-dashboard-page .client-metric b { margin-top: 13px; font-size: clamp(1.7rem, 8vw, 2.2rem); }
-  .client-dashboard-page .client-metric > i { top: 11px; right: 9px; width: 15px; height: 15px; }
+  .client-dashboard-page .client-metric > i,
+  .client-dashboard-page .client-metric > svg { top: 11px; right: 9px; width: 15px; height: 15px; }
   .client-dashboard-page .client-section-heading { flex-wrap: wrap; }
   .client-dashboard-page .client-section-heading h3 { font-size: 29px; }
   .client-profile-identity { align-items: flex-start; gap: 14px; padding: 16px; }
