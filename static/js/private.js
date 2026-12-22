@@ -789,7 +789,13 @@
       const report = payment.reportedAmount ? (window.formatBsAmount?.(payment.reportedAmount) || `${payment.reportedAmount} Bs`) : "Monto no reportado";
       summary.textContent = `Referencia ${payment.transactionRef || "sin referencia"} · ${report} · ${payment.senderBank || "banco no indicado"} · ${payment.senderPhone || "teléfono no indicado"} · ${stateLabels[payment.status] || payment.status}`;
       const deposit = document.createElement("p");
-      deposit.textContent = `${payment.status === "review" ? "Abono por validar" : "Abono registrado"}: $${payment.amount} USD`;
+      const expectedVes = payment.expectedAmountVes
+        ? `${window.formatBsAmount?.(payment.expectedAmountVes) || payment.expectedAmountVes} Bs`
+        : "equivalente VES no guardado";
+      const appliedRate = payment.vesRateApplied
+        ? ` · tasa Bs ${window.formatBsAmount?.(payment.vesRateApplied) || payment.vesRateApplied}/USD`
+        : "";
+      deposit.textContent = `${payment.status === "review" ? "Abono por validar" : "Abono registrado"}: $${payment.amount} USD · esperado ${expectedVes}${appliedRate}`;
       const preview = document.createElement("div");
       preview.className = "payment-proof-preview";
       const actions = document.createElement("div");

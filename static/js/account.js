@@ -206,7 +206,7 @@
     if (gallery.photos.length > 3) {
       const more = document.createElement("span");
       more.className = "client-album-preview-more";
-      more.textContent = "…";
+      more.textContent = `+${gallery.photos.length - 3}`;
       more.setAttribute("aria-label", `${gallery.photos.length - 3} fotos más`);
       preview.append(more);
     }

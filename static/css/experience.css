@@ -61,8 +61,8 @@ body.experience-page main.experience-deck { position: relative; z-index: 1; disp
 .experience-apa-block p:nth-child(odd) { margin-top: 8px; color: var(--experience-accent); font-size: 9px; font-weight: 700; text-transform: uppercase; }
 .experience-booking-link { display: inline-flex; min-height: 50px; align-items: center; gap: 10px; margin-top: 25px; padding: 0 17px; border: 1px solid var(--experience-accent); color: var(--experience-accent); font-size: 11px; font-weight: 700; text-decoration: none; transition: background-color .2s ease,color .2s ease; }
 .experience-booking-link:hover { background: var(--experience-accent); color: #172019; }
-html[data-season="christmas"] body.experience-page .seasonal-snowfall::before { background-size: 520px 693px; opacity: .24; animation-duration: 82s; }
-html[data-season="christmas"] body.experience-page .seasonal-snowfall::after { background-size: 820px 1093px; opacity: .13; animation-duration: 118s; }
+html[data-season="christmas"] body.experience-page .seasonal-snowfall::before { background-size: 150px 200px; opacity: .78; animation-duration: 34s; }
+html[data-season="christmas"] body.experience-page .seasonal-snowfall::after { background-size: 230px 307px; opacity: .56; animation-duration: 48s; }
 body.experience-page .seasonal-snowfall { transition: transform .35s cubic-bezier(.2,.8,.2,1); }
 html[data-theme="light"] body.experience-page { --experience-ink: #263a30; --experience-muted: #69766d; --experience-line: rgba(42,57,47,.18); --experience-accent: #8a6943; background: #f1f3ed; color: #263a30; }
 html[data-theme="light"] .experience-progress { background: rgba(241,243,237,.94); }
@@ -100,8 +100,8 @@ html[data-season="amor-amistad"] body.experience-page { --experience-accent: #e9
   .experience-apa-block { padding: 14px; }
 }
 @media (max-width: 700px) {
-  html[data-season="christmas"] body.experience-page .seasonal-snowfall::before { background-size: 1200px 1600px; opacity: .045; }
-  html[data-season="christmas"] body.experience-page .seasonal-snowfall::after { background-size: 1800px 2400px; opacity: .018; }
+  html[data-season="christmas"] body.experience-page .seasonal-snowfall::before { background-size: 105px 140px; opacity: .74; animation-duration: 30s; }
+  html[data-season="christmas"] body.experience-page .seasonal-snowfall::after { background-size: 165px 220px; opacity: .52; animation-duration: 42s; }
 }
 @media (max-width: 380px) {
   body.experience-page main.experience-deck { padding-right: 16px; padding-left: 16px; }

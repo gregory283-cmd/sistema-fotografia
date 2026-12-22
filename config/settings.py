@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+from decimal import Decimal, InvalidOperation
 from urllib.parse import urlparse
 
 import dj_database_url
@@ -70,14 +71,25 @@ PAGO_MOVIL_PHONE = os.getenv("PAGO_MOVIL_PHONE", "").strip()
 PAGO_MOVIL_ID = os.getenv("PAGO_MOVIL_ID", "").strip()
 PAGO_MOVIL_HOLDER = os.getenv("PAGO_MOVIL_HOLDER", "").strip()
 PAGO_MOVIL_ACCOUNT_TYPE = os.getenv("PAGO_MOVIL_ACCOUNT_TYPE", "").strip()
-PAGO_MOVIL_ENABLED = False
-PAGO_MOVIL_DEMO = DEBUG and not all((PAGO_MOVIL_BANK, PAGO_MOVIL_PHONE, PAGO_MOVIL_ID, PAGO_MOVIL_HOLDER))
+try:
+    PAGO_MOVIL_VES_PER_USD = Decimal(os.getenv("PAGO_MOVIL_VES_PER_USD", "0").strip() or "0")
+except InvalidOperation:
+    PAGO_MOVIL_VES_PER_USD = Decimal("0")
+_pago_movil_requested = os.getenv("PAGO_MOVIL_ENABLED", "true").strip().lower() in {"1", "true", "yes"}
+PAGO_MOVIL_DEMO = DEBUG and not all((
+    PAGO_MOVIL_BANK, PAGO_MOVIL_PHONE, PAGO_MOVIL_ID, PAGO_MOVIL_HOLDER, PAGO_MOVIL_VES_PER_USD > 0
+))
 if PAGO_MOVIL_DEMO:
     PAGO_MOVIL_BANK = "Banco de prueba"
     PAGO_MOVIL_PHONE = "+584120000000"
     PAGO_MOVIL_ID = "V-00000000"
     PAGO_MOVIL_HOLDER = "EUSNOLIA - DATOS DE PRUEBA"
     PAGO_MOVIL_ACCOUNT_TYPE = "Cuenta de prueba"
+    if PAGO_MOVIL_VES_PER_USD <= 0:
+        PAGO_MOVIL_VES_PER_USD = Decimal("1")
+PAGO_MOVIL_ENABLED = _pago_movil_requested and all((
+    PAGO_MOVIL_BANK, PAGO_MOVIL_PHONE, PAGO_MOVIL_ID, PAGO_MOVIL_HOLDER, PAGO_MOVIL_VES_PER_USD > 0
+))
 EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "django.core.mail.backends.smtp.EmailBackend")
 EMAIL_HOST = os.getenv("EMAIL_HOST", "")
 EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))

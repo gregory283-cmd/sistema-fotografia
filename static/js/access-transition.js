@@ -12,6 +12,7 @@
     if (!anchor || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const destination = new URL(anchor.href, window.location.href);
     if (destination.origin !== window.location.origin || navigating) return;
+    if (destination.pathname === window.location.pathname) return;
 
     const isAdmin = destination.pathname === "/gestion/";
     const isClient = destination.pathname === "/mi-cuenta/";

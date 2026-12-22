@@ -84,6 +84,7 @@ html[data-season="christmas"] .booking-section > .booking-layout { position: rel
 .booking-page #booking-modal .payment-instructions { margin: 16px 0; padding: 16px; border: 1px solid rgba(224,169,109,.26); border-radius: 6px; background: rgba(224,169,109,.06); }
 .booking-page #booking-modal .payment-instructions h3 { margin: 0 0 8px; font-size: 15px; }
 .booking-page #booking-modal .payment-instructions p { margin: 0; color: rgba(244,241,236,.72); font-size: 12px; line-height: 1.55; }
+.booking-page #booking-modal .payment-instructions .payment-expected-amount { margin-top: 10px; padding: 11px 12px; border-left: 3px solid #78c796; background: rgba(120,199,150,.1); color: #d7f0df; font-size: 14px; font-weight: 700; }
 .booking-page #booking-modal .payment-instructions p.is-demo { padding: 9px 10px; border-left: 3px solid #e0b75e; background: rgba(224,183,94,.08); color: #f0d99f; font-weight: 700; }
 .booking-page #booking-modal .payment-instructions dl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; margin: 12px 0 0; font-size: 12px; }
 .booking-page #booking-modal .payment-instructions dd { margin: 0; color: #f4f1ec; text-align: right; overflow-wrap: anywhere; }

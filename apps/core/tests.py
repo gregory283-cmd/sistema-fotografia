@@ -203,8 +203,7 @@ class BookingApiTests(TestCase):
         self.assertEqual(sent.status_code, 200)
         self.assertEqual(missing_phone_verification.status_code, 400)
 
-    @override_settings(DEBUG=True)
-    def test_cash_booking_requires_email_and_whatsapp_verification_and_waits_for_approval(self):
+    def test_public_cash_booking_is_disabled_and_never_reserves_a_slot(self):
         reservation = self.payload(client={
             "name": "Cliente en efectivo",
             "email": "cash-booking@example.com",
@@ -382,11 +381,17 @@ class BookingApiTests(TestCase):
         self.assertEqual(blocked.status_code, 429)
         self.assertIn("Retry-After", blocked)
 
+    @override_settings(PAGO_MOVIL_VES_PER_USD=4200)
     def test_booking_notifications_follow_channel_consent_and_status_events(self):
         reservation = self.payload()
         reservation["client"]["notificationConsent"] = {"email": True, "whatsapp": False}
         proof = self.submit_payment_proof(reservation, "77770001")
         self.assertEqual(proof.status_code, 201)
+        appointment = Appointment.objects.get(pk=proof.json()["appointment"]["id"])
+        payment = Payment.objects.get(pk=proof.json()["paymentId"])
+        self.assertEqual(appointment.status, Appointment.Status.PENDING)
+        self.assertEqual(payment.ves_rate_applied, 4200)
+        self.assertEqual(payment.expected_amount_ves, appointment.deposit_amount * 4200)
 
         client_record = Client.objects.get(email=reservation["client"]["email"])
         self.assertIsNotNone(client_record.email_notifications_consented_at)
@@ -2219,11 +2224,27 @@ class BookingApiTests(TestCase):
         self.assertEqual(EmailVerification.objects.count(), 0)
         self.assertNotIn("code", response.json())
 
-    @override_settings(PAGO_MOVIL_ENABLED=False)
-    def test_pago_movil_instructions_are_retired(self):
+    @override_settings(PAGO_MOVIL_ENABLED=False, PAGO_MOVIL_VES_PER_USD=0)
+    def test_payment_instructions_report_missing_configuration_without_creating_payment(self):
         response = self.client.get("/api/v1/payment-instructions")
-        self.assertEqual(response.status_code, 410)
-        self.assertIn("efectivo", response.json()["error"])
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.json()["configured"])
+        self.assertIn("Tasa bol??vares por d??lar", response.json()["missingFields"])
+
+    @override_settings(
+        PAGO_MOVIL_ENABLED=True,
+        PAGO_MOVIL_BANK="Banco de prueba",
+        PAGO_MOVIL_PHONE="+584120000000",
+        PAGO_MOVIL_ID="V-12345678",
+        PAGO_MOVIL_HOLDER="Eusnolia Prueba",
+        PAGO_MOVIL_ACCOUNT_TYPE="Corriente",
+        PAGO_MOVIL_VES_PER_USD=4200,
+    )
+    def test_payment_instructions_enable_checkout_when_ves_account_and_rate_exist(self):
+        response = self.client.get("/api/v1/payment-instructions")
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["configured"])
+        self.assertEqual(response.json()["vesPerUsd"], "4200")
 
     @override_settings(
         PAGO_MOVIL_ENABLED=False,

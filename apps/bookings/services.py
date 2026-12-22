@@ -1,7 +1,9 @@
 import calendar
 import hashlib
 from datetime import date, datetime, timedelta
+from decimal import Decimal, ROUND_HALF_UP
 
+from django.conf import settings
 from django.db import IntegrityError, connection, transaction
 from django.db.models import Q
 from django.utils import timezone
@@ -590,6 +592,10 @@ def submit_payment_proof(appointment_id, reference, reported_amount, sender_phon
     if Payment.objects.filter(transaction_ref=reference).exists():
         raise ValueError("Ese número de referencia ya fue enviado.")
 
+    ves_rate = Decimal(str(settings.PAGO_MOVIL_VES_PER_USD))
+    expected_amount_ves = (Decimal(appointment.deposit_amount) * ves_rate).quantize(
+        Decimal("0.01"), rounding=ROUND_HALF_UP
+    )
     payment = Payment(
         appointment=appointment,
         transaction_ref=reference,
@@ -597,6 +603,8 @@ def submit_payment_proof(appointment_id, reference, reported_amount, sender_phon
         payment_method="pago_movil_demo" if is_demo else "pago_movil",
         reported_amount=reported_amount,
         currency="VES",
+        ves_rate_applied=ves_rate,
+        expected_amount_ves=expected_amount_ves,
         sender_phone=sender_phone,
         sender_bank=sender_bank,
         evidence=evidence,

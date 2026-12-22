@@ -1,6 +1,7 @@
 (() => {
   const config = document.getElementById("google-auth-config");
-  if (!config?.dataset.clientId) return;
+  const loginState = document.getElementById("client-login-state");
+  if (!loginState || !config?.dataset.clientId) return;
 
   const status = document.getElementById("google-auth-status")
     || document.getElementById("client-login-message");
@@ -47,7 +48,8 @@
       client_id: config.dataset.clientId,
       callback: handleGoogleCredential,
       auto_select: false,
-      cancel_on_tap_outside: true
+      cancel_on_tap_outside: true,
+      use_fedcm_for_prompt: true
     });
     const button = document.getElementById("google-signin-button");
     if (button) {
@@ -63,6 +65,7 @@
         locale: "es"
       });
     }
+    window.google.accounts.id.prompt();
   };
   googleScript.onerror = () => {
     if (status) status.textContent = "No se pudo cargar el inicio de sesión de Google.";

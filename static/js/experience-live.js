@@ -410,13 +410,13 @@
       canvas.width = innerWidth * ratio;
       canvas.height = innerHeight * ratio;
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      const count = Math.min(120, Math.max(56, Math.round(innerWidth * innerHeight / 12000)));
+      const count = Math.min(480, Math.max(160, Math.round(innerWidth * innerHeight / 3200)));
       flakes = Array.from({ length: count }, () => ({
         x: Math.random() * innerWidth,
         y: Math.random() * innerHeight,
-        r: 1.6 + Math.random() * 3.4,
-        v: .16 + Math.random() * .32,
-        o: .16 + Math.random() * .24
+        r: 1.8 + Math.random() * 3.8,
+        v: .2 + Math.random() * .42,
+        o: .24 + Math.random() * .32
       }));
     };
     const draw = () => {

@@ -33,7 +33,7 @@ El portal y la portada admiten Google One Tap mediante `GOOGLE_CLIENT_ID`. En Go
 
 Si el acceso administrativo devuelve un error `500` después de actualizar el sistema, confirma que `python manage.py migrate` se ejecutó sobre la misma base de datos que usa el servidor y revisa los registros de Django. Los usuarios antiguos que solo tenían un PIN global deben crear una cuenta Django individual; no se convierten automáticamente.
 
-Para recibir abonos manuales por Pago Móvil, configura `PAGO_MOVIL_BANK`, `PAGO_MOVIL_PHONE`, `PAGO_MOVIL_ID` y `PAGO_MOVIL_HOLDER` en `.env`; `PAGO_MOVIL_ACCOUNT_TYPE` es opcional. Los comprobantes se guardan en `media/` y solo se sirven desde el panel autenticado. Docker persiste esos archivos en el volumen `payment_media`.
+Las reservas públicas requieren un anticipo del 30% por Pago Móvil en bolívares. Configura `PAGO_MOVIL_BANK`, `PAGO_MOVIL_PHONE`, `PAGO_MOVIL_ID`, `PAGO_MOVIL_HOLDER` y `PAGO_MOVIL_VES_PER_USD`; `PAGO_MOVIL_ACCOUNT_TYPE` es opcional y `PAGO_MOVIL_ENABLED` debe permanecer activo. El checkout calcula y muestra el monto VES, exige referencia, banco emisor, teléfono y captura, y conserva la cita pendiente hasta que un administrador apruebe el pago. Si falta cualquier dato, no se acepta el comprobante ni se crea una reserva. Los comprobantes se guardan en `media/` y solo se sirven desde el panel autenticado. Docker persiste esos archivos en el volumen `payment_media`.
 
 En desarrollo (`DJANGO_DEBUG=true`), si falta algún dato de Pago Móvil, se muestran valores ficticios para revisar el modal. El aviso indica que no se debe transferir y el servidor rechaza comprobantes mientras está activo ese modo. Con `DJANGO_DEBUG=false` no se habilita el fallback y debes configurar datos reales.
 
