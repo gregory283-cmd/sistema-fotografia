@@ -1,7 +1,7 @@
 import calendar
 import hashlib
 from datetime import date, datetime, timedelta
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal, InvalidOperation
 
 from django.conf import settings
 from django.db import IntegrityError, connection, transaction
@@ -39,6 +39,14 @@ def _record_appointment_event(appointment, action, summary, actor=None, details=
         summary=summary[:240],
         details=details or {},
     )
+
+
+def pago_movil_ves_rate():
+    try:
+        rate = Decimal(str(settings.PAGO_MOVIL_VES_PER_USD))
+    except (AttributeError, InvalidOperation, TypeError, ValueError):
+        return None
+    return rate if rate.is_finite() and rate > 0 else None
 
 
 def _block_conflicts(day, start, end):
@@ -458,6 +466,20 @@ def update_status(appointment_id, status, actor=None):
         return None
     previous_status = appointment.status
     previous_status_label = appointment.get_status_display()
+    payable_workflow_statuses = {
+        Appointment.Status.CONFIRMED,
+        Appointment.Status.IN_SESSION,
+        Appointment.Status.EDITING,
+        Appointment.Status.DELIVERED,
+    }
+    if (
+        status in payable_workflow_statuses
+        and previous_status in {Appointment.Status.PENDING, Appointment.Status.PENDING_APPROVAL}
+        and appointment.booking_source == Appointment.BookingSource.PUBLIC
+        and not appointment.is_demo
+        and not Payment.objects.filter(appointment=appointment, status=Payment.Status.SUCCEEDED).exists()
+    ):
+        raise ValueError("Aprueba primero el comprobante del abono.")
     if status == Appointment.Status.NO_SHOW:
         appointment_end = timezone.make_aware(datetime.combine(appointment.date, datetime.strptime(appointment.time_slot, "%H:%M").time()))
         appointment_end += timedelta(hours=appointment.selected_hours)
@@ -591,11 +613,10 @@ def submit_payment_proof(appointment_id, reference, reported_amount, sender_phon
         raise ValueError("Ya recibimos un comprobante para esta reserva y está pendiente de revisión.")
     if Payment.objects.filter(transaction_ref=reference).exists():
         raise ValueError("Ese número de referencia ya fue enviado.")
+    ves_rate = pago_movil_ves_rate()
+    if not ves_rate:
+        raise ValueError("El pago en bolívares no está configurado. Contacta al estudio.")
 
-    ves_rate = Decimal(str(settings.PAGO_MOVIL_VES_PER_USD))
-    expected_amount_ves = (Decimal(appointment.deposit_amount) * ves_rate).quantize(
-        Decimal("0.01"), rounding=ROUND_HALF_UP
-    )
     payment = Payment(
         appointment=appointment,
         transaction_ref=reference,
@@ -603,8 +624,8 @@ def submit_payment_proof(appointment_id, reference, reported_amount, sender_phon
         payment_method="pago_movil_demo" if is_demo else "pago_movil",
         reported_amount=reported_amount,
         currency="VES",
+        expected_amount_ves=(Decimal(appointment.deposit_amount) * ves_rate).quantize(Decimal("0.01")),
         ves_rate_applied=ves_rate,
-        expected_amount_ves=expected_amount_ves,
         sender_phone=sender_phone,
         sender_bank=sender_bank,
         evidence=evidence,

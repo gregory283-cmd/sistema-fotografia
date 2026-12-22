@@ -5,66 +5,53 @@
 {% block extra_head %}<link rel="stylesheet" href="{% static 'css/admin-experience-editor.css' %}?v=20261220-1">{% endblock %}
 {% block module_content %}
   <section class="admin-module-section experience-editor-intro">
-    <div><p class="admin-eyebrow">Contenido público · Experiencia</p><h2>Una historia, contada por Eusnolia</h2><p>Edita cada escena y sus imágenes. Los cambios se reflejan en la presentación pública.</p></div>
-    <a class="today-button" href="{% url 'experience' %}" target="_blank" rel="noopener"><i data-lucide="external-link" aria-hidden="true"></i><span>Ver presentación</span></a>
+    <div><p class="admin-eyebrow">Contenido público · Experiencia</p><h2>Una historia, contada por Eusnolia</h2><p>Edita las escenas y certificados. Los cambios se reflejan en la presentación pública.</p></div>
+    <a class="today-button" href="{% url 'experience' %}" target="_blank" rel="noopener"><i data-lucide="external-link"></i>Ver presentación</a>
   </section>
-  {% if saved %}<p class="experience-editor-notice" role="status"><i data-lucide="circle-check" aria-hidden="true"></i>Cambios guardados y publicados en la presentación.</p>{% endif %}
+  {% if saved %}<p class="experience-editor-notice" role="status">Cambios guardados.</p>{% endif %}
   <form method="post" enctype="multipart/form-data" class="experience-editor-form">
-    {% csrf_token %}
-    <input type="hidden" name="save_experience" value="1">
-    <section class="admin-module-section experience-editor-section" aria-labelledby="experience-slides-heading">
-      <header class="admin-section-heading"><div><p class="admin-eyebrow">01 · Presentación</p><h2 id="experience-slides-heading">Escenas</h2><p>El texto largo se desplaza dentro de cada escena; la página continúa al llegar al final.</p></div><span class="experience-editor-count">{{ slide_formset.total_form_count }} escenas</span></header>
+    {% csrf_token %}<input type="hidden" name="save_experience" value="1">
+    <section class="admin-module-section experience-editor-section">
+      <header class="admin-section-heading"><div><p class="admin-eyebrow">01 · Presentación</p><h2>Escenas</h2></div></header>
       {{ slide_formset.management_form }}
-      {% if slide_formset.non_form_errors %}<div class="experience-editor-errors" role="alert">{{ slide_formset.non_form_errors }}</div>{% endif %}
+      {% if slide_formset.non_form_errors %}<div class="experience-editor-errors">{{ slide_formset.non_form_errors }}</div>{% endif %}
       <div class="experience-editor-slides">
         {% for form in slide_formset %}
-        <article class="experience-editor-slide">
-          {{ form.id }}
-          <header class="experience-editor-slide-heading"><span>{{ forloop.counter|stringformat:"02d" }}</span><div><h3>{{ form.instance.chapter_label }}</h3><p>Escena {{ forloop.counter }} de {{ slide_formset.total_form_count }}</p></div></header>
-          {% if form.non_field_errors %}<div class="experience-editor-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
-          <div class="experience-editor-fields">
-            <label>{{ form.eyebrow.label }}{{ form.eyebrow }}{% for error in form.eyebrow.errors %}<small class="experience-editor-field-error">{{ error }}</small>{% endfor %}</label>
-            <label>{{ form.chapter_label.label }}{{ form.chapter_label }}{% for error in form.chapter_label.errors %}<small class="experience-editor-field-error">{{ error }}</small>{% endfor %}</label>
-            <label class="experience-editor-full">{{ form.title.label }}{{ form.title }}{% for error in form.title.errors %}<small class="experience-editor-field-error">{{ error }}</small>{% endfor %}</label>
-            <label class="experience-editor-full">{{ form.body.label }}{{ form.body }}{% for error in form.body.errors %}<small class="experience-editor-field-error">{{ error }}</small>{% endfor %}</label>
-            <label class="experience-editor-full">{{ form.quote.label }}{{ form.quote }}{% for error in form.quote.errors %}<small class="experience-editor-field-error">{{ error }}</small>{% endfor %}</label>
-            <label class="experience-editor-full">{{ form.citation.label }}{{ form.citation }}{% for error in form.citation.errors %}<small class="experience-editor-field-error">{{ error }}</small>{% endfor %}</label>
-            <label class="experience-editor-full">{{ form.photo_alt.label }}{{ form.photo_alt }}{% for error in form.photo_alt.errors %}<small class="experience-editor-field-error">{{ error }}</small>{% endfor %}</label>
-            <label class="experience-editor-upload experience-editor-full"><span>Imagen de esta escena · JPG, PNG o WEBP · máximo 10 MB</span>{{ form.photo }}{% for error in form.photo.errors %}<small class="experience-editor-field-error">{{ error }}</small>{% endfor %}</label>
-            <div class="experience-editor-preview" data-experience-image-preview>
-              {% if form.instance.photo %}<img src="{{ form.instance.photo.url }}" alt="Vista previa: {{ form.instance.photo_alt|default:form.instance.title }}">{% else %}<span><i data-lucide="image" aria-hidden="true"></i>Se usará el retrato de Eusnolia</span>{% endif %}
+          <article class="experience-editor-slide">{{ form.id }}
+            {% if form.non_field_errors %}<div class="experience-editor-errors">{{ form.non_field_errors }}</div>{% endif %}
+            <div class="experience-editor-fields">
+              <label>Línea superior{{ form.eyebrow }}</label>
+              <label>Nombre de la escena{{ form.chapter_label }}</label>
+              <label class="experience-editor-full">Título{{ form.title }}</label>
+              <label class="experience-editor-full">Texto principal{{ form.body }}</label>
+              <label class="experience-editor-full">Cita destacada{{ form.quote }}</label>
+              <label class="experience-editor-full">Referencia APA 7{{ form.citation }}</label>
+              <label class="experience-editor-full">Descripción de la fotografía{{ form.photo_alt }}</label>
+              <label class="experience-editor-upload experience-editor-full"><span>Imagen de esta escena · JPG, PNG o WEBP · máximo 10 MB</span>{{ form.photo }}</label>
+              {% if form.instance.photo %}<img class="experience-editor-preview" src="{{ form.instance.photo.url }}" alt="">{% endif %}
             </div>
-          </div>
-        </article>
+          </article>
         {% endfor %}
       </div>
     </section>
-    <section class="admin-module-section experience-editor-section" aria-labelledby="experience-credentials-heading">
-      <header class="admin-section-heading"><div><p class="admin-eyebrow">02 · Formación y certificados</p><h2 id="experience-credentials-heading">Credenciales</h2><p>Sube una imagen legible. En la presentación, al pasar el cursor o enfocarla, se verá una vista ampliada.</p></div></header>
+    <section class="admin-module-section experience-editor-section">
+      <header class="admin-section-heading"><div><p class="admin-eyebrow">02 · Formación y certificados</p><h2>Credenciales</h2></div></header>
       {{ credential_formset.management_form }}
-      {% if credential_formset.non_form_errors %}<div class="experience-editor-errors" role="alert">{{ credential_formset.non_form_errors }}</div>{% endif %}
       <div class="experience-editor-credentials">
         {% for form in credential_formset %}
-        <article class="experience-editor-credential">
-          {{ form.id }}
-          {% if form.non_field_errors %}<div class="experience-editor-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
-          <div class="experience-editor-fields">
-            <label>{{ form.title.label }}{{ form.title }}{% for error in form.title.errors %}<small class="experience-editor-field-error">{{ error }}</small>{% endfor %}</label>
-            <label>{{ form.institution.label }}{{ form.institution }}{% for error in form.institution.errors %}<small class="experience-editor-field-error">{{ error }}</small>{% endfor %}</label>
-            <label>{{ form.year.label }}{{ form.year }}{% for error in form.year.errors %}<small class="experience-editor-field-error">{{ error }}</small>{% endfor %}</label>
-            <label class="experience-editor-full">{{ form.description.label }}{{ form.description }}{% for error in form.description.errors %}<small class="experience-editor-field-error">{{ error }}</small>{% endfor %}</label>
-            <label class="experience-editor-full">{{ form.photo_alt.label }}{{ form.photo_alt }}{% for error in form.photo_alt.errors %}<small class="experience-editor-field-error">{{ error }}</small>{% endfor %}</label>
-            <label class="experience-editor-upload experience-editor-full"><span>Imagen del certificado · JPG, PNG o WEBP · máximo 10 MB</span>{{ form.photo }}{% for error in form.photo.errors %}<small class="experience-editor-field-error">{{ error }}</small>{% endfor %}</label>
-            <div class="experience-editor-preview" data-experience-image-preview>
-              {% if form.instance.photo %}<img src="{{ form.instance.photo.url }}" alt="Vista previa: {{ form.instance.photo_alt|default:form.instance.title }}">{% else %}<span><i data-lucide="badge-check" aria-hidden="true"></i>Vista previa del certificado</span>{% endif %}
+          <article class="experience-editor-credential">{{ form.id }}
+            <div class="experience-editor-fields">
+              <label>Nombre{{ form.title }}</label><label>Institución{{ form.institution }}</label><label>Año{{ form.year }}</label>
+              <label class="experience-editor-full">Descripción{{ form.description }}</label>
+              <label class="experience-editor-full">Descripción de la imagen{{ form.photo_alt }}</label>
+              <label class="experience-editor-upload experience-editor-full"><span>Imagen del certificado · máximo 10 MB</span>{{ form.photo }}</label>
+              {% if form.instance.photo %}<img class="experience-editor-preview" src="{{ form.instance.photo.url }}" alt="">{% endif %}
+              <label class="experience-editor-delete">{{ form.DELETE }} Eliminar este registro</label>
             </div>
-            <label class="experience-editor-delete">{{ form.DELETE }}Eliminar este registro</label>
-          </div>
-        </article>
+          </article>
         {% endfor %}
       </div>
     </section>
-    <div class="experience-editor-save"><button class="primary-button" type="submit"><i data-lucide="save" aria-hidden="true"></i>Guardar cambios</button></div>
+    <div class="experience-editor-save"><button class="primary-button" type="submit"><i data-lucide="save"></i>Guardar cambios</button></div>
   </form>
 {% endblock %}
-{% block extra_scripts %}<script src="{% static 'js/admin-experience-editor.js' %}?v=20261220-1" defer></script>{% endblock %}

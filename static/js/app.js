@@ -11,6 +11,7 @@ const state = {
   seasonalFactor: 0,
   discount: 0,
   copPerUsd: 3500,
+  vesPerUsd: 0,
   location: "studio",
   selectedDate: "",
   selectedTime: "",
@@ -30,6 +31,11 @@ state.copPerUsd = Number(bookingSection?.dataset.copPerUsd) || state.copPerUsd;
 
 function formatCopAmount(amount) {
   return new Intl.NumberFormat("es-CO", { maximumFractionDigits: 0 }).format(Math.round(Number(amount) || 0));
+}
+
+function formatVesAmount(amount) {
+  return new Intl.NumberFormat("es-VE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    .format(Number(amount) || 0);
 }
 
 function renderStaticCopPrices() {
@@ -253,14 +259,27 @@ function calculateQuote() {
   const extraHoursCost = extraHours * state.hourlyRate;
 
   state.total = Math.round((state.base + extraHoursCost + addonsCost) * (1 + state.seasonalFactor) - state.discount);
-  const deposit = Math.round(state.total * 0.30);
   const totalCop = Math.round(state.total * state.copPerUsd);
-  document.getElementById("cash-exchange-rate").textContent = "";
-  document.getElementById("modal-total").textContent = `$${state.total} USD`;
-  document.getElementById("modal-deposit").textContent = `$${deposit} USD`;
-  document.getElementById("modal-balance").textContent = `$${state.total - deposit} USD`;
-  const depositLabel = document.querySelector("#booking-modal .checkout-total > div:nth-child(2) span");
-  if (depositLabel) depositLabel.textContent = "Anticipo para reservar (30%)";
+  const depositUsd = Math.round(state.total * 0.30);
+  const totalVes = state.total * state.vesPerUsd;
+  document.getElementById("cash-exchange-rate").textContent = state.vesPerUsd
+    ? `Tasa aplicada: 1 USD = Bs. ${formatVesAmount(state.vesPerUsd)}`
+    : "La tasa de bolívares se mostrará al iniciar el pago.";
+  document.getElementById("modal-total").textContent = state.vesPerUsd ? `Bs. ${formatVesAmount(totalVes)}` : "Tasa pendiente";
+  document.getElementById("modal-deposit").textContent = state.vesPerUsd
+    ? `Bs. ${formatVesAmount(depositUsd * state.vesPerUsd)}`
+    : "Tasa pendiente";
+  document.getElementById("modal-balance").textContent = state.vesPerUsd
+    ? `Bs. ${formatVesAmount((state.total - depositUsd) * state.vesPerUsd)}`
+    : "Tasa pendiente";
+  const paymentNotice = document.querySelector(".cash-payment-notice p");
+  if (paymentNotice) {
+    paymentNotice.firstChild.textContent = "Abono del 30% para reservar mediante Pago Móvil en bolívares.";
+    const detail = paymentNotice.querySelector("span");
+    if (detail) detail.textContent = "La reserva solo se activa cuando el estudio aprueba el comprobante.";
+  }
+  const bookingPrompt = document.querySelector('[data-wizard-step="5"] .wizard-prompt');
+  if (bookingPrompt) bookingPrompt.textContent = "Verifica tu perfil, realiza el abono del 30% en bolívares y adjunta el capture. La reserva se confirma tras la aprobación del estudio.";
 
   document.getElementById("hours-display").textContent = `${state.hours} ${state.hours === 1 ? "Hora" : "Horas"}`;
   document.getElementById("summary-category").textContent = state.category;
@@ -416,7 +435,6 @@ function closeBooking() {
     proofForm.reset();
     proofForm.hidden = false;
     state.pendingReservation = null;
-    state.pendingPricing = null;
     state.emailVerificationToken = null;
     state.verifiedEmail = "";
     state.verificationEmail = "";
@@ -918,23 +936,11 @@ async function loadPagoMovilInstructions() {
   const status = document.getElementById("pago-movil-status");
   const details = document.getElementById("pago-movil-details");
   const submit = document.getElementById("payment-proof-submit");
-  let expectedAmount = document.getElementById("pago-movil-expected-amount");
-  if (!expectedAmount) {
-    expectedAmount = document.createElement("p");
-    expectedAmount.id = "pago-movil-expected-amount";
-    expectedAmount.className = "payment-expected-amount";
-    expectedAmount.setAttribute("role", "status");
-    expectedAmount.setAttribute("aria-live", "polite");
-    status.insertAdjacentElement("afterend", expectedAmount);
-  }
-  const amountLabel = paymentProofForm.elements.amount.closest("label");
-  if (amountLabel?.firstChild?.nodeType === Node.TEXT_NODE) {
-    amountLabel.firstChild.textContent = "Monto enviado (VES)";
-  }
-  paymentProofForm.elements.amount.setAttribute("aria-label", "Monto enviado en bolívares");
   try {
     const response = await fetch(window.apiUrl("/api/v1/payment-instructions"));
     const result = await readJsonResponse(response, "cargar los datos de Pago Móvil");
+    state.vesPerUsd = Number(result.vesPerUsd) || 0;
+    calculateQuote();
     details.replaceChildren();
     const values = [
       ["Titular", result.holder],
@@ -951,25 +957,25 @@ async function loadPagoMovilInstructions() {
       description.textContent = value;
       details.append(term, description);
     }
-    const missingFields = Array.isArray(result.missingFields) ? result.missingFields : [];
-    const vesPerUsd = Number(result.vesPerUsd) || 0;
-    const depositUsd = Number(state.pendingPricing?.deposit) || Math.round(state.total * 0.30);
-    const depositVes = Math.round(depositUsd * vesPerUsd * 100) / 100;
-    const formatVes = amount => new Intl.NumberFormat("es-VE", {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    }).format(amount);
-    expectedAmount.textContent = depositVes > 0
-      ? `Anticipo requerido (30%): Bs ${formatVes(depositVes)} · $${depositUsd} USD a Bs ${formatVes(vesPerUsd)}/USD.`
-      : "El anticipo corresponde al 30% del total y se paga en bolívares.";
-    if (depositVes > 0 && !paymentProofForm.elements.amount.value) {
-      paymentProofForm.elements.amount.value = formatVes(depositVes);
+    let expectedAmount = document.getElementById("pago-movil-expected-amount");
+    if (!expectedAmount) {
+      expectedAmount = document.createElement("p");
+      expectedAmount.id = "pago-movil-expected-amount";
+      expectedAmount.className = "payment-expected-amount";
+      expectedAmount.setAttribute("role", "status");
+      expectedAmount.setAttribute("aria-live", "polite");
+      status.insertAdjacentElement("afterend", expectedAmount);
     }
+    const depositUsd = Math.round(state.total * 0.30);
+    expectedAmount.textContent = state.vesPerUsd
+      ? `Abono exacto para reservar: Bs. ${formatVesAmount(depositUsd * state.vesPerUsd)} (30% del total).`
+      : "Configura la tasa VES por USD para mostrar el abono exacto.";
+    const missingFields = Array.isArray(result.missingFields) ? result.missingFields : [];
     status.textContent = result.demo
-      ? "MODO DE PRUEBA: datos ficticios; no transfieras dinero. Se registrará una reserva DEMO sin apartar el horario ni enviar notificaciones."
+      ? "MODO DE PRUEBA: datos ficticios; no transfieras dinero. El comprobante DEMO no activa ni aparta una reserva real."
       : result.configured
-      ? "Transfiere el anticipo a esta cuenta y adjunta el capture. La reserva solo se confirma cuando el estudio apruebe el pago."
-      : `Checkout desactivado. Configura en Render: ${missingFields.join(", ") || "PAGO_MOVIL_ENABLED"}. No se creará ninguna reserva hasta completar la configuración.`;
+      ? "Transfiere el abono indicado a esta cuenta y adjunta el capture. El estudio revisará el pago antes de confirmar la reserva."
+      : `No se puede activar el envío. Faltan por configurar: ${missingFields.join(", ") || "los datos de Pago Móvil"}. Escríbenos por WhatsApp para coordinar el pago.`;
     status.classList.toggle("is-unconfigured", !result.configured);
     status.classList.toggle("is-demo", Boolean(result.demo));
     status.classList.remove("is-error");
@@ -978,7 +984,6 @@ async function loadPagoMovilInstructions() {
     submit.textContent = result.demo ? "Enviar" : result.configured ? "Enviar comprobante" : "Pago Móvil no configurado";
   } catch (error) {
     status.textContent = error.message;
-    expectedAmount.textContent = "No se pudo calcular el anticipo en bolívares.";
     status.classList.remove("is-unconfigured");
     status.classList.add("is-error");
     submit.disabled = true;
@@ -1060,7 +1065,6 @@ document.getElementById("payment-proof-form").addEventListener("submit", async e
     success.hidden = false;
     document.getElementById("send-whatsapp").hidden = Boolean(result.demo);
     message.textContent = "";
-    state.pendingPricing = null;
   } catch (error) {
     message.textContent = error.message;
     if (error.message.includes("Ese horario ya no está disponible")) {
@@ -1111,7 +1115,7 @@ async function submitBooking(button) {
     return;
   }
   button.disabled = true;
-  button.textContent = "Confirmando reserva…";
+  button.textContent = "Preparando pago…";
   errorMessage.textContent = "";
   const addonIds = [...document.querySelectorAll(".addon-checkbox:checked")].map(item => item.dataset.addon);
 
@@ -1125,31 +1129,23 @@ async function submitBooking(button) {
       client,
       pricing:{serviceId:state.serviceId,selectedHours:state.hours,addonIds}
     };
-    const quoteResponse = await fetch(window.apiUrl("/api/v1/quote"), {
-      method:"POST",
-      headers:{"Content-Type":"application/json"},
-      body:JSON.stringify(state.pendingReservation.pricing)
-    });
-    const pricing = await readJsonResponse(quoteResponse, "calcular el anticipo");
-    state.pendingPricing = pricing;
-    state.total = Number(pricing.total);
-    document.getElementById("modal-total").textContent = `$${pricing.total} USD`;
-    document.getElementById("modal-deposit").textContent = `$${pricing.deposit} USD`;
-    document.getElementById("modal-balance").textContent = `$${pricing.remainingBalance} USD`;
     await loadPagoMovilInstructions();
-    document.getElementById("booking-modal").classList.remove("hidden");
-    document.getElementById("booking-modal").classList.add("flex");
+    bookingModal.classList.remove("hidden");
+    bookingModal.classList.add("flex");
     document.body.style.overflow = "hidden";
-    document.getElementById("wizard-next").hidden = true;
-    button.textContent = "Continuar al pago";
+    document.getElementById("payment-proof-submit").focus();
   } catch (error) {
     errorMessage.textContent = error.message;
     button.disabled = false;
-    button.innerHTML = 'Confirmar reserva <i data-lucide="arrow-right"></i>';
+    button.innerHTML = 'Continuar al pago <i data-lucide="arrow-right"></i>';
     if (error.message.includes("Ese horario ya no está disponible")) window.goToWizardStep(4);
     if (window.lucide) lucide.createIcons();
   } finally {
-    if (!state.appointmentId) button.disabled = false;
+    if (!state.appointmentId) {
+      button.disabled = false;
+      button.innerHTML = 'Continuar al pago <i data-lucide="arrow-right"></i>';
+      if (window.lucide) lucide.createIcons();
+    }
   }
 }
 

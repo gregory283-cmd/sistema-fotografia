@@ -404,19 +404,20 @@
   const canvas = document.getElementById("snow-canvas");
   if (canvas) {
     const ctx = canvas.getContext("2d");
+    const prefersReducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
     let flakes = [];
     const resize = () => {
       const ratio = Math.min(devicePixelRatio || 1, 2);
       canvas.width = innerWidth * ratio;
       canvas.height = innerHeight * ratio;
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      const count = Math.min(480, Math.max(160, Math.round(innerWidth * innerHeight / 3200)));
+      const count = Math.min(320, Math.max(160, Math.round(innerWidth * innerHeight / 5500)));
       flakes = Array.from({ length: count }, () => ({
         x: Math.random() * innerWidth,
         y: Math.random() * innerHeight,
         r: 1.8 + Math.random() * 3.8,
-        v: .2 + Math.random() * .42,
-        o: .24 + Math.random() * .32
+        v: .24 + Math.random() * .46,
+        o: .24 + Math.random() * .34
       }));
     };
     const draw = () => {
@@ -432,7 +433,7 @@
         flake.y += flake.v;
         if (flake.y > innerHeight) flake.y = -10;
       });
-      requestAnimationFrame(draw);
+      if (!prefersReducedMotion) requestAnimationFrame(draw);
     };
     resize();
     addEventListener("resize", resize);

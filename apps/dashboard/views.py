@@ -379,8 +379,8 @@ def client_dashboard(request):
                 "statusLabel": payment.get_status_display(),
                 "reportedAmount": str(payment.reported_amount) if payment.reported_amount is not None else None,
                 "currency": payment.currency,
-                "vesRateApplied": str(payment.ves_rate_applied) if payment.ves_rate_applied is not None else None,
                 "expectedAmountVes": str(payment.expected_amount_ves) if payment.expected_amount_ves is not None else None,
+                "vesRateApplied": str(payment.ves_rate_applied) if payment.ves_rate_applied is not None else None,
                 "transactionRef": payment.transaction_ref,
                 "reviewNote": payment.review_note,
                 "createdAt": payment.created_at.isoformat(),
@@ -512,8 +512,8 @@ def _appointment_payload(item, cop_per_usd):
             "status": payment.status,
             "reportedAmount": str(payment.reported_amount) if payment.reported_amount is not None else None,
             "currency": payment.currency,
-            "vesRateApplied": str(payment.ves_rate_applied) if payment.ves_rate_applied is not None else None,
             "expectedAmountVes": str(payment.expected_amount_ves) if payment.expected_amount_ves is not None else None,
+            "vesRateApplied": str(payment.ves_rate_applied) if payment.ves_rate_applied is not None else None,
             "senderPhone": payment.sender_phone,
             "senderBank": payment.sender_bank,
             "evidenceAvailable": bool(payment.evidence),
@@ -541,15 +541,6 @@ def appointment_status(request, appointment_id):
     appointment = Appointment.objects.filter(pk=appointment_id).first()
     if not appointment:
         return api_error("Reserva no encontrada.", 404)
-    payable_workflow_statuses = {
-        Appointment.Status.CONFIRMED,
-        Appointment.Status.IN_SESSION,
-        Appointment.Status.EDITING,
-        Appointment.Status.DELIVERED,
-    }
-    if status in payable_workflow_statuses and appointment.status == Appointment.Status.PENDING:
-        if not Payment.objects.filter(appointment=appointment, status=Payment.Status.SUCCEEDED).exists():
-            return api_error("Aprueba primero el comprobante del abono.", 409)
     if status == Appointment.Status.PENDING_APPROVAL and appointment.status != Appointment.Status.PENDING_APPROVAL:
         return api_error("Solo una nueva solicitud puede estar pendiente de aprobación.", 409)
     if status == Appointment.Status.REJECTED and appointment.status != Appointment.Status.PENDING_APPROVAL:

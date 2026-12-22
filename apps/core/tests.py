@@ -35,8 +35,6 @@ from apps.catalog.models import (
     AddOn,
     InstagramAccessToken,
     InstagramMedia,
-    ExperienceCredential,
-    ExperienceSlide,
     PortfolioCategory,
     PortfolioSettings,
     Service,
@@ -203,7 +201,8 @@ class BookingApiTests(TestCase):
         self.assertEqual(sent.status_code, 200)
         self.assertEqual(missing_phone_verification.status_code, 400)
 
-    def test_public_cash_booking_is_disabled_and_never_reserves_a_slot(self):
+    @override_settings(DEBUG=True)
+    def test_cash_booking_requires_email_and_whatsapp_verification_and_waits_for_approval(self):
         reservation = self.payload(client={
             "name": "Cliente en efectivo",
             "email": "cash-booking@example.com",
@@ -245,6 +244,15 @@ class BookingApiTests(TestCase):
         self.assertTrue(client.whatsapp_verificado)
         self.assertEqual(client.cedula, "V12345678")
         self.assertEqual(client.telefono_whatsapp, "+584121234567")
+        bypass = self.client.patch(
+            f"/api/v1/admin/appointments/{appointment.id}/status",
+            data=json.dumps({"status": Appointment.Status.CONFIRMED}),
+            content_type="application/json",
+            **self.admin_headers,
+        )
+        self.assertEqual(bypass.status_code, 409)
+        appointment.refresh_from_db()
+        self.assertEqual(appointment.status, Appointment.Status.PENDING_APPROVAL)
 
     @override_settings(DEBUG=True)
     def test_whatsapp_otp_expires_after_three_failed_attempts(self):
@@ -381,17 +389,11 @@ class BookingApiTests(TestCase):
         self.assertEqual(blocked.status_code, 429)
         self.assertIn("Retry-After", blocked)
 
-    @override_settings(PAGO_MOVIL_VES_PER_USD=4200)
     def test_booking_notifications_follow_channel_consent_and_status_events(self):
         reservation = self.payload()
         reservation["client"]["notificationConsent"] = {"email": True, "whatsapp": False}
         proof = self.submit_payment_proof(reservation, "77770001")
         self.assertEqual(proof.status_code, 201)
-        appointment = Appointment.objects.get(pk=proof.json()["appointment"]["id"])
-        payment = Payment.objects.get(pk=proof.json()["paymentId"])
-        self.assertEqual(appointment.status, Appointment.Status.PENDING)
-        self.assertEqual(payment.ves_rate_applied, 4200)
-        self.assertEqual(payment.expected_amount_ves, appointment.deposit_amount * 4200)
 
         client_record = Client.objects.get(email=reservation["client"]["email"])
         self.assertIsNotNone(client_record.email_notifications_consented_at)
@@ -2224,41 +2226,21 @@ class BookingApiTests(TestCase):
         self.assertEqual(EmailVerification.objects.count(), 0)
         self.assertNotIn("code", response.json())
 
-    @override_settings(PAGO_MOVIL_ENABLED=False, PAGO_MOVIL_VES_PER_USD=0)
-    def test_payment_instructions_report_missing_configuration_without_creating_payment(self):
-        response = self.client.get("/api/v1/payment-instructions")
-        self.assertEqual(response.status_code, 200)
-        self.assertFalse(response.json()["configured"])
-        self.assertIn("Tasa bol??vares por d??lar", response.json()["missingFields"])
-
     @override_settings(
         PAGO_MOVIL_ENABLED=True,
-        PAGO_MOVIL_BANK="Banco de prueba",
-        PAGO_MOVIL_PHONE="+584120000000",
-        PAGO_MOVIL_ID="V-12345678",
-        PAGO_MOVIL_HOLDER="Eusnolia Prueba",
-        PAGO_MOVIL_ACCOUNT_TYPE="Corriente",
-        PAGO_MOVIL_VES_PER_USD=4200,
-    )
-    def test_payment_instructions_enable_checkout_when_ves_account_and_rate_exist(self):
-        response = self.client.get("/api/v1/payment-instructions")
-        self.assertEqual(response.status_code, 200)
-        self.assertTrue(response.json()["configured"])
-        self.assertEqual(response.json()["vesPerUsd"], "4200")
-
-    @override_settings(
-        PAGO_MOVIL_ENABLED=False,
-        PAGO_MOVIL_DEMO=True,
+        PAGO_MOVIL_DEMO=False,
         PAGO_MOVIL_BANK="Banco de prueba",
         PAGO_MOVIL_PHONE="+584120000000",
         PAGO_MOVIL_ID="V-00000000",
         PAGO_MOVIL_HOLDER="EUSNOLIA - DATOS DE PRUEBA",
         PAGO_MOVIL_ACCOUNT_TYPE="Cuenta de prueba",
+        PAGO_MOVIL_VES_PER_USD="100",
     )
-    def test_pago_movil_proof_submission_is_retired_even_in_demo_mode(self):
-        response = self.client.post("/api/v1/payments/submit")
-        self.assertEqual(response.status_code, 410)
-        self.assertIn("ya no está disponible", response.json()["error"])
+    def test_pago_movil_instructions_include_configured_ves_rate(self):
+        response = self.client.get("/api/v1/payment-instructions")
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["configured"])
+        self.assertEqual(response.json()["vesPerUsd"], "100")
 
     def test_home_template_static_paths_and_health(self):
         response = self.client.get("/")
@@ -2301,80 +2283,8 @@ class BookingApiTests(TestCase):
         self.assertContains(response, 'data-experience-slide="4"')
         self.assertContains(response, "APA 7.ª edición")
         self.assertContains(response, "/static/images/eusnolia.jpg")
-        self.assertContains(response, "/static/css/social-links.css")
-        self.assertContains(response, "/static/css/client-account-menu.css")
         self.assertContains(response, 'href="/experiencia/"')
         self.assertNotContains(response, "Descubre Eusnolia")
-
-    def test_experience_editor_is_admin_only(self):
-        response = self.client.get(reverse("admin-experience"))
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Edición de página")
-        self.assertContains(response, "Imagen de esta escena")
-        self.assertContains(response, "Imagen del certificado")
-        self.assertContains(response, 'href="/gestion/experiencia/"')
-        self.assertContains(response, "/static/images/eusnolia.jpg")
-
-        self.client.logout()
-        self.assertRedirects(self.client.get(reverse("admin-experience")), reverse("admin_dashboard"))
-
-        client_user = get_user_model().objects.create_user(username="experience-client", password="client-password")
-        self.client.force_login(client_user)
-        self.assertRedirects(self.client.get(reverse("admin-experience")), reverse("admin_dashboard"))
-
-    def test_admin_can_save_experience_slide_content(self):
-        slides = list(ExperienceSlide.objects.order_by("sort_order"))
-        self.assertEqual(len(slides), 5)
-        payload = {
-            "save_experience": "1",
-            "slides-TOTAL_FORMS": "5",
-            "slides-INITIAL_FORMS": "5",
-            "slides-MIN_NUM_FORMS": "0",
-            "slides-MAX_NUM_FORMS": "1000",
-            "credentials-TOTAL_FORMS": "2",
-            "credentials-INITIAL_FORMS": "0",
-            "credentials-MIN_NUM_FORMS": "0",
-            "credentials-MAX_NUM_FORMS": "16",
-        }
-        for index, slide in enumerate(slides):
-            payload.update({
-                f"slides-{index}-id": str(slide.pk),
-                f"slides-{index}-eyebrow": slide.eyebrow,
-                f"slides-{index}-chapter_label": slide.chapter_label,
-                f"slides-{index}-title": slide.title,
-                f"slides-{index}-body": slide.body,
-                f"slides-{index}-quote": slide.quote,
-                f"slides-{index}-citation": slide.citation,
-                f"slides-{index}-photo_alt": slide.photo_alt,
-            })
-        payload["slides-0-title"] = "Eusnolia, fotógrafa de historias"
-        payload.update({
-            "credentials-0-title": "Certificado de fotografía",
-            "credentials-0-institution": "Instituto de prueba",
-            "credentials-0-year": "2026",
-            "credentials-0-description": "Formación verificada.",
-            "credentials-0-photo_alt": "Certificado de fotografía",
-        })
-        image_buffer = BytesIO()
-        Image.new("RGB", (8, 8), color=(32, 96, 64)).save(image_buffer, format="JPEG")
-        payload["credentials-0-photo"] = SimpleUploadedFile(
-            "certificado.jpg", image_buffer.getvalue(), content_type="image/jpeg"
-        )
-
-        credential_photo_field = ExperienceCredential._meta.get_field("photo")
-        original_credential_storage = credential_photo_field.storage
-        credential_photo_field.storage = FileSystemStorage(location=self.gallery_storage_temp.name)
-        self.addCleanup(setattr, credential_photo_field, "storage", original_credential_storage)
-        response = self.client.post(reverse("admin-experience"), payload)
-
-        self.assertRedirects(response, f"{reverse('admin-experience')}?saved=1")
-        self.assertEqual(ExperienceSlide.objects.get(sort_order=0).title, "Eusnolia, fotógrafa de historias")
-        credential = ExperienceCredential.objects.get(title="Certificado de fotografía")
-        self.assertTrue(credential.photo.storage.exists(credential.photo.name))
-        public_page = self.client.get(reverse("experience"))
-        self.assertContains(public_page, "Eusnolia, fotógrafa de historias")
-        self.assertContains(public_page, "Certificado de fotografía")
-        self.assertContains(public_page, f'href="{credential.photo.url}"')
 
     def test_client_account_page_has_otp_login_and_no_admin_access(self):
         response = HttpClient().get("/mi-cuenta/")
@@ -2774,6 +2684,8 @@ class BookingApiTests(TestCase):
         self.assertEqual(appointment.status, Appointment.Status.PENDING)
         self.assertEqual(payment.status, Payment.Status.REVIEW)
         self.assertEqual(payment.reported_amount, 19500.50)
+        self.assertEqual(payment.expected_amount_ves, payment.amount * 100)
+        self.assertEqual(payment.ves_rate_applied, 100)
         reused_token = self.submit_payment_proof(
             self.payload(timeSlot="15:00"), "1122334455", verification_token=verification_token
         )

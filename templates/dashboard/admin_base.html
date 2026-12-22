@@ -8,7 +8,7 @@
   {% include 'catalog/favicon.html' %}
   <script>try { document.documentElement.dataset.theme = localStorage.getItem("eusnolia-theme") || "dark"; } catch { document.documentElement.dataset.theme = "dark"; }</script>
   <title>{% block title %}Administración{% endblock %} · Eusnolia Fotografía</title>
-  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+  <script async src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&family=Playfair+Display:wght@500;600&display=swap" rel="stylesheet">
@@ -16,9 +16,9 @@
   <link rel="stylesheet" href="{% static 'css/field-requirements.css' %}">
   <link rel="stylesheet" href="{% static 'css/private.css' %}">
   <link rel="stylesheet" href="{% static 'css/interactions.css' %}">
-  <link rel="stylesheet" href="{% static 'css/themes.css' %}?v=20261214-2">
-  <link rel="stylesheet" href="{% static 'css/admin-experience.css' %}?v=20261220-1">
-  <link rel="stylesheet" href="{% static 'css/admin-navigation.css' %}?v=20261219-1">
+  <link rel="stylesheet" href="{% static 'css/themes.css' %}?v=20261222-1">
+  <link rel="stylesheet" href="{% static 'css/admin-experience.css' %}?v=20261202-1">
+  <link rel="stylesheet" href="{% static 'css/admin-navigation.css' %}?v=20261222-1">
   <link rel="stylesheet" href="{% static 'css/site-switch.css' %}?v=20261208-6">
   {% block extra_head %}{% endblock %}
 </head>
@@ -44,7 +44,7 @@
         <a class="{% if module == 'portfolio' %}active{% endif %}" href="{% url 'admin-portfolio' %}"><i data-lucide="instagram"></i>Portafolio</a>
         <a class="{% if module == 'pricing' %}active{% endif %}" href="{% url 'admin-pricing' %}"><i data-lucide="circle-dollar-sign"></i>Presupuesto</a>
       </nav>
-      <div class="admin-profile"><img class="admin-profile-photo" src="{% static 'images/eusnolia.jpg' %}" alt="Eusnolia, fotógrafa"><div><b>{{ request.user.get_full_name|default:request.user.get_username }}</b><span>Administración</span></div></div>
+      <div class="admin-profile"><span class="admin-profile-mark">E</span><div><b>{{ request.user.get_full_name|default:request.user.get_username }}</b><span>Administración</span></div></div>
     </aside>
     <section class="admin-content">
       <header class="admin-header admin-module-header">
@@ -60,11 +60,16 @@
     </section>
   </div>
   <form id="admin-csrf-form" hidden>{% csrf_token %}</form>
-  <script>window.apiUrl = path => `${window.API_BASE_URL || ""}${path}`; lucide.createIcons();</script>
+  <script>
+    window.apiUrl = path => `${window.API_BASE_URL || ""}${path}`;
+    const initializeIcons = () => window.lucide?.createIcons();
+    if (window.lucide) initializeIcons();
+    else document.querySelector('script[src*="lucide.min.js"]')?.addEventListener("load", initializeIcons, { once: true });
+  </script>
   <script src="{% static 'js/field-requirements.js' %}"></script>
   <script src="{% static 'js/themes.js' %}?v=20261206-3" defer></script>
   <script src="{% static 'js/admin-modules.js' %}" defer></script>
-  <script src="{% static 'js/admin-navigation.js' %}?v=20261206-2" defer></script>
+  <script src="{% static 'js/admin-navigation.js' %}?v=20261218-1" defer></script>
   {% block extra_scripts %}{% endblock %}
 </body>
 </html>

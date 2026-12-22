@@ -110,13 +110,7 @@
       card.append(received);
     } else {
       const reference = document.createElement("p");
-      const expectedVes = payment.expectedAmountVes
-        ? ` · esperado ${formatMoney(payment.expectedAmountVes, "VES")}`
-        : "";
-      const appliedRate = payment.vesRateApplied
-        ? ` · tasa aplicada ${formatMoney(payment.vesRateApplied, "VES")}/USD`
-        : "";
-      reference.textContent = `Referencia ${payment.transactionRef || "sin referencia"} · enviado ${formatMoney(payment.reportedAmount, payment.currency)}${expectedVes}${appliedRate}`;
+      reference.textContent = `Referencia ${payment.transactionRef || "sin referencia"} · ${formatMoney(payment.reportedAmount, payment.currency)}`;
       const bank = document.createElement("p");
       bank.textContent = `${payment.senderBank || "Banco no indicado"} · ${payment.senderPhone || "Teléfono no indicado"}`;
       card.append(reference, bank);

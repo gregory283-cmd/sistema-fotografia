@@ -114,7 +114,11 @@
     const amount = payment.reportedAmount
       ? new Intl.NumberFormat("es-VE", { style: "currency", currency: payment.currency || "VES" }).format(Number(payment.reportedAmount))
       : "Monto por confirmar";
-    detail.textContent = [amount, payment.transactionRef ? `Ref. ${payment.transactionRef}` : ""].filter(Boolean).join(" · ");
+    const expectedAmount = payment.expectedAmountVes
+      ? new Intl.NumberFormat("es-VE", { style: "currency", currency: "VES" }).format(Number(payment.expectedAmountVes))
+      : "";
+    detail.textContent = [amount, expectedAmount ? `Abono esperado ${expectedAmount}` : "", payment.transactionRef ? `Ref. ${payment.transactionRef}` : ""]
+      .filter(Boolean).join(" · ");
     row.append(status, detail);
     if (payment.reviewNote) {
       const note = document.createElement("small");
@@ -206,7 +210,7 @@
     if (gallery.photos.length > 3) {
       const more = document.createElement("span");
       more.className = "client-album-preview-more";
-      more.textContent = `+${gallery.photos.length - 3}`;
+      more.textContent = "…";
       more.setAttribute("aria-label", `${gallery.photos.length - 3} fotos más`);
       preview.append(more);
     }

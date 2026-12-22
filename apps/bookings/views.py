@@ -21,7 +21,9 @@ from apps.core.http import api_error, json_payload
 
 from .constants import PUBLIC_TIME_SLOTS
 from .services import (
+    create_cash_booking,
     create_appointment_with_payment_proof,
+    pago_movil_ves_rate,
     public_calendar,
     public_slots,
     review_payment,
@@ -68,34 +70,143 @@ def calendar(request):
 @csrf_protect
 @require_POST
 def submit_cash_booking(request):
-    if not settings.PAGO_MOVIL_ENABLED:
-        return api_error("Pago Móvil no está configurado. No se creó ninguna reserva.", 503)
-    return api_error("Adjunta el comprobante del anticipo para solicitar la reserva.", 410)
+    payload = json_payload(request)
+    if not isinstance(payload, dict):
+        return api_error("Los datos de la reserva no son válidos.", 400)
+    if str(payload.get("website", "")).strip():
+        return api_error("No se pudo procesar la solicitud.", 400)
+    reservation = payload.get("reservation")
+    if not isinstance(reservation, dict):
+        return api_error("Los datos de la reserva no son válidos.", 400)
+
+    client_data = reservation.get("client")
+    pricing_payload = reservation.get("pricing")
+    if not isinstance(client_data, dict) or not isinstance(pricing_payload, dict):
+        return api_error("Completa los datos de contacto y la cotización.", 400)
+
+    trusted_client = None
+    if request.user.is_authenticated:
+        trusted_client = Client.objects.filter(user=request.user, role=Client.Role.CLIENT).first()
+
+    if trusted_client:
+        submitted_client = client_data
+        client_data = {
+            "name": trusted_client.name,
+            "email": trusted_client.email,
+            "phone": trusted_client.telefono_whatsapp or trusted_client.phone,
+            "whatsappPhone": trusted_client.telefono_whatsapp or str(submitted_client.get("phone", "")).strip(),
+            "cedula": trusted_client.cedula or str(submitted_client.get("cedula", "")).strip().upper(),
+            "whatsappVerified": trusted_client.whatsapp_verificado,
+            "notificationConsent": {
+                "email": bool(trusted_client.email_notifications_consented_at),
+                "whatsapp": bool(trusted_client.whatsapp_notifications_consented_at),
+            },
+        }
+        reservation = {**reservation, "client": client_data}
+    else:
+        consent = client_data.get("notificationConsent", {})
+        if not isinstance(consent, dict) or any(type(consent.get(channel, False)) is not bool for channel in ("email", "whatsapp")):
+            return api_error("Las preferencias de notificación no son válidas.", 400)
+        client_data = {
+            **client_data,
+            "notificationConsent": {"email": consent.get("email", False), "whatsapp": consent.get("whatsapp", False)},
+        }
+        reservation = {**reservation, "client": client_data}
+
+    name = str(client_data.get("name", "")).strip()
+    email = str(client_data.get("email", "")).strip().lower()
+    phone = str(client_data.get("phone", "")).strip()
+    if len(name) < 2 or len(name) > 120:
+        return api_error("Ingresa un nombre válido (2 a 120 caracteres).", 400)
+    if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+        return api_error("Ingresa un correo electrónico válido.", 400)
+    if not re.fullmatch(r"\+[1-9][0-9]{6,14}", phone):
+        return api_error("Ingresa un WhatsApp válido con prefijo internacional.", 400)
+    cedula = str(client_data.get("cedula", "")).strip().upper()
+    if not re.fullmatch(r"[VE][0-9]{6,10}", cedula):
+        return api_error("Ingresa una cédula venezolana válida.", 400)
+    if is_disposable_email(email):
+        return api_error("Usa un correo permanente para gestionar tu sesión y galería.", 400)
+    client_data.update(name=name, email=email, phone=phone, whatsappPhone=phone, cedula=cedula)
+    reservation["client"] = client_data
+
+    address = request.META.get("REMOTE_ADDR", "unknown")
+    if not consume_hourly_cache_limit("booking-ip", address, settings.BOOKING_MAX_PER_HOUR):
+        response = api_error("Alcanzaste el límite de solicitudes por hora. Inténtalo más tarde.", 429)
+        response["Retry-After"] = "3600"
+        return response
+    if not consume_hourly_cache_limit("booking-phone", phone, settings.BOOKING_MAX_PER_HOUR):
+        response = api_error("Alcanzaste el límite de solicitudes por hora. Inténtalo más tarde.", 429)
+        response["Retry-After"] = "3600"
+        return response
+
+    try:
+        requested_date = datetime.strptime(str(reservation.get("date", "")), "%Y-%m-%d").date()
+    except ValueError:
+        return api_error("La fecha debe usar el formato YYYY-MM-DD.", 400)
+    if reservation.get("timeSlot") not in PUBLIC_TIME_SLOTS:
+        return api_error("Selecciona una franja horaria disponible.", 400)
+    requested_start = timezone.make_aware(datetime.combine(
+        requested_date,
+        datetime.strptime(reservation["timeSlot"], "%H:%M").time(),
+    ))
+    if requested_start < timezone.now() + timedelta(hours=24):
+        return api_error("Reserva con al menos 24 horas de anticipación.", 400)
+    if reservation.get("location", "studio") not in {"studio", "exterior"}:
+        return api_error("Selecciona una ubicación válida.", 400)
+    try:
+        pricing = calculate_pricing(pricing_payload)
+        appointment = create_cash_booking(
+            reservation,
+            pricing,
+            payload.get("verificationToken", ""),
+            whatsapp_token=payload.get("whatsappVerificationToken", ""),
+            trusted_client=trusted_client,
+        )
+    except (TypeError, ValueError) as error:
+        return api_error(str(error), 400)
+    except PermissionError as error:
+        return api_error(str(error), 403)
+    if not appointment:
+        return api_error("Ese horario ya no está disponible. Elige otro antes de confirmar la reserva.", 409)
+
+    cop_per_usd = get_cop_per_usd()
+    return JsonResponse({
+        "success": True,
+        "appointment": appointment,
+        "totalCop": appointment["totalAmount"] * cop_per_usd,
+        "status": Appointment.Status.PENDING_APPROVAL,
+        "paymentMethod": "cash",
+        "paymentDue": "session",
+    }, status=201)
 
 
 @require_GET
 def payment_instructions(request):
+    if not settings.PAGO_MOVIL_ENABLED:
+        return api_error("Pago Móvil ya no está disponible. Las reservas se pagan en efectivo el día de la sesión.", 410)
     instructions = {
         "bank": settings.PAGO_MOVIL_BANK,
         "phone": settings.PAGO_MOVIL_PHONE,
         "identity": settings.PAGO_MOVIL_ID,
         "holder": settings.PAGO_MOVIL_HOLDER,
         "accountType": settings.PAGO_MOVIL_ACCOUNT_TYPE,
-        "vesPerUsd": str(settings.PAGO_MOVIL_VES_PER_USD),
     }
     required_details = [
         ("Banco", instructions["bank"]),
         ("Teléfono", instructions["phone"]),
         ("Cédula / RIF", instructions["identity"]),
         ("Titular", instructions["holder"]),
-        ("Tasa bolívares por dólar", instructions["vesPerUsd"] if settings.PAGO_MOVIL_VES_PER_USD > 0 else ""),
     ]
     missing_fields = [label for label, value in required_details if not value]
+    ves_rate = pago_movil_ves_rate()
+    if not ves_rate:
+        missing_fields.append("Tasa VES por USD")
     return JsonResponse({
-        "configured": settings.PAGO_MOVIL_ENABLED and not missing_fields,
-        "enabled": settings.PAGO_MOVIL_ENABLED,
+        "configured": not missing_fields,
         "demo": settings.PAGO_MOVIL_DEMO,
         "missingFields": missing_fields,
+        "vesPerUsd": str(ves_rate) if ves_rate else None,
         **instructions,
     })
 
@@ -288,8 +399,8 @@ def submit_payment(request):
             "status": payment.status,
             "reportedAmount": str(payment.reported_amount),
             "currency": payment.currency,
-            "vesRateApplied": str(payment.ves_rate_applied) if payment.ves_rate_applied is not None else None,
-            "expectedAmountVes": str(payment.expected_amount_ves) if payment.expected_amount_ves is not None else None,
+            "expectedAmountVes": str(payment.expected_amount_ves),
+            "vesRateApplied": str(payment.ves_rate_applied),
             "senderPhone": payment.sender_phone,
             "senderBank": payment.sender_bank,
             "evidenceAvailable": bool(payment.evidence),

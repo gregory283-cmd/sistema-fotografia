@@ -1,7 +1,6 @@
 (() => {
   const config = document.getElementById("google-auth-config");
-  const loginState = document.getElementById("client-login-state");
-  if (!loginState || !config?.dataset.clientId) return;
+  if (!config?.dataset.clientId) return;
 
   const status = document.getElementById("google-auth-status")
     || document.getElementById("client-login-message");
@@ -65,7 +64,9 @@
         locale: "es"
       });
     }
-    window.google.accounts.id.prompt();
+    if (document.getElementById("client-login-state")) {
+      window.google.accounts.id.prompt();
+    }
   };
   googleScript.onerror = () => {
     if (status) status.textContent = "No se pudo cargar el inicio de sesión de Google.";

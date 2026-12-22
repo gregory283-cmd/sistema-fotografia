@@ -541,7 +541,7 @@ html[data-theme="light"] .booking-availability:hover {
 
 html[data-season="christmas"] .seasonal-snowfall {
   z-index: 0;
-  background-image: linear-gradient(to top, rgba(236,245,251,.3), rgba(233,242,249,.13) 16px, transparent 54px);
+  background-image: linear-gradient(to top, rgba(236,245,251,.16), rgba(233,242,249,.06) 10px, transparent 26px);
   background-repeat: no-repeat;
 }
 html[data-season="christmas"] .seasonal-snowfall::before,
@@ -550,25 +550,25 @@ html[data-season="christmas"] .seasonal-snowfall::after {
   will-change: transform;
 }
 html[data-season="christmas"] .seasonal-snowfall::before {
-  background-size: 112px 149px;
-  opacity: .82;
-  animation-duration: 34s;
+  background-size: 76px 101px;
+  opacity: .92;
+  animation-duration: 32s;
 }
 html[data-season="christmas"] .seasonal-snowfall::after {
-  background-position: 47px 63px;
-  background-size: 174px 232px;
-  opacity: .58;
-  animation-duration: 48s;
+  background-position: 37px 52px;
+  background-size: 112px 149px;
+  opacity: .7;
+  animation-duration: 47s;
 }
 html[data-season="christmas"][data-theme] body.admin-module-page .seasonal-snowfall::before {
-  background-size: 112px 149px;
-  opacity: .82;
-  animation-duration: 34s;
+  background-size: 76px 101px;
+  opacity: .92;
+  animation-duration: 32s;
 }
 html[data-season="christmas"][data-theme] body.admin-module-page .seasonal-snowfall::after {
-  background-size: 174px 232px;
-  opacity: .58;
-  animation-duration: 48s;
+  background-size: 112px 149px;
+  opacity: .7;
+  animation-duration: 47s;
 }
 html[data-season="christmas"] body.account-page .account-shell,
 html[data-season="christmas"] body.home-page #client-view,
@@ -581,26 +581,26 @@ html[data-season="christmas"] body.admin-agenda-page #admin-view {
 }
 @media (max-width: 760px) {
   html[data-season="christmas"] .seasonal-snowfall {
-    background-image: linear-gradient(to top, rgba(236,245,251,.24), rgba(233,242,249,.1) 12px, transparent 38px);
+    background-image: linear-gradient(to top, rgba(236,245,251,.1), rgba(233,242,249,.035) 6px, transparent 16px);
   }
   html[data-season="christmas"] .seasonal-snowfall::before {
-    background-size: 92px 123px;
-    opacity: .78;
-    animation-duration: 30s;
+    background-size: 60px 80px;
+    opacity: .94;
+    animation-duration: 28s;
   }
   html[data-season="christmas"] .seasonal-snowfall::after {
-    background-size: 148px 197px;
-    opacity: .54;
+    background-size: 88px 117px;
+    opacity: .72;
     animation-duration: 42s;
   }
   html[data-season="christmas"][data-theme] body.admin-module-page .seasonal-snowfall::before {
-    background-size: 92px 123px;
-    opacity: .78;
-    animation-duration: 30s;
+    background-size: 60px 80px;
+    opacity: .94;
+    animation-duration: 28s;
   }
   html[data-season="christmas"][data-theme] body.admin-module-page .seasonal-snowfall::after {
-    background-size: 148px 197px;
-    opacity: .54;
+    background-size: 88px 117px;
+    opacity: .72;
     animation-duration: 42s;
   }
 }
