@@ -441,6 +441,7 @@ def create_appointment(
             schedule_appointment_reminders(appointment)
         elif pending_approval:
             enqueue_notification(appointment, "booking_received", f"booking-request:{appointment.pk}")
+            enqueue_studio_booking_alert(appointment, None)
         else:
             schedule_deposit_reminder(appointment)
     return serialize_appointment(Appointment.objects.select_related("client", "service", "created_by").get(pk=appointment.pk))

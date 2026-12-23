@@ -1,11 +1,12 @@
-lucide.createIcons();
+window.lucide?.createIcons();
 
 const state = {
   base: 150,
   category: "Retrato Personal",
   serviceId: "portrait",
   appointmentId: null,
-  hours: 2,
+  hours: 1,
+  paymentMode: null,
   baseHours: 1,
   hourlyRate: 50,
   seasonalFactor: 0,
@@ -48,6 +49,7 @@ const initialServiceCard = document.querySelector(".service-card.active");
 if (initialServiceCard) {
   state.base = Number(initialServiceCard.dataset.base);
   state.baseHours = Number(initialServiceCard.dataset.baseHours || 1);
+  state.hours = state.baseHours;
   state.hourlyRate = Number(initialServiceCard.dataset.hourlyRate || 0);
   state.category = initialServiceCard.dataset.name;
   state.serviceId = initialServiceCard.dataset.service;
@@ -248,67 +250,48 @@ async function readJsonResponse(response, actionLabel) {
 }
 
 function calculateQuote() {
-  const slider = document.getElementById("hours-slider");
-  state.hours = Number(slider.value);
-  const range = ((state.hours - 1) / 7) * 100;
-  slider.style.setProperty("--range", `${range}%`);
-
   const addons = [...document.querySelectorAll(".addon-checkbox")].filter(item => item.checked);
   const addonsCost = addons.reduce((sum, item) => sum + Number(item.dataset.price), 0);
   const extraHours = Math.max(0, state.hours - state.baseHours);
   const extraHoursCost = extraHours * state.hourlyRate;
 
-  state.total = Math.round((state.base + extraHoursCost + addonsCost) * (1 + state.seasonalFactor) - state.discount);
+  const subtotal = state.base + extraHoursCost + addonsCost;
+  const adjusted = subtotal * (1 + state.seasonalFactor) - state.discount;
+  state.total = adjusted % 2 === 0.5 ? Math.floor(adjusted) : Math.round(adjusted);
   const totalCop = Math.round(state.total * state.copPerUsd);
-  const depositUsd = Math.round(state.total * 0.30);
+  const depositUsd = Math.floor((state.total * 30 + 50) / 100);
   const balanceUsd = state.total - depositUsd;
   const totalVes = state.total * state.vesPerUsd;
-  document.getElementById("cash-exchange-rate").textContent = state.vesPerUsd
-    ? `Tasa aplicada: 1 USD = Bs. ${formatVesAmount(state.vesPerUsd)}`
-    : "La tasa de bolívares se mostrará al iniciar el pago.";
-  document.getElementById("modal-total").textContent = state.vesPerUsd ? `Bs. ${formatVesAmount(totalVes)}` : "Tasa pendiente";
+  document.getElementById("modal-total").textContent = state.vesPerUsd ? `Bs. ${formatVesAmount(totalVes)}` : `$${state.total} USD`;
   document.getElementById("modal-deposit").textContent = state.vesPerUsd
     ? `Bs. ${formatVesAmount(depositUsd * state.vesPerUsd)}`
-    : "Tasa pendiente";
+    : `$${depositUsd} USD`;
   document.getElementById("modal-balance").textContent = state.vesPerUsd
     ? `Bs. ${formatVesAmount((state.total - depositUsd) * state.vesPerUsd)}`
-    : "Tasa pendiente";
-  const paymentNotice = document.querySelector(".cash-payment-notice p");
-  if (paymentNotice) {
-    paymentNotice.firstChild.textContent = "Abono del 30% para reservar mediante Pago Móvil en bolívares.";
-    const detail = paymentNotice.querySelector("span");
-    if (detail) detail.textContent = "La reserva solo se activa cuando el estudio aprueba el comprobante.";
-  }
-  const bookingPrompt = document.querySelector('[data-wizard-step="5"] .wizard-prompt');
-  if (bookingPrompt) bookingPrompt.textContent = "Verifica tu perfil, realiza el abono del 30% en bolívares y adjunta el capture. La reserva se confirma tras la aprobación del estudio.";
-
-  document.getElementById("hours-display").textContent = `${state.hours} ${state.hours === 1 ? "Hora" : "Horas"}`;
+    : `$${balanceUsd} USD`;
+  document.getElementById("hours-display").textContent = `${state.hours} h`;
+  document.getElementById("hours-less").disabled = state.hours <= state.baseHours;
+  document.getElementById("hours-more").disabled = state.hours >= 8;
+  document.getElementById("hours-detail").textContent = `Base ${state.baseHours} h` + (extraHours ? ` · +${extraHours} h extra (+$${extraHoursCost} USD)` : " incluida");
+  document.getElementById("summary-session").textContent = `${state.hours} h · ${state.location === "studio" ? "Estudio Eusnolia" : "Exterior / Locación"}`;
   document.getElementById("summary-category").textContent = state.category;
   document.getElementById("summary-base").textContent = `$${state.base} USD`;
-  document.getElementById("summary-base-cop").textContent = `COP ${formatCopAmount(state.base * state.copPerUsd)}`;
+  document.getElementById("summary-hours-row").hidden = !extraHoursCost;
   document.getElementById("summary-hours-count").textContent = extraHours;
   document.getElementById("summary-hours-cost").textContent = `$${extraHoursCost} USD`;
-  document.getElementById("summary-hours-cost-cop").textContent = `COP ${formatCopAmount(extraHoursCost * state.copPerUsd)}`;
+  document.getElementById("summary-addons-row").hidden = !addonsCost;
   document.getElementById("summary-addons-cost").textContent = `$${addonsCost} USD`;
-  document.getElementById("summary-addons-cost-cop").textContent = `COP ${formatCopAmount(addonsCost * state.copPerUsd)}`;
+  document.getElementById("season-row").hidden = state.total === subtotal;
+  document.getElementById("season-cost").textContent = `$${state.total - subtotal} USD`;
   document.getElementById("total-price").textContent = `$${state.total} USD`;
   document.getElementById("total-price-cop").textContent = `COP ${formatCopAmount(totalCop)}`;
   document.getElementById("summary-deposit-usd").textContent = `$${depositUsd} USD`;
   document.getElementById("summary-deposit-cop").textContent = `COP ${formatCopAmount(depositUsd * state.copPerUsd)}`;
-  document.getElementById("summary-deposit-ves").textContent = state.vesPerUsd
-    ? `Bs. ${formatVesAmount(depositUsd * state.vesPerUsd)}`
-    : "Bs. tasa pendiente";
+  const ves = document.getElementById("summary-deposit-ves");
+  ves.hidden = !state.vesPerUsd || state.demo;
+  ves.textContent = ves.hidden ? "" : `Bs. ${formatVesAmount(depositUsd * state.vesPerUsd)}`;
   document.getElementById("summary-balance-usd").textContent = `$${balanceUsd} USD`;
-  document.getElementById("summary-balance-cop").textContent = `COP ${formatCopAmount(balanceUsd * state.copPerUsd)}`;
-  document.getElementById("summary-balance-ves").textContent = state.vesPerUsd
-    ? `Bs. ${formatVesAmount(balanceUsd * state.vesPerUsd)}`
-    : "Bs. tasa pendiente";
   document.getElementById("mobile-wizard-total").textContent = `$${state.total} USD`;
-  document.getElementById("mobile-wizard-deposit").textContent = `Abono $${depositUsd} USD`;
-  const accumulatedTotal = document.getElementById("accumulated-total");
-  if (accumulatedTotal) accumulatedTotal.textContent = `$${state.total} USD`;
-  const accumulatedTotalCop = document.getElementById("accumulated-total-cop");
-  if (accumulatedTotalCop) accumulatedTotalCop.textContent = `COP ${formatCopAmount(totalCop)}`;
 
   updateWhatsAppLink(addons);
 }
@@ -334,7 +317,7 @@ async function loadCatalog() {
       card.dataset.hourlyRate = service.hourlyRate;
       card.dataset.name = service.title;
       card.querySelector("b").textContent = service.title;
-      card.querySelector("span").textContent = `Desde $${service.basePrice} USD`;
+      card.querySelector("span").textContent = `Desde $${service.basePrice} USD · Incluye ${service.baseHours} h`;
       card.querySelector(".service-card-cop").dataset.copAmount = service.basePrice;
       if (card.classList.contains("active")) {
         state.base = service.basePrice;
@@ -387,6 +370,17 @@ function updateWhatsAppLink(addons) {
   const addonNames = addons.map(item => item.dataset.title).join(", ") || "Ninguno";
   const locationName = state.location === "exterior" ? "Exterior / locación privada" : "Estudio Eusnolia";
   const phone = "584164338030";
+  const chat = document.querySelector(".booking-chat");
+  if (chat) {
+    const updateChat = () => {
+      const session = document.querySelector('#booking[data-current-step="1"]') ? "una sesión" : state.category;
+      const message = `Hola, Eusnolia. Me interesa ${session}. ¿Podrías orientarme sobre la disponibilidad y los preparativos?`;
+      chat.href = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+    };
+    updateChat();
+    chat.onclick = updateChat;
+    chat.hidden = false;
+  }
   const lines = [
     "Hola Eusnolia Fotografía!",
     `Soy ${name}. Deseo solicitar una reserva.`,
@@ -401,7 +395,7 @@ function updateWhatsAppLink(addons) {
     `Correo: ${email}`,
     `Total: $${state.total} USD`,
     `Equivalente aproximado: ${formatCopAmount(state.total * state.copPerUsd)} COP`,
-    "Pago completo en efectivo el día de la sesión.",
+    state.paymentMode === "cash" ? "Pago completo en efectivo el día de la sesión." : "Abono del 30% por Pago Móvil.",
     "",
     "Quedo atento a la confirmacion de disponibilidad."
   ];
@@ -410,6 +404,7 @@ function updateWhatsAppLink(addons) {
 
 document.querySelectorAll(".service-card").forEach(card => {
   card.addEventListener("click", () => {
+    const changed = state.serviceId !== card.dataset.service;
     document.querySelectorAll(".service-card").forEach(item => item.classList.remove("active"));
     card.classList.add("active");
     state.base = Number(card.dataset.base);
@@ -417,19 +412,12 @@ document.querySelectorAll(".service-card").forEach(card => {
     state.hourlyRate = Number(card.dataset.hourlyRate || 0);
     state.category = card.dataset.name;
     state.serviceId = card.dataset.service;
-    state.selectedDate = "";
-    state.selectedTime = "";
-    document.getElementById("event-date").value = "";
-    const quickTime = document.getElementById("quick-time");
-    quickTime.value = "";
-    document.getElementById("wizard-selected-date-summary").textContent = "Sin seleccionar";
-    document.getElementById("wizard-selected-time").textContent = "Elige un día disponible";
-    document.getElementById("summary-continue")?.setAttribute("disabled", "disabled");
+    if (changed) state.hours = state.baseHours;
     calculateQuote();
+    window.goToWizardStep(2);
   });
 });
 
-document.getElementById("hours-slider").addEventListener("input", calculateQuote);
 document.querySelectorAll(".addon-checkbox").forEach(item => item.addEventListener("change", calculateQuote));
 ["client-name", "client-email", "client-phone"].forEach(id => {
   document.getElementById(id)?.addEventListener("input", calculateQuote);
@@ -445,6 +433,8 @@ document.querySelectorAll(".location-option").forEach(button => button.addEventL
   document.querySelectorAll(".location-option").forEach(option => option.classList.remove("active"));
   button.classList.add("active");
   state.location = button.dataset.location;
+  document.querySelectorAll(".location-option").forEach(option => option.setAttribute("aria-pressed", option === button));
+  calculateQuote();
 }));
 
 const bookingModal = document.getElementById("booking-modal");
@@ -482,7 +472,6 @@ function closeBooking() {
     document.getElementById("send-whatsapp").removeAttribute("data-url");
     document.getElementById("send-whatsapp").hidden = false;
     document.getElementById("wizard-next").hidden = false;
-    document.getElementById("hours-slider").value = "2";
     document.querySelectorAll(".addon-checkbox").forEach(input => { input.checked = false; });
     const firstService = document.querySelector(".service-card");
     if (firstService) {
@@ -495,7 +484,7 @@ function closeBooking() {
     }
     document.querySelectorAll(".location-option").forEach((option, index) => option.classList.toggle("active", index === 0));
     state.location = "studio";
-    state.hours = 2;
+    state.hours = state.baseHours;
     window.resetBookingWizard?.();
     calculateQuote();
     document.getElementById("send-whatsapp").removeAttribute("data-url");
@@ -888,7 +877,7 @@ function configurePaymentModalLayout() {
   evidenceColumn.append(evidenceHeading, evidenceLabel, paymentPreview, submitButton);
   paymentProofForm.classList.add("checkout-modal-layout");
   paymentProofForm.append(detailsColumn, evidenceColumn);
-  lucide.createIcons();
+  window.lucide?.createIcons();
 }
 
 configurePaymentModalLayout();
@@ -953,6 +942,29 @@ document.getElementById("resume-payment").addEventListener("click", async () => 
   document.body.style.overflow = "hidden";
 });
 
+async function loadPaymentMode() {
+  const status = document.getElementById("payment-status");
+  try {
+    const response = await fetch(window.apiUrl("/api/v1/payment-instructions"), {cache:"no-store"});
+    if (response.status === 410) {
+      state.paymentMode = "cash";
+      status.textContent = "Pago completo en efectivo (USD o COP) el día de la sesión.";
+    } else {
+      const result = await readJsonResponse(response, "consultar la forma de pago");
+      state.paymentMode = "mobile";
+      state.demo = result.demo;
+      state.vesPerUsd = Number(result.vesPerUsd) || 0;
+      status.hidden = true;
+      document.getElementById("deposit-policy").hidden = false;
+      document.getElementById("payment-deposit").hidden = false;
+      document.getElementById("payment-label").textContent = result.demo ? "Pago Móvil · Demo" : "Pago Móvil";
+    }
+    calculateQuote();
+  } catch {
+    status.textContent = "No se pudo consultar la forma de pago. Reintenta al confirmar.";
+  }
+}
+
 async function loadPagoMovilInstructions() {
   const status = document.getElementById("pago-movil-status");
   const details = document.getElementById("pago-movil-details");
@@ -960,6 +972,7 @@ async function loadPagoMovilInstructions() {
   try {
     const response = await fetch(window.apiUrl("/api/v1/payment-instructions"));
     const result = await readJsonResponse(response, "cargar los datos de Pago Móvil");
+    state.demo = result.demo;
     state.vesPerUsd = Number(result.vesPerUsd) || 0;
     calculateQuote();
     details.replaceChildren();
@@ -1094,7 +1107,7 @@ document.getElementById("payment-proof-form").addEventListener("submit", async e
       document.getElementById("wizard-next").hidden = false;
       document.getElementById("resume-payment").hidden = true;
       document.getElementById("booking-error").textContent = error.message;
-      window.goToWizardStep(4);
+      window.goToWizardStep(2);
     }
   } finally {
     if (!form.hidden) {
@@ -1103,6 +1116,28 @@ document.getElementById("payment-proof-form").addEventListener("submit", async e
     }
   }
 });
+
+async function submitCashBooking() {
+  const response = await fetch(window.apiUrl("/api/v1/bookings/cash"), {
+    method: "POST",
+    headers: {"Content-Type":"application/json", "X-CSRFToken":whatsappVerificationToken},
+    body: JSON.stringify({
+      reservation: state.pendingReservation,
+      verificationToken: state.emailVerificationToken,
+      whatsappVerificationToken: state.whatsappVerificationToken,
+      website: document.getElementById("booking-website").value
+    })
+  });
+  const result = await readJsonResponse(response, "solicitar la reserva");
+  document.getElementById("cash-booking-confirmed-date").textContent = `${state.pendingReservation.date} · ${state.pendingReservation.timeSlot}`;
+  document.getElementById("cash-booking-total-usd").textContent = `$${result.appointment.totalAmount} USD`;
+  document.getElementById("cash-booking-total-cop").textContent = `COP ${formatCopAmount(result.totalCop)}`;
+  window.dispatchEvent(new CustomEvent("eusnolia:reservation-created"));
+  window.resetBookingWizard();
+  cashBookingSuccessModal.classList.remove("hidden");
+  document.body.style.overflow = "hidden";
+  closeCashBookingSuccessButton.focus();
+}
 
 async function submitBooking(button) {
   if (state.appointmentId) return;
@@ -1136,7 +1171,7 @@ async function submitBooking(button) {
     return;
   }
   button.disabled = true;
-  button.textContent = "Preparando pago…";
+  button.textContent = "Procesando…";
   errorMessage.textContent = "";
   const addonIds = [...document.querySelectorAll(".addon-checkbox:checked")].map(item => item.dataset.addon);
 
@@ -1155,6 +1190,12 @@ async function submitBooking(button) {
       client,
       pricing:{serviceId:state.serviceId,selectedHours:state.hours,addonIds}
     };
+    if (!state.paymentMode) await loadPaymentMode();
+    if (!state.paymentMode) throw new Error("No se pudo verificar la forma de pago.");
+    if (state.paymentMode === "cash") {
+      await submitCashBooking();
+      return;
+    }
     await loadPagoMovilInstructions();
     bookingModal.classList.remove("hidden");
     bookingModal.classList.add("flex");
@@ -1162,15 +1203,11 @@ async function submitBooking(button) {
     document.getElementById("payment-proof-submit").focus();
   } catch (error) {
     errorMessage.textContent = error.message;
-    button.disabled = false;
-    button.innerHTML = 'Continuar al pago <i data-lucide="arrow-right"></i>';
-    if (error.message.includes("Ese horario ya no está disponible")) window.goToWizardStep(4);
-    if (window.lucide) lucide.createIcons();
+    if (error.message.includes("Ese horario ya no está disponible")) window.goToWizardStep(2);
   } finally {
-    if (!state.appointmentId) {
+    if (!state.appointmentId && bookingSection.dataset.currentStep === "3") {
       button.disabled = false;
-      button.innerHTML = 'Continuar al pago <i data-lucide="arrow-right"></i>';
-      if (window.lucide) lucide.createIcons();
+      button.textContent = "Confirmar reserva →";
     }
   }
 }
@@ -1414,3 +1451,4 @@ document.addEventListener("keydown", event => {
 
 calculateQuote();
 loadCatalog();
+loadPaymentMode();

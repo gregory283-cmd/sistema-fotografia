@@ -2,6 +2,7 @@ import json
 import logging
 import re
 from datetime import datetime, time, timedelta
+from urllib.parse import quote
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -9,6 +10,7 @@ from django.conf import settings
 from django.core.mail import send_mail
 from django.db import transaction
 from django.db.models import Q
+from django.template.loader import render_to_string
 from django.utils import timezone
 
 from apps.catalog.services import get_cop_per_usd
@@ -34,6 +36,12 @@ EVENT_LABELS = {
     "gallery_expiring": "Tu galería está por vencer",
 }
 APPOINTMENT_REMINDER_TYPES = ["reminder_7d", "reminder_48h", "reminder_24h", "reminder_same_day"]
+REMINDER_DETAILS = {
+    "reminder_7d": "Es un buen momento para elegir el vestuario y compartir tus referencias con el estudio.",
+    "reminder_48h": "Revisa la ubicación y el tiempo de traslado. Si tienes alguna duda, escríbenos.",
+    "reminder_24h": "Deja listos tus cambios de ropa y accesorios. ¡Nos vemos mañana!",
+    "reminder_same_day": "¡Hoy nos vemos! Te esperamos unos minutos antes para empezar con calma.",
+}
 
 
 class PermanentDeliveryError(Exception):
@@ -98,14 +106,15 @@ def enqueue_notification(appointment, event_type, idempotency_key, extra=None, s
 
 
 def enqueue_studio_booking_alert(appointment, payment):
+    alert_id = payment.pk if payment else f"request:{appointment.pk}"
     recipients = (
         (NotificationDelivery.Channel.EMAIL, settings.BOOKING_ALERT_EMAIL),
         (NotificationDelivery.Channel.WHATSAPP, settings.BOOKING_ALERT_WHATSAPP),
     )
     payload = _snapshot(appointment, "studio_booking_received", {
-        "paymentId": str(payment.pk),
-        "paymentReference": payment.transaction_ref,
-        "reportedAmount": str(payment.reported_amount),
+        "paymentId": str(payment.pk) if payment else None,
+        "paymentReference": payment.transaction_ref if payment else "",
+        "reportedAmount": str(payment.reported_amount) if payment else "",
         "clientEmail": appointment.client.email,
         "clientPhone": appointment.client.phone,
     })
@@ -115,7 +124,7 @@ def enqueue_studio_booking_alert(appointment, payment):
         if not recipient:
             continue
         delivery, created = NotificationDelivery.objects.get_or_create(
-            idempotency_key=f"studio-booking:{payment.pk}:{channel}",
+                idempotency_key=f"studio-booking:{alert_id}:{channel}",
             channel=channel,
             defaults={
                 "appointment": appointment,
@@ -152,27 +161,46 @@ def _schedule_synchronous_delivery(deliveries):
     transaction.on_commit(dispatch)
 
 
+def _contact_link(delivery):
+    studio = delivery.event_type == "studio_booking_received"
+    payload = delivery.payload
+    phone = payload.get("clientPhone") if studio else settings.BOOKING_ALERT_WHATSAPP
+    digits = re.sub(r"\D", "", phone or "")
+    if not 8 <= len(digits) <= 15:
+        return ""
+    greeting = "Hola, te escribimos de Eusnolia Fotografía" if studio else "Hola, Eusnolia. Tengo una consulta"
+    message = f"{greeting} sobre la sesión de {payload['service']} del {payload['date']} a las {payload['time']}."
+    return f"https://wa.me/{digits}?text={quote(message)}"
+
+
 def _message(delivery):
     payload = delivery.payload
     event_type = delivery.event_type
     label = EVENT_LABELS.get(event_type, "Hay una actualización sobre tu sesión")
     if event_type == "studio_booking_received":
         lines = [
-            "Se recibió una nueva reserva con comprobante pendiente de revisión.",
+            "Revisa el comprobante en la agenda." if payload.get("paymentId") else "Revisa la solicitud en la agenda. Pago en efectivo el día de la sesión.",
+            "",
             f"Cliente: {payload['clientName']}",
             f"Correo: {payload.get('clientEmail', '')}",
             f"Teléfono: {payload.get('clientPhone', '')}",
+            "",
             f"Servicio: {payload['service']}",
             f"Fecha y hora: {payload['date']} a las {payload['time']}",
-            f"Abono declarado: {payload.get('reportedAmount', '')} VES",
-            f"Referencia: {payload.get('paymentReference', '')}",
+            f"Ubicación: {payload['location']}",
+            f"Total: {payload['totalAmount']} USD",
         ]
+        if payload.get("paymentId"):
+            lines.extend([f"Abono declarado: {payload['reportedAmount']} VES", f"Referencia: {payload['paymentReference']}"])
         return label, "\n".join(lines)
     detail = payload.get("detail", "")
     if event_type == "payment_rejected":
         detail = f"Motivo: {payload.get('reviewNote') or 'Contacta al estudio para coordinar.'}"
     elif event_type == "appointment_status_changed":
         detail = f"Nuevo estado: {payload.get('status', 'actualizado')}"
+    elif event_type == "booking_received" and payload.get("cashDueAtSession"):
+        label = "Recibimos tu solicitud de sesión"
+        detail = "El estudio revisará el horario. Espera la confirmación antes de acudir. El pago será en efectivo el día de la sesión."
     elif event_type == "booking_received":
         detail = "Recibimos tu comprobante y está pendiente de revisión. Te avisaremos cuando sea revisado."
     elif event_type == "booking_confirmed":
@@ -185,8 +213,8 @@ def _message(delivery):
         detail = "El abono quedó registrado y tu sesión está confirmada."
     elif event_type == "gallery_ready":
         detail = "Tus fotos están listas. Inicia sesión en Mi cuenta para ver y descargar tu galería."
-    elif event_type.startswith("reminder_"):
-        detail = f"Recuerda tu sesión de {payload['service']} el {payload['date']} a las {payload['time']}."
+    elif event_type in REMINDER_DETAILS:
+        detail = REMINDER_DETAILS[event_type]
     elif event_type == "deposit_due":
         detail = "Todavía no registramos el abono. Completa el pago antes de que venza la reserva del horario."
     elif event_type == "gallery_expiring":
@@ -197,6 +225,7 @@ def _message(delivery):
         "",
         label + ".",
         detail,
+        "",
         f"Servicio: {payload['service']}",
         f"Fecha y hora: {payload['date']} a las {payload['time']}",
         f"Ubicación: {payload['location']}",
@@ -212,11 +241,19 @@ def _message(delivery):
 
 def _send_email(delivery):
     subject, body = _message(delivery)
+    contact = _contact_link(delivery)
+    html = render_to_string("booking_email.html", {
+        "subject": subject, "body": body, "contact": contact,
+        "studio": delivery.event_type == "studio_booking_received",
+    })
+    if contact:
+        body += f"\n\nWhatsApp: {contact}"
     sent = send_mail(
         f"{subject} · Eusnolia Fotografía",
         body,
         settings.DEFAULT_FROM_EMAIL,
         [delivery.recipient],
+        html_message=html,
         fail_silently=False,
     )
     if not sent:
@@ -239,7 +276,10 @@ def _send_whatsapp(delivery):
     recipient_name = payload["clientName"]
     if delivery.event_type == "studio_booking_received":
         recipient_name = "Equipo Eusnolia"
-        title = f"{title}: {payload['clientName']} · {payload.get('clientPhone', '')}"
+        action = "Revisar comprobante" if payload.get("paymentId") else "Revisar solicitud en efectivo"
+        title = f"{action}: {payload['clientName']} · {payload.get('clientPhone', '')}"
+    elif delivery.event_type in REMINDER_DETAILS:
+        title = f"{title}. {REMINDER_DETAILS[delivery.event_type]}"
     last_parameter = (
         (payload.get("galleryUrl") or "Inicia sesión en Mi cuenta para ver tu galería")
         if delivery.event_type in {"gallery_ready", "gallery_expiring"}
@@ -409,7 +449,8 @@ def schedule_appointment_reminders(appointment):
         datetime.combine(appointment.date, time(8, 0)),
         timezone.get_current_timezone(),
     )
-    scheduled_for = max(same_day, now)
+    early_notice = max(same_day.replace(hour=0), session_start - timedelta(hours=1))
+    scheduled_for = max(min(same_day, early_notice), now)
     if scheduled_for < session_start:
         enqueue_notification(
             appointment,
@@ -535,6 +576,8 @@ def _delivery_is_current(delivery):
     if not appointment:
         return False
     if delivery.event_type == "studio_booking_received":
+        if not delivery.payload.get("paymentId"):
+            return appointment.status == Appointment.Status.PENDING_APPROVAL
         return appointment.payments.filter(pk=delivery.payload.get("paymentId")).exists()
     consent_at = (
         appointment.client.email_notifications_consented_at
@@ -573,6 +616,8 @@ def _delivery_is_current(delivery):
             return bool(gallery.expires_at and gallery.expires_at.isoformat() == delivery.payload.get("galleryExpiresAt"))
         return gallery.expires_at is None or gallery.expires_at.isoformat() == delivery.payload.get("galleryExpiresAt")
     if delivery.event_type == "booking_received":
+        if delivery.payload.get("cashDueAtSession"):
+            return appointment.status == Appointment.Status.PENDING_APPROVAL
         return (
             appointment.status == Appointment.Status.PENDING
             and appointment.payments.filter(status="review").exists()

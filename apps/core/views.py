@@ -1032,26 +1032,38 @@ def health(request):
     })
 
 
-@csrf_exempt
-@require_http_methods(["GET", "POST"])
-def sync_instagram_task(request):
+def _cron_authorized(request):
     expected_token = settings.CRON_SECRET_TOKEN
     authorization = request.headers.get("Authorization", "")
     bearer_token = authorization[7:].strip() if authorization.lower().startswith("bearer ") else ""
     supplied_token = bearer_token or request.GET.get("token", "") or request.POST.get("token", "")
-    if not expected_token or not supplied_token or not compare_digest(supplied_token, expected_token):
+    return bool(expected_token and supplied_token and compare_digest(supplied_token, expected_token))
+
+
+@csrf_exempt
+@require_http_methods(["POST"])
+def dispatch_notifications_task(request):
+    if not request.headers.get("Authorization", "").lower().startswith("bearer ") or not _cron_authorized(request):
+        return JsonResponse({"ok": False, "error": "Forbidden"}, status=403)
+    return JsonResponse({"ok": True, "notifications_processed": process_due_notifications()})
+
+
+@csrf_exempt
+@require_http_methods(["GET", "POST"])
+def sync_instagram_task(request):
+    if not _cron_authorized(request):
         return JsonResponse({"ok": False, "error": "Forbidden"}, status=403)
 
-    try:
-        synced_count = sync_instagram_media()
-    except Exception:
-        logger.exception("Error al ejecutar la sincronización de Instagram por cron")
-        return JsonResponse({"ok": False, "error": "No se pudo sincronizar Instagram."}, status=502)
     try:
         notifications_processed = process_due_notifications()
     except Exception:
         logger.exception("Error al procesar notificaciones vencidas durante el cron")
         notifications_processed = 0
+    try:
+        synced_count = sync_instagram_media()
+    except Exception:
+        logger.exception("Error al ejecutar la sincronización de Instagram por cron")
+        return JsonResponse({"ok": False, "error": "No se pudo sincronizar Instagram."}, status=502)
     return JsonResponse({
         "ok": True,
         "synced": synced_count,

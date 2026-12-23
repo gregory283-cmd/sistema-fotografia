@@ -88,6 +88,12 @@ python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().d
 
 Guárdala en `INSTAGRAM_TOKEN_ENCRYPTION_KEY`. No pongas App Secret ni tokens en plantillas, JavaScript o capturas. Aunque el login de negocio use Facebook como host de redirección, la pantalla permite elegir Instagram; el perfil de Instagram no necesita un perfil personal de Facebook.
 
+### Recordatorios de reservas
+
+Para procesar la cola sin depender de Instagram o del tráfico web, configura en GitHub Actions el secreto `CRON_SECRET_TOKEN` con el mismo valor que en Render y la variable `BOOKING_SITE_URL` con el origen HTTPS de producción, sin ruta. Ejecuta `Booking reminders` manualmente para verificarlo. El flujo se programa cada 30 minutos y puede tener retrasos; consume minutos de Actions. Si ya usas un worker dedicado, deja la variable sin definir. No guardes el token en el repositorio.
+
+Los avisos de citas confirmadas usan los canales autorizados por el cliente. Configura SMTP, la plantilla aprobada de WhatsApp y `BOOKING_ALERT_EMAIL` y `BOOKING_ALERT_WHATSAPP` para el estudio.
+
 ### Conectar y sincronizar
 
 Inicia sesión como administrador, abre **Gestión > Portafolio** y pulsa **Conectar Instagram**. En la ventana de Meta selecciona la opción para iniciar con Instagram, elige el portafolio y la cuenta profesional, y concede el permiso. Meta vuelve al callback HTTPS; el backend valida `state`, canjea el código, descubre el ID de la cuenta y cifra el token del negocio. La sincronización puede ejecutarse desde el botón **Sincronizar Instagram ahora**, con `python manage.py sync_instagram_media`, o mediante un cron externo gratuito que solicite `GET` o `POST /api/tasks/sync-instagram/`. Define `CRON_SECRET_TOKEN` como secreto aleatorio en el entorno (Render lo genera en el Blueprint) y llama al endpoint con `Authorization: Bearer <token>` o `?token=<token>`; las solicitudes sin token válido reciben `403`. El endpoint devuelve JSON con el número de publicaciones sincronizadas.

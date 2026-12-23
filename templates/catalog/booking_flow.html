@@ -4,37 +4,44 @@
     <input id="client-cedula" type="hidden" value="{% if client_account %}{{ client_account.cedula|default:'' }}{% endif %}">
     <input id="client-whatsapp-verified" type="hidden" value="{% if client_account and client_account.whatsapp_verificado %}true{% else %}false{% endif %}">
   <section class="booking-section" id="booking" data-current-step="1" data-cop-per-usd="{{ site_catalog.copPerUsd }}">
-    <div class="booking-header"><div><p class="eyebrow"><i class="season-ornament" data-site-season-icon aria-hidden="true"></i> Cotizador inteligente</p><h1>Diseña tu sesión</h1><p>Una reserva guiada, paso a paso, con disponibilidad actualizada.</p></div><button class="booking-availability" id="availability-jump" aria-label="Consultar disponibilidad" title="Consultar disponibilidad"><i data-lucide="calendar-days"></i> Consultar agenda</button></div>
-    <div class="wizard-progress" aria-label="Progreso de reserva">
-      <div class="wizard-progress-track"><span id="wizard-progress-fill"></span></div>
-      <div class="wizard-progress-meta"><span id="wizard-step-caption">PASO 1 DE 3</span><span id="wizard-step-title">Elige tu sesión</span></div>
-      <div class="wizard-step-dots" id="wizard-step-dots"><button class="active" data-step-jump="1" aria-label="Paso 1: Elige tu sesión"></button><button data-step-jump="2" aria-label="Paso 2: Fecha y horario"></button><button data-step-jump="3" aria-label="Paso 3: Confirmar"></button></div>
-    </div>
     <div class="booking-layout">
       <div class="booking-options">
+        <nav class="booking-steps" aria-label="Progreso de reserva">
+          <button data-step-jump="1">1. Sesión</button><button data-step-jump="2" disabled>2. Fecha y hora</button><button data-step-jump="3" disabled>3. Confirmar</button>
+        </nav>
         <section class="glass config-block wizard-panel active" data-wizard-step="1">
-          <div class="step-title"><b>01</b><div><h2>¿Qué tipo de fotos te gustaría capturar hoy?</h2><p class="wizard-prompt">Elige el concepto que mejor cuenta tu historia.</p></div></div>
+          <h1>Elige tu sesión</h1>
           <div class="service-grid" id="service-grid">
             {% for service in site_catalog.services %}<button class="service-card{% if forloop.first %} active{% endif %}" data-service="{{ service.id }}" data-base="{{ service.basePrice }}" data-base-hours="{{ service.baseHours }}" data-hourly-rate="{{ service.hourlyRate }}" data-name="{{ service.title }}"><i data-lucide="{% if service.id == 'wedding' %}heart{% elif service.id == 'commercial' %}sparkles{% elif service.id == 'editorial' %}scan-eye{% else %}aperture{% endif %}"></i><b>{{ service.title }}</b><span>Desde ${{ service.basePrice }} USD · Incluye {{ service.baseHours }} h</span><small class="service-card-cop" data-cop-amount="{{ service.basePrice }}">COP</small></button>{% endfor %}
           </div>
         </section>
-        <section class="glass config-block wizard-panel" data-wizard-step="2">
-          <div class="step-title duration-title"><div><b>02</b><div><h2>Personaliza tu sesión</h2><p class="wizard-prompt">¿Cuánto tiempo quieres que dure tu experiencia?</p></div></div><strong id="hours-display">2 Horas</strong></div>
-          <input id="hours-slider" type="range" min="1" max="8" value="2"><div class="range-labels"><span>1 hora</span><span>4 horas</span><span>8 horas</span></div>
-          <div class="location-picker"><span class="field-label">¿Dónde hacemos la sesión?</span><div><button type="button" class="location-option active" data-location="studio"><i data-lucide="aperture"></i><span>Estudio Eusnolia</span></button><button type="button" class="location-option" data-location="exterior"><i data-lucide="map-pin"></i><span>Exterior / locación privada</span></button></div></div>
-        </section>
-        <section class="glass config-block wizard-panel" data-wizard-step="3">
-          <div class="step-title"><b>03</b><div><h2>Adicionales & estilo</h2><p class="wizard-prompt">Dale un toque especial a tu experiencia.</p></div></div>
-          <div class="addon-list">{% for addon in site_catalog.addons %}<label><span><input type="checkbox" class="addon-checkbox" data-addon="{{ addon.id }}" data-price="{{ addon.price }}" data-title="{{ addon.name }}"><b>{{ addon.name }}</b><small>Disponible como adicional</small></span><strong><span>+${{ addon.price }} USD</span><small class="addon-cop-price" data-cop-amount="{{ addon.price }}">COP</small></strong></label>{% endfor %}</div>
-        </section>
-        <section class="glass config-block wizard-panel" data-wizard-step="2">
-          <div class="step-title"><b>04</b><div><h2>Elige tu fecha y horario</h2><p class="wizard-prompt">Las horas ocupadas aparecen sin datos de otros clientes.</p></div></div>
+        <section class="booking-agenda-card wizard-panel" data-wizard-step="2" aria-label="Fecha y hora">
+          <div class="agenda-controls">
+            <div class="agenda-duration" role="group" aria-label="Duración">
+              Duración <button id="hours-less" aria-label="Reducir duración">−</button><output id="hours-display"></output><button id="hours-more" aria-label="Aumentar duración">+</button>
+              <small id="hours-detail"></small>
+            </div>
+            <div class="agenda-location" role="group" aria-label="Lugar">Lugar
+              <button class="location-option active" data-location="studio" aria-pressed="true">Estudio Eusnolia</button>
+              <button class="location-option" data-location="exterior" aria-pressed="false">Exterior / Locación</button>
+            </div>
+          </div>
+          <div class="agenda-body">
+          <div class="agenda-month">
           <div class="wizard-calendar-toolbar"><button class="icon-button" id="wizard-month-prev" aria-label="Mes anterior"><i data-lucide="chevron-left"></i></button><strong id="wizard-month-title"></strong><button class="icon-button" id="wizard-month-next" aria-label="Mes siguiente"><i data-lucide="chevron-right"></i></button></div>
           <div class="wizard-weekdays"><span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span></div><div class="wizard-calendar-grid" id="wizard-calendar-grid"></div>
-          <div class="wizard-slots-wrap"><div><b id="wizard-selected-date">Selecciona un día disponible</b><span id="wizard-day-status">Verde: disponible · Ámbar: horarios limitados · Gris: cerrado</span></div><div id="wizard-occupied-ranges" class="public-occupied-ranges"></div><div class="wizard-time-slots" id="wizard-time-slots"></div></div>
+          <div class="agenda-legend"><span>Disponible</span><span>Pocos cupos</span><span>Cerrado</span></div>
+          </div>
+          <section class="agenda-slots" aria-labelledby="wizard-selected-date">
+            <header aria-live="polite"><h2 id="wizard-selected-date">Horarios</h2><span id="wizard-day-status">Elige un día disponible en el calendario para ver los horarios.</span></header>
+            <div id="wizard-time-slots"></div>
+          </section>
+          </div>
         </section>
         <section class="glass config-block wizard-panel{% if client_account %} authenticated-client-panel{% endif %}" data-wizard-step="3">
-          <div class="step-title"><b>05</b><div><h2>{% if client_account %}Confirma tu sesión{% else %}Confirma los detalles de tu sesión{% endif %}</h2><p class="wizard-prompt">{% if client_account %}Usaremos los datos de tu perfil. No necesitas volver a escribirlos.{% else %}Verifica tu correo y confirma la reserva. El pago completo es en efectivo el día de la sesión.{% endif %}</p></div></div>
+          {% if site_catalog.addons %}<h2>Adicionales opcionales</h2>
+          <div class="booking-extras">{% for addon in site_catalog.addons %}<label><input type="checkbox" class="addon-checkbox" data-addon="{{ addon.id }}" data-price="{{ addon.price }}" data-title="{{ addon.name }}"><b>{{ addon.name }}</b><strong><span>+${{ addon.price }} USD</span><small class="addon-cop-price" data-cop-amount="{{ addon.price }}">COP</small></strong></label>{% endfor %}</div>{% endif %}
+          <h2>Confirma tu sesión</h2>
           {% if client_account %}
             <div id="authenticated-client-context" data-name="{{ client_account.name }}" data-email="{{ client_account.email }}" data-phone="{{ client_account.phone }}" data-phone-required="{% if client_account.phone %}false{% else %}true{% endif %}" data-email-consent="{% if client_account.email_notifications_consented_at %}true{% else %}false{% endif %}" data-whatsapp-consent="{% if client_account.whatsapp_notifications_consented_at %}true{% else %}false{% endif %}" hidden></div>
             {% if client_account.phone %}<div class="authenticated-client-contact"><span class="authenticated-client-avatar">{% if client_account.google_picture_url %}<img src="{{ client_account.google_picture_url }}" alt="" referrerpolicy="no-referrer">{% else %}<i data-lucide="circle-user-round" aria-hidden="true"></i>{% endif %}</span><div class="authenticated-client-details"><span>Reserva para</span><strong>{{ client_account.name }}</strong><div class="authenticated-client-contact-methods"><a href="mailto:{{ client_account.email }}"><i data-lucide="mail" aria-hidden="true"></i><span>{{ client_account.email }}</span></a><a href="tel:{{ client_account.phone }}"><i data-lucide="phone" aria-hidden="true"></i><span>{{ client_account.phone }}</span></a></div></div><span class="authenticated-client-badge"><i data-lucide="badge-check" aria-hidden="true"></i> Perfil listo</span></div>{% else %}<p class="calendar-day-message">Completa tu número de WhatsApp en <a href="{% url 'client_account' %}">Mi cuenta</a> para continuar con una reserva.</p>{% endif %}
@@ -56,26 +63,39 @@
             </div>
             <label for="session-creative-note">Nota creativa / referencias</label>
             <textarea id="session-creative-note" class="client-field" maxlength="2000" rows="3" placeholder="Idea, ocasión especial, preferencias de luz o estilo"></textarea>
-            <label class="booking-policy-check"><input id="booking-policy-accepted" type="checkbox"><span>Acepto la política de reserva y reagendamiento: el abono no es reembolsable, debo avisar con el mínimo establecido por el estudio y la galería privada se entrega según el plazo indicado.</span></label>
+            <label class="booking-policy-check"><input id="booking-policy-accepted" type="checkbox"><span>Acepto la política de reserva y reagendamiento: <span id="deposit-policy" hidden>el abono no es reembolsable, </span>debo avisar con el mínimo establecido por el estudio y la galería privada se entrega según el plazo indicado.</span></label>
             <small class="booking-timezone-note">Hora local del estudio.</small>
           </div>
         </section>
-        <p id="booking-error" class="form-error wizard-error" role="alert" aria-live="polite"></p>
-        <div class="wizard-navigation"><button id="wizard-back" class="wizard-back" type="button" aria-label="Volver al paso anterior" title="Volver al paso anterior"><i data-lucide="arrow-left"></i> Volver</button><div class="mobile-wizard-total"><span id="mobile-wizard-total">$200 USD</span><small id="mobile-wizard-deposit">Abono $60 USD</small></div><button id="resume-payment" class="primary-button" type="button" hidden>Reservar sesión</button><button id="wizard-next" class="primary-button" type="button">Siguiente paso <i data-lucide="arrow-right"></i></button></div>
+        <a class="booking-chat" target="_blank" rel="noopener noreferrer" hidden><i data-lucide="message-circle" aria-hidden="true"></i>Consultar por WhatsApp</a>
       </div>
-      <aside class="summary-card glass">
-        <div class="running-summary" aria-live="polite"><div><span>Monto acumulado</span><small>Estimado de tu sesión</small></div><div class="dual-currency"><strong id="accumulated-total">$200 USD</strong><small id="accumulated-total-cop">COP 700.000</small></div></div>
-        <div class="checkout-summary"><div class="summary-heading"><h2>Resumen de reserva</h2><span><i></i> Disponible</span></div>
-          <div class="summary-lines"><div><span>Servicio <b id="summary-category">Retrato Studio</b></span><b><span id="summary-base">$150 USD</span><small id="summary-base-cop">COP 525.000</small></b></div><div><span>Horas adicionales (<b id="summary-hours-count">1</b>)</span><b><span id="summary-hours-cost">$50 USD</span><small id="summary-hours-cost-cop">COP 175.000</small></b></div><div><span>Adicionales</span><b><span id="summary-addons-cost">$0 USD</span><small id="summary-addons-cost-cop">COP 0</small></b></div></div>
-          <div class="total-box"><div><span>TOTAL DE LA SESIÓN</span><small>USD / COP</small></div><div class="dual-currency"><strong id="total-price">$200 USD</strong><small id="total-price-cop">COP 700.000</small></div></div>
-          <div class="booking-deposit-lines" aria-live="polite">
-            <div><span>Abono para reservar (30%)</span><b><strong id="summary-deposit-usd">$60 USD</strong><small id="summary-deposit-cop">COP 210.000</small><small id="summary-deposit-ves">Bs. 600,00</small></b></div>
-            <div><span>Saldo el día de la sesión (70%)</span><b><strong id="summary-balance-usd">$140 USD</strong><small id="summary-balance-cop">COP 490.000</small><small id="summary-balance-ves">Bs. 1.400,00</small></b></div>
+      <aside class="booking-summary" aria-label="Resumen de reserva">
+        <header><h2>Resumen de reserva</h2><span id="booking-status">Falta fecha</span></header>
+        <div><strong id="summary-category"></strong><small id="summary-session"></small></div>
+        <div class="booking-costs" aria-live="polite">
+          <div>Servicio <b id="summary-base"></b></div>
+          <div id="summary-hours-row"><span>Horas adicionales (<span id="summary-hours-count"></span>)</span><b id="summary-hours-cost"></b></div>
+          <div id="summary-addons-row">Adicionales <b id="summary-addons-cost"></b></div>
+          <div id="season-row" hidden>Temporada <b id="season-cost"></b></div>
+          <div class="booking-total">Total <div><strong id="total-price"></strong><small id="total-price-cop"></small></div></div>
+        </div>
+        <div class="booking-when"><i data-lucide="calendar-days"></i><div><b id="wizard-selected-date-summary"></b><small id="wizard-selected-time"></small></div></div>
+        <div class="booking-payment" id="payment-status" role="status">Consultando forma de pago…</div>
+        <div class="booking-payment" id="payment-deposit" hidden>
+          <b id="payment-label">Pago Móvil</b>
+          <div>Abono hoy (30%): <strong id="summary-deposit-usd"></strong> · <span id="summary-deposit-cop"></span></div>
+          <b id="summary-deposit-ves" hidden></b>
+          <div>Saldo el día (70%): <strong id="summary-balance-usd"></strong></div>
+          <small>Se confirma al validar tu comprobante.</small>
+        </div>
+        <div class="booking-actions">
+          <p id="booking-error" class="form-error" role="alert"></p>
+          <div class="booking-forward">
+            <div class="booking-mobile-price">Total<strong id="mobile-wizard-total"></strong></div>
+            <button id="resume-payment" type="button" hidden>Reservar sesión</button>
+            <button id="wizard-next" type="button" disabled>Continuar →</button>
           </div>
-          <div class="cash-payment-notice"><i data-lucide="banknote"></i><p>Abono del 30% para reservar mediante Pago Móvil.<span>Tu fecha queda pre-reservada hasta que el estudio valide tu comprobante.</span><small id="cash-exchange-rate"></small></p></div>
-          <div class="booking-date-summary"><div class="booking-date-summary-icon"><i data-lucide="calendar-days"></i></div><div class="booking-date-summary-copy"><span>Fecha y horario</span><strong id="wizard-selected-date-summary">Sin seleccionar</strong><small id="wizard-selected-time">Selecciona ambos en el calendario</small></div></div>
-          <button id="summary-continue" class="primary-button summary-continue" type="button" disabled aria-describedby="summary-continue-help">Continuar →</button>
-          <small id="summary-continue-help" class="summary-continue-help">Elige fecha y horario</small>
+          <button id="wizard-back" type="button">← Volver a servicios</button>
         </div>
         <input id="event-date" type="hidden" required><select id="quick-time" hidden aria-label="Horario preferido"><option value="">Elige un horario disponible</option></select>
       </aside>

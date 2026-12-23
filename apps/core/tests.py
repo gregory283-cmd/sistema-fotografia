@@ -500,6 +500,8 @@ class BookingApiTests(TestCase):
         with patch("apps.bookings.notifications.send_mail", return_value=1) as send_mail:
             self.assertEqual(process_due_notifications(limit=1), 1)
         send_mail.assert_called_once()
+        self.assertIn("Escribir al cliente", send_mail.call_args.kwargs["html_message"])
+        self.assertIn("https://wa.me/", send_mail.call_args.kwargs["html_message"])
         email_alert.refresh_from_db()
         self.assertEqual(email_alert.status, NotificationDelivery.Status.SENT)
         response = MagicMock()
@@ -591,6 +593,15 @@ class BookingApiTests(TestCase):
         self.assertEqual(delivery.status, NotificationDelivery.Status.FAILED)
         self.assertEqual(delivery.attempt_count, 2)
 
+    @override_settings(CRON_SECRET_TOKEN="test-cron")
+    def test_notification_cron_requires_authorization(self):
+        with patch("apps.core.views.process_due_notifications", return_value=2) as process:
+            self.assertEqual(self.client.post("/api/tasks/notifications/").status_code, 403)
+            process.assert_not_called()
+            response = self.client.post("/api/tasks/notifications/", HTTP_AUTHORIZATION="Bearer test-cron")
+            self.assertEqual(response.json()["notifications_processed"], 2)
+            process.assert_called_once_with()
+
     def test_confirmed_appointment_reminders_are_scheduled_in_the_future(self):
         client_record = Client.objects.create(
             name="Cliente con recordatorios",
@@ -601,7 +612,7 @@ class BookingApiTests(TestCase):
             client=client_record,
             service=Service.objects.get(pk="portrait"),
             date=timezone.localdate() + timedelta(days=12),
-            time_slot="14:00",
+            time_slot="08:00",
             selected_hours=1,
             status=Appointment.Status.CONFIRMED,
             total_amount=150,
@@ -611,6 +622,8 @@ class BookingApiTests(TestCase):
 
         schedule_appointment_reminders(appointment)
         deliveries = list(NotificationDelivery.objects.filter(appointment=appointment))
+        same_day = next(item for item in deliveries if item.event_type == "reminder_same_day")
+        self.assertEqual(timezone.localtime(same_day.next_attempt_at).hour, 7)
         self.assertEqual(
             {delivery.event_type for delivery in deliveries},
             {"reminder_7d", "reminder_48h", "reminder_24h", "reminder_same_day"},

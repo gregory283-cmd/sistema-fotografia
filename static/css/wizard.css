@@ -39,17 +39,6 @@
 .mobile-wizard-total { display:none; }
 
 @media (min-width:1024px) {
-  .booking-layout { grid-template-columns:minmax(0,1.55fr) minmax(300px,.75fr); }
-  .booking-options { grid-template-columns:minmax(0,1fr); }
-  .booking-options:has(.wizard-panel[data-wizard-step="2"].active) { grid-template-columns:42% 58%; align-items:start; }
-  .wizard-panel[data-wizard-step="2"].active .duration-title,
-  .wizard-panel[data-wizard-step="2"].active input[type="range"],
-  .wizard-panel[data-wizard-step="2"].active .range-labels,
-  .wizard-panel[data-wizard-step="2"].active .location-picker { grid-column:1; }
-  .wizard-panel[data-wizard-step="2"].active .wizard-calendar-toolbar,
-  .wizard-panel[data-wizard-step="2"].active .wizard-weekdays,
-  .wizard-panel[data-wizard-step="2"].active .wizard-calendar-grid,
-  .wizard-panel[data-wizard-step="2"].active .wizard-slots-wrap { grid-column:2; }
   .wizard-calendar-grid .calendar-date { min-height:58px; }
   .summary-card { top:16px; max-height:calc(100dvh - 32px); overflow-y:auto; }
 }

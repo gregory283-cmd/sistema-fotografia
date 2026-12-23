@@ -1,13 +1,10 @@
 (() => {
-  const stepTitles = ["Elige tu sesión", "Fecha y horario", "Detalles y confirmación"];
-  const timeSlots = ["09:00", "10:00", "11:00", "12:30", "14:00", "15:00", "16:30", "18:00"];
+  let dailyRequest = 0;
   const cache = new Map();
   const pendingMonths = new Map();
   let currentStep = 1;
   let wizardMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
   let publicMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
-  let selectedCalendarDay = null;
-  let selectedCalendarTime = "";
   let publicSelectedDay = null;
   const publicCalendarModal = document.getElementById("public-calendar-modal");
 
@@ -30,7 +27,8 @@
   }
 
   async function getMonthData(date) {
-    const key = `${monthKey(date)}-${state.hours}`;
+    const hours = state.hours;
+    const key = `${monthKey(date)}-${hours}`;
     if (cache.has(key)) return cache.get(key);
     if (pendingMonths.has(key)) return pendingMonths.get(key);
     const request = (async () => {
@@ -46,7 +44,7 @@
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 8000);
       try {
-        const response = await fetch(window.apiUrl(`/api/v1/calendar?month=${monthKey(date)}&hours=${state.hours}`), { cache:"no-store", signal:controller.signal });
+        const response = await fetch(window.apiUrl(`/api/v1/calendar?month=${monthKey(date)}&hours=${hours}`), { cache:"no-store", signal:controller.signal });
         const body = await response.text();
         let result;
         try {
@@ -98,7 +96,8 @@
     if (selectedDate === dateKey(date)) classes.push("selected");
     const disabled = !isCurrentMonth || !["Disponible", "Limitado"].includes(status) || date < new Date(new Date().setHours(0, 0, 0, 0));
     const stateLabel = status === "Disponible" ? `${day?.availableCount || 0} libres` : status === "Limitado" ? `${day?.availableCount || 0} horarios` : status;
-    return `<button type="button" class="${classes.join(" ")}" data-date="${dateKey(date)}" ${disabled ? "disabled" : ""} aria-label="${dateKey(date)}: ${status}"><i class="day-glow"></i><span class="date-number">${date.getDate()}</span><span class="date-state">${stateLabel}</span></button>`;
+    const label = `${dateKey(date)}: ${status}${disabled ? "" : `, ${stateLabel}`}`;
+    return `<button type="button" class="${classes.join(" ")}" data-date="${dateKey(date)}" ${disabled ? "disabled" : ""} aria-pressed="${selectedDate === dateKey(date)}" title="${label}" aria-label="${label}">${date.getDate()}<i aria-hidden="true"></i></button>`;
   }
 
   async function renderCalendarGrid(date, gridId, titleId, onPick, selectedDate = state.selectedDate) {
@@ -106,15 +105,20 @@
     const title = document.getElementById(titleId);
     if (!grid || !title) return;
     title.textContent = monthLabel(date);
+    document.getElementById(titleId.replace("title", "prev")).disabled = monthKey(date) <= monthKey(new Date());
+    const version = String(Number(grid.dataset.version || 0) + 1);
+    grid.dataset.version = version;
     grid.innerHTML = '<div class="calendar-loading">Cargando disponibilidad…</div>';
     try {
       const calendar = await getMonthData(date);
+      if (grid.dataset.version !== version) return;
       const byDate = new Map(calendar.days.map(day => [day.date, day]));
       const firstDay = new Date(date.getFullYear(), date.getMonth(), 1);
       const mondayOffset = (firstDay.getDay() + 6) % 7;
       const start = new Date(date.getFullYear(), date.getMonth(), 1 - mondayOffset);
       const cells = [];
-      for (let index = 0; index < 42; index++) {
+      const weeks = Math.ceil((mondayOffset + calendar.days.length) / 7);
+      for (let index = 0; index < weeks * 7; index++) {
         const dayDate = new Date(start);
         dayDate.setDate(start.getDate() + index);
         const isCurrentMonth = dayDate.getMonth() === date.getMonth();
@@ -172,7 +176,7 @@
   }
 
   function intervalLabel(start, end) {
-    return `${formatTime(start)} - ${formatTime(end)}`;
+    return `${formatTime(start)} – ${formatTime(end)}`;
   }
 
   function updateSummarySelection() {
@@ -191,26 +195,20 @@
       timeSummary.textContent = "Falta elegir horario";
       return;
     }
-    dateSummary.textContent = `${dateLabel} · ${intervalLabel(state.selectedTime, addHours(state.selectedTime, state.hours))}`;
+    dateSummary.textContent = dateLabel;
+    timeSummary.textContent = intervalLabel(state.selectedTime, addHours(state.selectedTime, state.hours));
   }
 
   function updateSummaryContinue() {
-    const button = document.getElementById("summary-continue");
-    const help = document.getElementById("summary-continue-help");
     const ready = Boolean(state.selectedDate && state.selectedTime);
-    if (button) button.disabled = !ready;
-    if (help) help.textContent = ready ? "Listo para continuar" : "Elige fecha y horario";
+    document.getElementById("booking-status").textContent = ready ? "Listo" : state.selectedDate ? "Falta horario" : "Falta fecha";
+    document.getElementById("wizard-next").disabled = !ready;
   }
 
-  function dayDataForSelected(date, data) {
-    selectedCalendarDay = date;
+  async function chooseWizardDay(date) {
+    if (date !== state.selectedDate) state.selectedTime = "";
     state.selectedDate = date;
-    if (!data?.slots.some(slot => slot.timeSlot === selectedCalendarTime && slot.available)) {
-      selectedCalendarTime = "";
-      state.selectedTime = "";
-    }
     document.getElementById("event-date").value = date;
-    document.getElementById("wizard-selected-date-summary").textContent = new Date(`${date}T12:00:00`).toLocaleDateString("es-ES", { day:"numeric", month:"long", year:"numeric" });
     updateSummarySelection();
     updateSummaryContinue();
     const picked = parseDate(date);
@@ -218,18 +216,19 @@
       wizardMonth = new Date(picked.getFullYear(), picked.getMonth(), 1);
     }
     renderCalendarGrid(wizardMonth, "wizard-calendar-grid", "wizard-month-title", chooseWizardDay);
-    showWizardDay(date, data);
-    window.loadDailySlots(date).catch(error => showBookingError(error.message));
+    await refreshSlots();
+    if (state.selectedDate === date && currentStep === 2 && matchMedia("(max-width: 1023px)").matches) {
+      document.querySelector(".agenda-slots").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"});
+    }
   }
 
   function selectTime(slot) {
     if (!slot?.available) return;
-    selectedCalendarTime = slot.timeSlot;
     state.selectedTime = slot.timeSlot;
     const select = document.getElementById("quick-time");
     select.value = slot.timeSlot;
     document.getElementById("wizard-selected-time").textContent = intervalLabel(slot.timeSlot, slot.endTime || addHours(slot.timeSlot, state.hours));
-    document.querySelectorAll("#wizard-time-slots .wizard-time-slot").forEach(button => button.classList.toggle("selected", button.dataset.time === slot.timeSlot));
+    document.querySelectorAll("#wizard-time-slots button").forEach(button => button.setAttribute("aria-pressed", button.dataset.time === slot.timeSlot));
     updateSummarySelection();
     calculateQuote();
     updateSummaryContinue();
@@ -246,16 +245,23 @@
     if (!container) return;
     container.innerHTML = "";
     if (!day) return;
-    day.slots.forEach(slot => {
-      const occupied = !slot.available;
+    let previousGroup;
+    day.slots.filter(slot => slot.available).forEach(slot => {
+      const hour = Number(slot.timeSlot.split(":")[0]);
+      const group = hour < 12 ? "Mañana" : hour < 18 ? "Tarde" : "Noche";
+      if (group !== previousGroup) {
+        const heading = document.createElement("h3");
+        heading.textContent = group;
+        container.append(heading);
+        previousGroup = group;
+      }
       const label = intervalLabel(slot.timeSlot, slot.endTime || addHours(slot.timeSlot, state.hours));
       const button = document.createElement("button");
       button.type = "button";
-      button.className = `wizard-time-slot${occupied ? (slot.status === "Bloqueado" ? " occupied" : " closed") : ""}`;
+      button.setAttribute("aria-pressed", slot.timeSlot === state.selectedTime);
       button.dataset.time = slot.timeSlot;
-      button.textContent = occupied ? `${label} · ${slot.status === "Bloqueado" ? "BLOQUEADO" : "RESERVADO"}` : label;
-      button.disabled = occupied;
-      if (!occupied) button.addEventListener("click", () => selectTime(slot));
+      button.textContent = label;
+      button.addEventListener("click", () => selectTime(slot));
       container.append(button);
     });
   }
@@ -287,9 +293,9 @@
   }
 
   function showWizardDay(date, day) {
-    document.getElementById("wizard-selected-date").textContent = new Date(`${date}T12:00:00`).toLocaleDateString("es-ES", { weekday:"long", day:"numeric", month:"long" });
-    document.getElementById("wizard-day-status").textContent = `${day?.availableCount || 0} horarios disponibles`;
-    renderOccupiedRanges("wizard-occupied-ranges", day);
+    const count = day.slots.filter(slot => slot.available).length;
+    document.getElementById("wizard-selected-date").textContent = parseDate(date).toLocaleDateString("es-ES", {weekday:"long", day:"numeric", month:"short"});
+    document.getElementById("wizard-day-status").textContent = count === 1 ? "1 horario disponible" : `${count} horarios disponibles`;
     renderSlotOptions("wizard-time-slots", day);
   }
 
@@ -299,7 +305,6 @@
     renderReadOnlySlots("public-calendar-slots", day);
   }
 
-  function chooseWizardDay(date, day) { dayDataForSelected(date, day); }
   function choosePublicDay(date, day) {
     publicSelectedDay = date;
     showPublicDay(date, day);
@@ -311,14 +316,23 @@
   }
 
   window.loadDailySlots = async function(date) {
+    const request = ++dailyRequest;
+    const previous = state.selectedTime;
+    state.selectedTime = "";
+    document.getElementById("quick-time").value = "";
+    document.getElementById("wizard-time-slots").replaceChildren();
+    document.getElementById("wizard-selected-date").textContent = "Horarios";
+    document.getElementById("wizard-day-status").textContent = date ? "Consultando disponibilidad…" : "Elige un día disponible en el calendario para ver los horarios.";
+    updateSummarySelection();
+    updateSummaryContinue();
     if (!date) return;
-    const response = await fetch(window.apiUrl(`/api/v1/slots?date=${encodeURIComponent(date)}&hours=${state.hours}`));
+    const response = await fetch(window.apiUrl(`/api/v1/slots?date=${encodeURIComponent(date)}&hours=${state.hours}`), {cache:"no-store"});
     const body = await response.text();
+    if (request !== dailyRequest) return;
     let result;
     try { result = JSON.parse(body); } catch (_) { throw new Error("No se pudo leer la disponibilidad del servidor."); }
     if (!response.ok) throw new Error(result.error || "No se pudo consultar la agenda.");
     const select = document.getElementById("quick-time");
-    const previous = select.value || state.selectedTime;
     select.innerHTML = '<option value="">Elige un horario disponible</option>';
     for (const slot of result.slots) {
       const option = document.createElement("option");
@@ -329,28 +343,33 @@
       select.append(option);
     }
     select.value = result.slots.some(slot => slot.timeSlot === previous && slot.available) ? previous : "";
-    selectedCalendarTime = select.value;
     state.selectedTime = select.value;
-    document.getElementById("wizard-selected-time").textContent = select.value
-      ? intervalLabel(select.value, addHours(select.value, state.hours))
-      : state.selectedDate
-        ? "Falta elegir horario"
-        : "Fecha y horario: Sin seleccionar";
+    showWizardDay(date, result);
     updateSummarySelection();
     updateSummaryContinue();
-    document.querySelectorAll("#wizard-time-slots .wizard-time-slot").forEach(button => button.classList.toggle("selected", button.dataset.time === select.value));
     calculateQuote();
   };
 
-  document.getElementById("hours-slider").addEventListener("change", () => {
-    cache.clear();
-    if (state.selectedDate) window.loadDailySlots(state.selectedDate).catch(error => showBookingError(error.message));
+  function refreshSlots() {
+    const loading = window.loadDailySlots(state.selectedDate);
+    const request = dailyRequest;
+    return loading.catch(error => {
+      if (request === dailyRequest) document.getElementById("wizard-day-status").textContent = error.message;
+    });
+  }
+
+  function changeDuration(delta) {
+    state.hours = Math.max(state.baseHours, Math.min(8, state.hours + delta));
+    calculateQuote();
+    refreshSlots();
     renderAllCalendarGrids();
-  });
+  }
+  document.getElementById("hours-less").addEventListener("click", () => changeDuration(-1));
+  document.getElementById("hours-more").addEventListener("click", () => changeDuration(1));
+  document.querySelectorAll(".location-option").forEach(button => button.addEventListener("click", refreshSlots));
 
   document.getElementById("event-date").addEventListener("change", event => {
     if (!event.target.value) return;
-    selectedCalendarDay = event.target.value;
     state.selectedDate = event.target.value;
     const picked = parseDate(event.target.value);
     wizardMonth = new Date(picked.getFullYear(), picked.getMonth(), 1);
@@ -358,10 +377,6 @@
     renderAllCalendarGrids().then(() => window.loadDailySlots(state.selectedDate)).catch(error => showBookingError(error.message));
   });
 
-  window.addEventListener("eusnolia:time-selected", event => {
-    selectedCalendarTime = event.detail.time;
-    document.querySelectorAll("#wizard-time-slots .wizard-time-slot").forEach(button => button.classList.toggle("selected", button.dataset.time === selectedCalendarTime));
-  });
 
   window.addEventListener("eusnolia:reservation-created", () => {
     cache.clear();
@@ -374,11 +389,6 @@
       grids.push(renderCalendarGrid(publicMonth, "public-calendar-grid", "public-month-title", choosePublicDay, publicSelectedDay));
     }
     await Promise.all(grids);
-    if (state.selectedDate) {
-      const data = await getMonthData(parseDate(state.selectedDate));
-      const day = data.days.find(item => item.date === state.selectedDate);
-      if (day) showWizardDay(state.selectedDate, day);
-    }
   }
 
   async function openCalendar() {
@@ -403,7 +413,6 @@
   }
 
   document.getElementById("open-public-calendar").addEventListener("click", () => openCalendar());
-  document.getElementById("availability-jump").addEventListener("click", () => openCalendar());
   document.getElementById("close-public-calendar").addEventListener("click", closeCalendar);
   publicCalendarModal.addEventListener("click", event => { if (event.target === publicCalendarModal) closeCalendar(); });
   document.addEventListener("keydown", event => { if (event.key === "Escape" && !publicCalendarModal.classList.contains("hidden")) closeCalendar(); });
@@ -417,23 +426,20 @@
     document.querySelectorAll(".wizard-panel").forEach(panel => panel.classList.toggle("active", Number(panel.dataset.wizardStep) === currentStep));
     const bookingSection = document.querySelector(".booking-section");
     if (bookingSection) bookingSection.dataset.currentStep = String(currentStep);
-    document.getElementById("wizard-progress-fill").style.width = `${currentStep * (100 / 3)}%`;
-    document.getElementById("wizard-step-caption").textContent = `PASO ${currentStep} DE 3`;
-    document.getElementById("wizard-step-title").textContent = stepTitles[currentStep - 1];
     document.querySelectorAll("[data-step-jump]").forEach(button => {
       const step = Number(button.dataset.stepJump);
       button.classList.toggle("active", step === currentStep);
+      button.setAttribute("aria-current", step === currentStep ? "step" : "false");
       button.classList.toggle("complete", step < currentStep);
       button.disabled = step > currentStep;
     });
-    document.getElementById("wizard-back").disabled = currentStep === 1;
+    document.getElementById("wizard-back").textContent = currentStep === 3 ? "← Volver a fecha y hora" : "← Volver a servicios";
     const next = document.getElementById("wizard-next");
-    const hasAddons = [...document.querySelectorAll(".addon-checkbox")].some(input => input.checked);
-    next.innerHTML = currentStep === 3
-      ? 'Confirmar reserva <i data-lucide="arrow-right"></i>'
-      : 'Continuar <i data-lucide="arrow-right"></i>';
-    if (window.lucide) lucide.createIcons();
-    if (currentStep === 2) renderAllCalendarGrids();
+    next.textContent = currentStep === 3 ? "Confirmar reserva →" : "Continuar →";
+    if (currentStep === 2) {
+      refreshSlots();
+      renderAllCalendarGrids();
+    }
   }
 
   window.goToWizardStep = function(step) {
@@ -441,26 +447,17 @@
     if (target > currentStep + 1) return;
     currentStep = target;
     updateProgress();
-    if (window.matchMedia("(max-width: 760px)").matches) {
-      document.querySelector(`.wizard-panel[data-wizard-step="${currentStep}"]`)?.scrollIntoView({ behavior:"smooth", block:"start" });
-    } else {
-      document.querySelector(".booking-section").scrollIntoView({ behavior:"smooth", block:"start" });
-    }
+    document.querySelector(".booking-section").scrollIntoView({ behavior:"smooth", block:"start" });
   };
 
   window.resetBookingWizard = function() {
     currentStep = 1;
-    selectedCalendarDay = null;
-    selectedCalendarTime = null;
     publicSelectedDay = null;
     state.selectedDate = "";
     state.selectedTime = "";
     document.getElementById("event-date").value = "";
     document.getElementById("quick-time").replaceChildren(new Option("Elige un horario disponible", ""));
-    document.getElementById("wizard-selected-date").textContent = "Selecciona un día disponible";
-    document.getElementById("wizard-selected-time").textContent = "Selecciona ambos en el calendario";
-    document.getElementById("wizard-selected-date-summary").textContent = "Sin seleccionar";
-    document.getElementById("wizard-day-status").textContent = "Verde: disponible · Ámbar: horarios limitados · Gris: cerrado";
+    refreshSlots();
     document.getElementById("booking-error").textContent = "";
     updateProgress();
     renderAllCalendarGrids();
@@ -514,7 +511,6 @@
   }
 
   document.getElementById("wizard-back").addEventListener("click", () => goToWizardStep(currentStep - 1));
-  document.querySelectorAll(".addon-checkbox").forEach(input => input.addEventListener("change", updateProgress));
   document.getElementById("wizard-next").addEventListener("click", async event => {
     if (currentStep < 3) {
       advanceWizardStep();
@@ -522,9 +518,6 @@
     }
     if (!validateCurrentStep()) return;
     await window.submitBooking(event.currentTarget);
-  });
-  document.getElementById("summary-continue")?.addEventListener("click", () => {
-    if (state.selectedDate && state.selectedTime) goToWizardStep(3);
   });
   document.querySelectorAll("[data-step-jump]").forEach(button => button.addEventListener("click", () => {
     const target = Number(button.dataset.stepJump);
