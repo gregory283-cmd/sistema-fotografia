@@ -261,6 +261,7 @@ function calculateQuote() {
   state.total = Math.round((state.base + extraHoursCost + addonsCost) * (1 + state.seasonalFactor) - state.discount);
   const totalCop = Math.round(state.total * state.copPerUsd);
   const depositUsd = Math.round(state.total * 0.30);
+  const balanceUsd = state.total - depositUsd;
   const totalVes = state.total * state.vesPerUsd;
   document.getElementById("cash-exchange-rate").textContent = state.vesPerUsd
     ? `Tasa aplicada: 1 USD = Bs. ${formatVesAmount(state.vesPerUsd)}`
@@ -292,6 +293,18 @@ function calculateQuote() {
   document.getElementById("summary-addons-cost-cop").textContent = `COP ${formatCopAmount(addonsCost * state.copPerUsd)}`;
   document.getElementById("total-price").textContent = `$${state.total} USD`;
   document.getElementById("total-price-cop").textContent = `COP ${formatCopAmount(totalCop)}`;
+  document.getElementById("summary-deposit-usd").textContent = `$${depositUsd} USD`;
+  document.getElementById("summary-deposit-cop").textContent = `COP ${formatCopAmount(depositUsd * state.copPerUsd)}`;
+  document.getElementById("summary-deposit-ves").textContent = state.vesPerUsd
+    ? `Bs. ${formatVesAmount(depositUsd * state.vesPerUsd)}`
+    : "Bs. tasa pendiente";
+  document.getElementById("summary-balance-usd").textContent = `$${balanceUsd} USD`;
+  document.getElementById("summary-balance-cop").textContent = `COP ${formatCopAmount(balanceUsd * state.copPerUsd)}`;
+  document.getElementById("summary-balance-ves").textContent = state.vesPerUsd
+    ? `Bs. ${formatVesAmount(balanceUsd * state.vesPerUsd)}`
+    : "Bs. tasa pendiente";
+  document.getElementById("mobile-wizard-total").textContent = `$${state.total} USD`;
+  document.getElementById("mobile-wizard-deposit").textContent = `Abono $${depositUsd} USD`;
   const accumulatedTotal = document.getElementById("accumulated-total");
   if (accumulatedTotal) accumulatedTotal.textContent = `$${state.total} USD`;
   const accumulatedTotalCop = document.getElementById("accumulated-total-cop");
@@ -404,6 +417,14 @@ document.querySelectorAll(".service-card").forEach(card => {
     state.hourlyRate = Number(card.dataset.hourlyRate || 0);
     state.category = card.dataset.name;
     state.serviceId = card.dataset.service;
+    state.selectedDate = "";
+    state.selectedTime = "";
+    document.getElementById("event-date").value = "";
+    const quickTime = document.getElementById("quick-time");
+    quickTime.value = "";
+    document.getElementById("wizard-selected-date-summary").textContent = "Sin seleccionar";
+    document.getElementById("wizard-selected-time").textContent = "Elige un día disponible";
+    document.getElementById("summary-continue")?.setAttribute("disabled", "disabled");
     calculateQuote();
   });
 });
@@ -1126,6 +1147,11 @@ async function submitBooking(button) {
       date,
       timeSlot,
       location:state.location,
+      locationDetail: document.getElementById("session-location-detail")?.value.trim() || "",
+      peopleCount: document.getElementById("session-people")?.value ? Number(document.getElementById("session-people").value) : null,
+      wardrobeChanges: document.getElementById("session-wardrobe")?.value ? Number(document.getElementById("session-wardrobe").value) : null,
+      creativeNote: document.getElementById("session-creative-note")?.value.trim() || "",
+      policyAccepted: document.getElementById("booking-policy-accepted")?.checked === true,
       client,
       pricing:{serviceId:state.serviceId,selectedHours:state.hours,addonIds}
     };

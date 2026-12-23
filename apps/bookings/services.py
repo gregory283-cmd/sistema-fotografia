@@ -9,7 +9,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from apps.accounts.models import Client, CodigoVerificacionWhatsApp, EmailVerification
-from apps.catalog.models import Service
+from apps.catalog.models import PortfolioSettings, Service
 
 from .constants import PUBLIC_TIME_SLOTS
 from .models import (
@@ -50,10 +50,11 @@ def pago_movil_ves_rate():
 
 
 def _block_conflicts(day, start, end):
+    buffer_minutes = get_booking_buffer_minutes()
     for block in AvailabilityBlock.objects.filter(date=day):
         block_start = 0 if block.all_day else _minutes_from_time(block.time_slot)
         block_end = 24 * 60 if block.all_day else block_start + block.duration_hours * 60
-        if start < block_end and block_start < end:
+        if start < block_end + buffer_minutes and block_start - buffer_minutes < end:
             return True
     return False
 
@@ -72,7 +73,13 @@ def _slot_start_datetime(day, time_slot):
     return timezone.make_aware(datetime.combine(day, slot_time))
 
 
-def _public_day(day, appointments, requested_hours, availability_blocks=()):
+def get_booking_buffer_minutes():
+    record = PortfolioSettings.objects.filter(pk=1).only("booking_buffer_minutes").first()
+    return record.booking_buffer_minutes if record else 0
+
+
+def _public_day(day, appointments, requested_hours, availability_blocks=(), buffer_minutes=0):
+    buffer_minutes = max(0, int(buffer_minutes))
     ranges = []
     for appointment in appointments:
         start = _minutes_from_time(appointment["time_slot"])
@@ -103,7 +110,11 @@ def _public_day(day, appointments, requested_hours, availability_blocks=()):
     for time_slot in PUBLIC_TIME_SLOTS:
         start = _minutes_from_time(time_slot)
         end = start + requested_hours * 60
-        conflicts = [item for item in ranges if start < item["end"] and item["start"] < end]
+        conflicts = [
+            item for item in ranges
+            if start < item["end"] + buffer_minutes
+            and item["start"] - buffer_minutes < end
+        ]
         status = "Disponible"
         if conflicts:
             status = "Bloqueado" if any(item["status"] == "Bloqueado" for item in conflicts) else (
@@ -163,7 +174,7 @@ def public_slots(day, requested_hours=2):
         is_demo=False,
     ).values("time_slot", "selected_hours", "status"))
     blocks = list(AvailabilityBlock.objects.filter(date=day).values("time_slot", "duration_hours", "all_day"))
-    slots = _public_day(day, rows, requested_hours, blocks)["slots"]
+    slots = _public_day(day, rows, requested_hours, blocks, get_booking_buffer_minutes())["slots"]
     minimum_start = timezone.now() + timedelta(hours=24)
     for slot in slots:
         if _slot_start_datetime(day, slot["timeSlot"]) < minimum_start:
@@ -195,10 +206,17 @@ def public_calendar(month, requested_hours=2):
 
     today = timezone.localdate()
     minimum_start = timezone.now() + timedelta(hours=24)
+    buffer_minutes = get_booking_buffer_minutes()
     days = []
     for offset in range(day_count):
         current = start + timedelta(days=offset)
-        day = _public_day(current, by_date.get(current, []), requested_hours, blocks_by_date.get(current, []))
+        day = _public_day(
+            current,
+            by_date.get(current, []),
+            requested_hours,
+            blocks_by_date.get(current, []),
+            buffer_minutes,
+        )
         if current < today:
             day["status"] = "Cerrado"
             day["availableCount"] = 0
@@ -237,6 +255,11 @@ def serialize_appointment(appointment):
         "timeSlot": appointment.time_slot,
         "selectedHours": appointment.selected_hours,
         "location": appointment.location,
+        "locationDetail": appointment.location_detail,
+        "peopleCount": appointment.people_count,
+        "wardrobeChanges": appointment.wardrobe_changes,
+        "creativeNote": appointment.creative_note,
+        "policyAccepted": appointment.policy_accepted,
         "addonIds": appointment.addon_ids,
         "status": appointment.status,
         "totalAmount": appointment.total_amount,
@@ -270,11 +293,12 @@ def create_appointment(
     ).select_for_update()
     candidate_start = _minutes_from_time(payload["timeSlot"])
     candidate_end = candidate_start + pricing["selectedHours"] * 60
+    buffer_minutes = get_booking_buffer_minutes()
     if _block_conflicts(requested_date, candidate_start, candidate_end):
         return None
     if any(
-        candidate_start < _minutes_from_time(item.time_slot) + item.selected_hours * 60
-        and _minutes_from_time(item.time_slot) < candidate_end
+        candidate_start < _minutes_from_time(item.time_slot) + item.selected_hours * 60 + buffer_minutes
+        and _minutes_from_time(item.time_slot) - buffer_minutes < candidate_end
         for item in active
     ):
         return None
@@ -367,6 +391,11 @@ def create_appointment(
                 time_slot=payload["timeSlot"],
                 selected_hours=pricing["selectedHours"],
                 location=payload.get("location", Appointment.Location.STUDIO),
+                location_detail=str(payload.get("locationDetail", "")).strip()[:240],
+                people_count=payload.get("peopleCount"),
+                wardrobe_changes=payload.get("wardrobeChanges"),
+                creative_note=str(payload.get("creativeNote", "")).strip()[:2000],
+                policy_accepted=payload.get("policyAccepted") is True,
                 addon_ids=[item["id"] for item in pricing["addons"]],
                 status=(
                     Appointment.Status.CONFIRMED

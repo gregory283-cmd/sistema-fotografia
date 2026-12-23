@@ -54,3 +54,17 @@
   .wizard-navigation { padding-inline: 8px; }
   .wizard-navigation .wizard-back { min-width: 82px; padding-inline: 9px; }
 }
+
+@media (max-width: 760px) {
+  .booking-page .summary-card { position:relative; top:auto; }
+  .booking-page .summary-continue { display:none; }
+  .wizard-navigation .mobile-wizard-total {
+    display:grid;
+    min-width:110px;
+    flex:1 1 110px;
+    gap:2px;
+    padding-left:2px;
+  }
+  .mobile-wizard-total span { color:var(--gold-light); font-weight:800; font-size:12px; font-variant-numeric:tabular-nums; }
+  .mobile-wizard-total small { color:var(--muted); font-size:9px; font-variant-numeric:tabular-nums; }
+}

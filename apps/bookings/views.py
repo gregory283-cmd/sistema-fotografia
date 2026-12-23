@@ -154,6 +154,18 @@ def submit_cash_booking(request):
         return api_error("Reserva con al menos 24 horas de anticipación.", 400)
     if reservation.get("location", "studio") not in {"studio", "exterior"}:
         return api_error("Selecciona una ubicación válida.", 400)
+    if reservation.get("policyAccepted") is not True:
+        return api_error("Debes aceptar la política de reserva y reagendamiento.", 400)
+    for count_key in ("peopleCount", "wardrobeChanges"):
+        count_value = reservation.get(count_key)
+        if count_value is not None:
+            try:
+                count_value = int(count_value)
+            except (TypeError, ValueError):
+                return api_error("Los detalles de personas y cambios deben ser números válidos.", 400)
+            if not 0 <= count_value <= 99:
+                return api_error("Los detalles de personas y cambios deben estar entre 0 y 99.", 400)
+            reservation[count_key] = count_value
     try:
         pricing = calculate_pricing(pricing_payload)
         appointment = create_cash_booking(
@@ -324,6 +336,8 @@ def submit_payment(request):
         return api_error("Selecciona una franja horaria disponible.", 400)
     if location not in {"studio", "exterior"}:
         return api_error("Selecciona una ubicación válida.", 400)
+    if reservation_data.get("policyAccepted") is not True:
+        return api_error("Debes aceptar la política de reserva y reagendamiento.", 400)
 
     reference = request.POST.get("reference", "").strip()
     amount_value = request.POST.get("amount", "").strip()
@@ -362,6 +376,11 @@ def submit_payment(request):
             "date": requested_date.isoformat(),
             "timeSlot": time_slot,
             "location": location,
+            "locationDetail": str(reservation_data.get("locationDetail", "")).strip()[:240],
+            "peopleCount": reservation_data.get("peopleCount"),
+            "wardrobeChanges": reservation_data.get("wardrobeChanges"),
+            "creativeNote": str(reservation_data.get("creativeNote", "")).strip()[:2000],
+            "policyAccepted": True,
             "client": {
                 "name": name,
                 "email": email,

@@ -10,6 +10,19 @@ def get_cop_per_usd():
     return settings_record.cop_per_usd if settings_record else DEFAULT_COP_PER_USD
 
 
+def get_booking_configuration():
+    record = PortfolioSettings.objects.filter(pk=1).only(
+        "booking_buffer_minutes",
+        "booking_wizard_layout",
+        "cop_per_usd",
+    ).first()
+    return {
+        "bufferMinutes": record.booking_buffer_minutes if record else 0,
+        "wizardLayout": record.booking_wizard_layout if record else "three",
+        "copPerUsd": record.cop_per_usd if record else DEFAULT_COP_PER_USD,
+    }
+
+
 def catalog_payload():
     active_services = list(Service.objects.filter(active=True))
     active_services.sort(key=lambda service: (service.id != "portrait", service.title))
@@ -25,7 +38,7 @@ def catalog_payload():
         "services": services,
         "addons": addons,
         "seasonMultiplier": settings.SEASON_MULTIPLIER,
-        "copPerUsd": get_cop_per_usd(),
+        **get_booking_configuration(),
     }
 
 
@@ -55,7 +68,7 @@ def calculate_pricing(payload):
     if not 1 <= settings.SEASON_MULTIPLIER <= 2:
         raise ValueError("La configuración de temporada no es válida.")
     total = round(subtotal * settings.SEASON_MULTIPLIER)
-    deposit = round(total * 0.30)
+    deposit = (total * 30 + 50) // 100
     return {
         "service": {"id": service.id, "title": service.title, "basePrice": service.base_price,
                     "baseHours": service.base_hours, "hourlyRate": service.hourly_rate},

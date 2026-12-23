@@ -1,5 +1,5 @@
 (() => {
-  const stepTitles = ["Concepto & estilo", "Duración & ubicación", "Adicionales premium", "Calendario", "Confirmación"];
+  const stepTitles = ["Elige tu sesión", "Fecha y horario", "Detalles y confirmación"];
   const timeSlots = ["09:00", "10:00", "11:00", "12:30", "14:00", "15:00", "16:30", "18:00"];
   const cache = new Map();
   const pendingMonths = new Map();
@@ -175,6 +175,33 @@
     return `${formatTime(start)} - ${formatTime(end)}`;
   }
 
+  function updateSummarySelection() {
+    const dateSummary = document.getElementById("wizard-selected-date-summary");
+    const timeSummary = document.getElementById("wizard-selected-time");
+    if (!state.selectedDate) {
+      dateSummary.textContent = "Sin seleccionar";
+      timeSummary.textContent = "Elige un día disponible";
+      return;
+    }
+    const dateLabel = parseDate(state.selectedDate).toLocaleDateString("es-ES", {
+      weekday:"short", day:"numeric", month:"short", year:"numeric",
+    });
+    if (!state.selectedTime) {
+      dateSummary.textContent = dateLabel;
+      timeSummary.textContent = "Falta elegir horario";
+      return;
+    }
+    dateSummary.textContent = `${dateLabel} · ${intervalLabel(state.selectedTime, addHours(state.selectedTime, state.hours))}`;
+  }
+
+  function updateSummaryContinue() {
+    const button = document.getElementById("summary-continue");
+    const help = document.getElementById("summary-continue-help");
+    const ready = Boolean(state.selectedDate && state.selectedTime);
+    if (button) button.disabled = !ready;
+    if (help) help.textContent = ready ? "Listo para continuar" : "Elige fecha y horario";
+  }
+
   function dayDataForSelected(date, data) {
     selectedCalendarDay = date;
     state.selectedDate = date;
@@ -184,6 +211,8 @@
     }
     document.getElementById("event-date").value = date;
     document.getElementById("wizard-selected-date-summary").textContent = new Date(`${date}T12:00:00`).toLocaleDateString("es-ES", { day:"numeric", month:"long", year:"numeric" });
+    updateSummarySelection();
+    updateSummaryContinue();
     const picked = parseDate(date);
     if (picked.getMonth() !== wizardMonth.getMonth() || picked.getFullYear() !== wizardMonth.getFullYear()) {
       wizardMonth = new Date(picked.getFullYear(), picked.getMonth(), 1);
@@ -201,8 +230,9 @@
     select.value = slot.timeSlot;
     document.getElementById("wizard-selected-time").textContent = intervalLabel(slot.timeSlot, slot.endTime || addHours(slot.timeSlot, state.hours));
     document.querySelectorAll("#wizard-time-slots .wizard-time-slot").forEach(button => button.classList.toggle("selected", button.dataset.time === slot.timeSlot));
+    updateSummarySelection();
     calculateQuote();
-    if (currentStep === 4 && window.matchMedia("(max-width: 760px)").matches) goToWizardStep(5);
+    updateSummaryContinue();
   }
 
   function addHours(value, hours) {
@@ -301,7 +331,13 @@
     select.value = result.slots.some(slot => slot.timeSlot === previous && slot.available) ? previous : "";
     selectedCalendarTime = select.value;
     state.selectedTime = select.value;
-    document.getElementById("wizard-selected-time").textContent = select.value ? intervalLabel(select.value, addHours(select.value, state.hours)) : "Sin horarios disponibles";
+    document.getElementById("wizard-selected-time").textContent = select.value
+      ? intervalLabel(select.value, addHours(select.value, state.hours))
+      : state.selectedDate
+        ? "Falta elegir horario"
+        : "Fecha y horario: Sin seleccionar";
+    updateSummarySelection();
+    updateSummaryContinue();
     document.querySelectorAll("#wizard-time-slots .wizard-time-slot").forEach(button => button.classList.toggle("selected", button.dataset.time === select.value));
     calculateQuote();
   };
@@ -381,8 +417,8 @@
     document.querySelectorAll(".wizard-panel").forEach(panel => panel.classList.toggle("active", Number(panel.dataset.wizardStep) === currentStep));
     const bookingSection = document.querySelector(".booking-section");
     if (bookingSection) bookingSection.dataset.currentStep = String(currentStep);
-    document.getElementById("wizard-progress-fill").style.width = `${currentStep * 20}%`;
-    document.getElementById("wizard-step-caption").textContent = `PASO ${currentStep} DE 5`;
+    document.getElementById("wizard-progress-fill").style.width = `${currentStep * (100 / 3)}%`;
+    document.getElementById("wizard-step-caption").textContent = `PASO ${currentStep} DE 3`;
     document.getElementById("wizard-step-title").textContent = stepTitles[currentStep - 1];
     document.querySelectorAll("[data-step-jump]").forEach(button => {
       const step = Number(button.dataset.stepJump);
@@ -393,17 +429,15 @@
     document.getElementById("wizard-back").disabled = currentStep === 1;
     const next = document.getElementById("wizard-next");
     const hasAddons = [...document.querySelectorAll(".addon-checkbox")].some(input => input.checked);
-    next.innerHTML = currentStep === 5
+    next.innerHTML = currentStep === 3
       ? 'Confirmar reserva <i data-lucide="arrow-right"></i>'
-      : currentStep === 3 && !hasAddons
-        ? 'Omitir <i data-lucide="arrow-right"></i>'
-        : 'Siguiente paso <i data-lucide="arrow-right"></i>';
+      : 'Continuar <i data-lucide="arrow-right"></i>';
     if (window.lucide) lucide.createIcons();
-    if (currentStep === 4) renderAllCalendarGrids();
+    if (currentStep === 2) renderAllCalendarGrids();
   }
 
   window.goToWizardStep = function(step) {
-    const target = Math.max(1, Math.min(5, step));
+    const target = Math.max(1, Math.min(3, step));
     if (target > currentStep + 1) return;
     currentStep = target;
     updateProgress();
@@ -435,11 +469,11 @@
   function validateCurrentStep() {
     const error = document.getElementById("booking-error");
     error.textContent = "";
-    if (currentStep === 4 && (!state.selectedDate || !state.selectedTime)) {
+    if (currentStep === 2 && (!state.selectedDate || !state.selectedTime)) {
       error.textContent = "Selecciona una fecha y una franja disponible para continuar.";
       return false;
     }
-    if (currentStep === 5) {
+    if (currentStep === 3) {
       const signedInClient = document.getElementById("authenticated-client-context");
       if (signedInClient) {
         const phone = signedInClient.dataset.phone || "";
@@ -462,7 +496,12 @@
       }
       if (!state.selectedDate || !state.selectedTime) {
         error.textContent = "Selecciona fecha y hora en el calendario para continuar.";
-        goToWizardStep(4);
+        goToWizardStep(2);
+        return false;
+      }
+      if (!document.getElementById("booking-policy-accepted")?.checked) {
+        error.textContent = "Acepta la política de reserva y reagendamiento para continuar.";
+        document.getElementById("booking-policy-accepted")?.focus();
         return false;
       }
     }
@@ -470,19 +509,22 @@
   }
 
   function advanceWizardStep() {
-    if (!validateCurrentStep() || currentStep === 5) return;
+    if (!validateCurrentStep() || currentStep === 3) return;
     goToWizardStep(currentStep + 1);
   }
 
   document.getElementById("wizard-back").addEventListener("click", () => goToWizardStep(currentStep - 1));
   document.querySelectorAll(".addon-checkbox").forEach(input => input.addEventListener("change", updateProgress));
   document.getElementById("wizard-next").addEventListener("click", async event => {
-    if (currentStep < 5) {
+    if (currentStep < 3) {
       advanceWizardStep();
       return;
     }
     if (!validateCurrentStep()) return;
     await window.submitBooking(event.currentTarget);
+  });
+  document.getElementById("summary-continue")?.addEventListener("click", () => {
+    if (state.selectedDate && state.selectedTime) goToWizardStep(3);
   });
   document.querySelectorAll("[data-step-jump]").forEach(button => button.addEventListener("click", () => {
     const target = Number(button.dataset.stepJump);

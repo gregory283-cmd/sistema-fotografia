@@ -63,10 +63,15 @@ class PortfolioMediaForm(forms.ModelForm):
 class PortfolioSettingsForm(forms.ModelForm):
     class Meta:
         model = PortfolioSettings
-        fields = ["season_mode", "cop_per_usd", "hero_media", "hero_media_index", "hero_video_sequence", "hero_image", "hero_video", "hero_alt"]
+        fields = [
+            "season_mode", "cop_per_usd", "booking_buffer_minutes", "booking_wizard_layout",
+            "hero_media", "hero_media_index", "hero_video_sequence", "hero_image", "hero_video", "hero_alt",
+        ]
         labels = {
             "season_mode": "Modo estacional",
             "cop_per_usd": "Pesos colombianos por dólar estadounidense",
+            "booking_buffer_minutes": "Margen entre sesiones",
+            "booking_wizard_layout": "Diseño del flujo de reservas",
             "hero_media": "Medio de Instagram",
             "hero_media_index": "Foto o video del carrusel",
             "hero_video_sequence": "Reproducir videos de Instagram en secuencia",

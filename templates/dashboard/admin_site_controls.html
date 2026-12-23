@@ -9,6 +9,11 @@
     <label for="id_settings-cop_per_usd">{{ portfolio_settings_form.cop_per_usd.label }}<span>1 USD =</span>{{ portfolio_settings_form.cop_per_usd }}<span>COP</span></label>
     {% for error in portfolio_settings_form.cop_per_usd.errors %}<p class="admin-form-error">{{ error }}</p>{% endfor %}
   </section>
+  <section class="admin-module-section">
+    <header class="admin-section-heading"><div><p class="admin-eyebrow">Agenda pública</p><h2>Reserva y margen</h2><p>Configura el flujo rápido y el tiempo de descanso o traslado entre sesiones.</p></div></header>
+    <label>{{ portfolio_settings_form.booking_buffer_minutes.label }}{{ portfolio_settings_form.booking_buffer_minutes }}</label>
+    <label>{{ portfolio_settings_form.booking_wizard_layout.label }}{{ portfolio_settings_form.booking_wizard_layout }}</label>
+  </section>
   <section class="admin-module-section admin-season-section">
     <header class="admin-section-heading"><div><p class="admin-eyebrow">Apariencia del sitio</p><h2>Temporadas</h2><p>Elige una ambientación para el sitio y el panel administrativo.</p></div></header>
     <label class="admin-season-auto"><input type="checkbox" data-season-auto {% if configured_season_mode == 'auto' %}checked{% endif %}><span><b>Activar automáticamente</b><small>Amor y Amistad del 1 al 14 de febrero, Halloween del 25 al 31 de octubre, Navidad en diciembre y Semana Santa antes del Domingo de Pascua.</small></span></label>

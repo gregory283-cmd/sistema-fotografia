@@ -53,6 +53,7 @@ def _close_response_resources(response):
     SEASON_MULTIPLIER=1.0,
     EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
     DEFAULT_FROM_EMAIL="reservas@example.com",
+    PAGO_MOVIL_DEMO=False,
 )
 class BookingApiTests(TestCase):
     def setUp(self):
@@ -102,6 +103,7 @@ class BookingApiTests(TestCase):
             "date": (timezone.localdate() + timedelta(days=4)).isoformat(),
             "timeSlot": "14:00",
             "location": "studio",
+            "policyAccepted": True,
             "client": {
                 "name": "Persona de prueba",
                 "email": "person@example.com",
@@ -2442,6 +2444,18 @@ class BookingApiTests(TestCase):
         conflict = self.submit_payment_proof(conflict_payload, "2222222")
         self.assertEqual(conflict.status_code, 409)
         self.assertEqual(Appointment.objects.count(), 1)
+
+    def test_continuous_overlapping_ranges_are_blocked(self):
+        payload = self.payload(timeSlot="09:00")
+        created = self.submit_payment_proof(payload, "5555555")
+        self.assertEqual(created.status_code, 201)
+        slots = public_slots(
+            date.fromisoformat(payload["date"]),
+            requested_hours=2,
+        )
+        blocked = {item["timeSlot"]: item["available"] for item in slots}
+        self.assertFalse(blocked["09:00"])
+        self.assertFalse(blocked["10:00"])
 
     def test_expired_lock_is_released(self):
         payload = self.payload()

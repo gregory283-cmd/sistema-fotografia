@@ -55,11 +55,21 @@ class PortfolioSettings(models.Model):
         EASTER = "easter", "Semana Santa"
         VALENTINES = "amor-amistad", "Amor y Amistad"
 
+    class BookingWizardLayout(models.TextChoices):
+        THREE_STEPS = "three", "Flujo rápido de 3 pasos"
+        FIVE_STEPS = "five", "Flujo detallado de 5 pasos"
+
     id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
     season_mode = models.CharField(max_length=16, choices=SeasonMode.choices, default=SeasonMode.AUTOMATIC)
     cop_per_usd = models.PositiveIntegerField(
         default=3500,
         validators=[MinValueValidator(1), MaxValueValidator(10000000)],
+    )
+    booking_buffer_minutes = models.PositiveSmallIntegerField(default=0)
+    booking_wizard_layout = models.CharField(
+        max_length=5,
+        choices=BookingWizardLayout.choices,
+        default=BookingWizardLayout.THREE_STEPS,
     )
     hero_image = models.ImageField(upload_to="website/", blank=True)
     hero_video = models.FileField(upload_to="website/", blank=True)
