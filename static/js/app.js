@@ -1205,7 +1205,7 @@ async function submitBooking(button) {
     errorMessage.textContent = error.message;
     if (error.message.includes("Ese horario ya no está disponible")) window.goToWizardStep(2);
   } finally {
-    if (!state.appointmentId && bookingSection.dataset.currentStep === "3") {
+    if (!state.appointmentId && bookingSection.dataset.currentStep === "4") {
       button.disabled = false;
       button.textContent = "Confirmar reserva →";
     }

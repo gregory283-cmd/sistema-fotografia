@@ -7,7 +7,10 @@
     <div class="booking-layout">
       <div class="booking-options">
         <nav class="booking-steps" aria-label="Progreso de reserva">
-          <button data-step-jump="1">1. Sesión</button><button data-step-jump="2" disabled>2. Fecha y hora</button><button data-step-jump="3" disabled>3. Confirmar</button>
+          <button type="button" data-step-jump="1"><span class="booking-step-number">01</span><span>Sesión</span></button>
+          <button type="button" data-step-jump="2" disabled><span class="booking-step-number">02</span><span>Fecha y hora</span></button>
+          <button type="button" data-step-jump="3" disabled><span class="booking-step-number">03</span><span>Adicionales</span></button>
+          <button type="button" data-step-jump="4" disabled><span class="booking-step-number">04</span><span>Confirmar</span></button>
         </nav>
         <section class="glass config-block wizard-panel active" data-wizard-step="1">
           <h1>Elige tu sesión</h1>
@@ -38,10 +41,16 @@
           </section>
           </div>
         </section>
-        <section class="glass config-block wizard-panel{% if client_account %} authenticated-client-panel{% endif %}" data-wizard-step="3">
-          {% if site_catalog.addons %}<h2>Adicionales opcionales</h2>
-          <div class="booking-extras">{% for addon in site_catalog.addons %}<label><input type="checkbox" class="addon-checkbox" data-addon="{{ addon.id }}" data-price="{{ addon.price }}" data-title="{{ addon.name }}"><b>{{ addon.name }}</b><strong><span>+${{ addon.price }} USD</span><small class="addon-cop-price" data-cop-amount="{{ addon.price }}">COP</small></strong></label>{% endfor %}</div>{% endif %}
-          <h2>Confirma tu sesión</h2>
+        <section class="glass config-block wizard-panel booking-extras-panel" data-wizard-step="3" aria-labelledby="booking-extras-title">
+          <header class="booking-step-heading"><p class="booking-step-kicker">EL TOQUE FINAL</p><h2 id="booking-extras-title">Adicionales para tu sesión</h2></header>
+          {% if site_catalog.addons %}
+            <div class="booking-extras">{% for addon in site_catalog.addons %}<label><input type="checkbox" class="addon-checkbox" data-addon="{{ addon.id }}" data-price="{{ addon.price }}" data-title="{{ addon.name }}"><b>{{ addon.name }}</b><strong><span>+${{ addon.price }} USD</span><small class="addon-cop-price" data-cop-amount="{{ addon.price }}">COP</small></strong></label>{% endfor %}</div>
+          {% else %}
+            <p class="booking-empty-extras">No hay adicionales disponibles para esta sesión.</p>
+          {% endif %}
+        </section>
+        <section class="glass config-block wizard-panel{% if client_account %} authenticated-client-panel{% endif %}" data-wizard-step="4" aria-labelledby="booking-confirmation-title">
+          <header class="booking-step-heading"><p class="booking-step-kicker">ÚLTIMO PASO</p><h2 id="booking-confirmation-title">Confirma tu sesión</h2></header>
           {% if client_account %}
             <div id="authenticated-client-context" data-name="{{ client_account.name }}" data-email="{{ client_account.email }}" data-phone="{{ client_account.phone }}" data-phone-required="{% if client_account.phone %}false{% else %}true{% endif %}" data-email-consent="{% if client_account.email_notifications_consented_at %}true{% else %}false{% endif %}" data-whatsapp-consent="{% if client_account.whatsapp_notifications_consented_at %}true{% else %}false{% endif %}" hidden></div>
             {% if client_account.phone %}<div class="authenticated-client-contact"><span class="authenticated-client-avatar">{% if client_account.google_picture_url %}<img src="{{ client_account.google_picture_url }}" alt="" referrerpolicy="no-referrer">{% else %}<i data-lucide="circle-user-round" aria-hidden="true"></i>{% endif %}</span><div class="authenticated-client-details"><span>Reserva para</span><strong>{{ client_account.name }}</strong><div class="authenticated-client-contact-methods"><a href="mailto:{{ client_account.email }}"><i data-lucide="mail" aria-hidden="true"></i><span>{{ client_account.email }}</span></a><a href="tel:{{ client_account.phone }}"><i data-lucide="phone" aria-hidden="true"></i><span>{{ client_account.phone }}</span></a></div></div><span class="authenticated-client-badge"><i data-lucide="badge-check" aria-hidden="true"></i> Perfil listo</span></div>{% else %}<p class="calendar-day-message">Completa tu número de WhatsApp en <a href="{% url 'client_account' %}">Mi cuenta</a> para continuar con una reserva.</p>{% endif %}

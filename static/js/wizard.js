@@ -433,9 +433,9 @@
       button.classList.toggle("complete", step < currentStep);
       button.disabled = step > currentStep;
     });
-    document.getElementById("wizard-back").textContent = currentStep === 3 ? "← Volver a fecha y hora" : "← Volver a servicios";
+    document.getElementById("wizard-back").textContent = currentStep === 4 ? "← Volver a adicionales" : currentStep === 3 ? "← Volver a fecha y hora" : "← Volver a servicios";
     const next = document.getElementById("wizard-next");
-    next.textContent = currentStep === 3 ? "Confirmar reserva →" : "Continuar →";
+    next.textContent = currentStep === 4 ? "Confirmar reserva →" : "Continuar →";
     if (currentStep === 2) {
       refreshSlots();
       renderAllCalendarGrids();
@@ -443,7 +443,7 @@
   }
 
   window.goToWizardStep = function(step) {
-    const target = Math.max(1, Math.min(3, step));
+    const target = Math.max(1, Math.min(4, step));
     if (target > currentStep + 1) return;
     currentStep = target;
     updateProgress();
@@ -470,7 +470,7 @@
       error.textContent = "Selecciona una fecha y una franja disponible para continuar.";
       return false;
     }
-    if (currentStep === 3) {
+    if (currentStep === 4) {
       const signedInClient = document.getElementById("authenticated-client-context");
       if (signedInClient) {
         const phone = signedInClient.dataset.phone || "";
@@ -506,13 +506,13 @@
   }
 
   function advanceWizardStep() {
-    if (!validateCurrentStep() || currentStep === 3) return;
+    if (!validateCurrentStep() || currentStep === 4) return;
     goToWizardStep(currentStep + 1);
   }
 
   document.getElementById("wizard-back").addEventListener("click", () => goToWizardStep(currentStep - 1));
   document.getElementById("wizard-next").addEventListener("click", async event => {
-    if (currentStep < 3) {
+    if (currentStep < 4) {
       advanceWizardStep();
       return;
     }
