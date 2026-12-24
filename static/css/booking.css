@@ -344,6 +344,7 @@ html[data-theme="light"] .booking-page #client-view { --on-accent: var(--text); 
   #booking .booking-steps { gap: 4px; }
   #booking .booking-steps button { font-size: 9px; }
   #booking .booking-step-number { flex-basis: 21px; width: 21px; height: 21px; }
+}
 body.booking-page #booking .booking-steps {
   display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr));
   width: 100%; min-width: 0;
