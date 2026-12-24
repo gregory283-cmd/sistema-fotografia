@@ -247,3 +247,36 @@ html[data-theme="light"] .booking-page #client-view { --on-accent: var(--text); 
   #booking .booking-contact-email { grid-column: auto; }
   #booking .booking-detail-grid { grid-template-columns: minmax(0, 1fr); }
 }
+#booking .agenda-controls, #booking .agenda-body, #booking .booking-summary {
+  border-color: color-mix(in srgb, var(--accent) 22%, var(--rule));
+  box-shadow: 0 16px 38px #00000024;
+  backdrop-filter: blur(16px);
+}
+#booking .agenda-controls { background: color-mix(in srgb, var(--panel) 94%, var(--accent)); }
+#booking .agenda-body { background: color-mix(in srgb, var(--bg) 94%, #16231c); }
+#booking .agenda-slots {
+  align-self: stretch; padding: 16px; border: 1px solid var(--rule); border-radius: 6px;
+  background: color-mix(in srgb, var(--panel) 94%, var(--text));
+}
+#booking .calendar-date.available:not(.selected) {
+  border-color: color-mix(in srgb, var(--available) 28%, var(--rule));
+  background: color-mix(in srgb, var(--available) 8%, var(--panel));
+}
+#booking .calendar-date.limited:not(.selected) {
+  border-color: color-mix(in srgb, var(--limited) 32%, var(--rule));
+  background: color-mix(in srgb, var(--limited) 9%, var(--panel));
+}
+#booking .calendar-date.selected { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 28%, transparent); }
+#booking .calendar-date:not(:disabled):hover, #booking #wizard-time-slots button:not(:disabled):hover {
+  transform: translateY(-1px);
+}
+#booking .agenda-legend { flex-wrap: wrap; row-gap: 6px; }
+#booking .booking-summary { background: color-mix(in srgb, var(--panel) 96%, var(--accent)); }
+#booking .booking-summary-cover { border: 1px solid var(--rule); }
+#booking .booking-summary h2 { text-wrap: balance; }
+@media (max-width: 700px) {
+  #booking .agenda-slots { padding: 15px 0 0; border: 0; border-top: 1px solid var(--rule); border-radius: 0; background: transparent; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #booking .calendar-date, #booking #wizard-time-slots button { transition: transform .16s ease, background-color .16s ease, border-color .16s ease; }
+}
