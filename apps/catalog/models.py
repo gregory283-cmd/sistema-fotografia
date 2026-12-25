@@ -5,6 +5,7 @@ from django.core.cache import cache
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
+from datetime import timedelta
 
 logger = logging.getLogger(__name__)
 
@@ -20,6 +21,18 @@ class BCVRate(models.Model):
     class Meta:
         ordering = ["-value_date", "-updated_at"]
         constraints = [models.CheckConstraint(condition=models.Q(rate__gt=0), name="catalog_bcv_positive")]
+
+    @classmethod
+    def get_latest_record(cls):
+        from apps.bookings.models import BCVExchangeRate
+
+        catalog = cls.objects.order_by("-value_date", "-updated_at").first()
+        legacy = BCVExchangeRate.objects.order_by("-value_date", "-fetched_at").first()
+        if catalog and legacy:
+            catalog_key = (catalog.value_date, catalog.updated_at)
+            legacy_key = (legacy.value_date, legacy.fetched_at)
+            return catalog if catalog_key >= legacy_key else legacy
+        return catalog or legacy
 
     @classmethod
     def get_current_rate(cls):
@@ -39,9 +52,14 @@ class BCVRate(models.Model):
                         fetch_bcv_rate()
                     except ValueError:
                         logger.error("No hay tasa BCV del dia; se conserva el ultimo registro verificable.")
-            current = cls.objects.first()
+            current = cls.get_latest_record()
             if current:
-                cache.set(key, current, 12 * 60 * 60)
+                from apps.bookings.models import BCVExchangeRate
+
+                if isinstance(current, BCVExchangeRate) and current.value_date < timezone.localdate() - timedelta(days=10):
+                    current = None
+                else:
+                    cache.set(key, current, 12 * 60 * 60)
         return current.rate if current else None
 
     def save(self, *args, **kwargs):

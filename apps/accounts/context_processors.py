@@ -10,8 +10,8 @@ def admin_access(request):
 
         from apps.catalog.services import fetch_bcv_rate
 
-        rate_record = BCVRate.objects.first()
-        legacy_record = BCVExchangeRate.objects.first()
+        rate_record = BCVRate.objects.order_by("-value_date", "-updated_at").first()
+        legacy_record = BCVExchangeRate.objects.order_by("-value_date", "-fetched_at").first()
         if not rate_record and legacy_record:
             rate_record = BCVRate.objects.create(
                 rate=legacy_record.rate,
@@ -25,6 +25,13 @@ def admin_access(request):
                 legacy_record = BCVExchangeRate.objects.first()
             except Exception:
                 rate_record = None
-        context["admin_bcv_rate"] = rate_record or legacy_record
+        if rate_record and legacy_record:
+            if (legacy_record.value_date, legacy_record.fetched_at) > (rate_record.value_date, rate_record.updated_at):
+                context["admin_bcv_rate"] = legacy_record
+            else:
+                context["admin_bcv_rate"] = rate_record
+        else:
+            context["admin_bcv_rate"] = rate_record or legacy_record
+        context["admin_bcv_rate"] = BCVRate.get_latest_record() or context["admin_bcv_rate"]
         context["admin_pending_payments"] = Payment.objects.filter(status=Payment.Status.REVIEW, appointment__is_demo=False).count()
     return context

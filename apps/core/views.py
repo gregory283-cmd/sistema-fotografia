@@ -635,7 +635,7 @@ def _admin_module(request, module, template):
                 from apps.catalog.services import fetch_bcv_rate
 
                 fetch_bcv_rate()
-                context["summary_bcv_rate"] = BCVRate.objects.first() or BCVExchangeRate.objects.first()
+                context["summary_bcv_rate"] = BCVRate.get_latest_record()
             except Exception:
                 context["summary_bcv_rate"] = None
     elif module == "agenda":
@@ -798,8 +798,8 @@ def admin_settings(request):
         "admin_passkeys": AdminPasskey.objects.filter(user=request.user),
         "saved": request.GET.get("saved") == "1",
         "instagram_connected": InstagramAccessToken.objects.filter(pk=1).exists(),
-        "bcv_current_rate": BCVExchangeRate.objects.filter(value_date__lte=timezone.localdate()).first(),
-        "bcv_future_rate": BCVExchangeRate.objects.filter(value_date__gt=timezone.localdate()).order_by("value_date").first(),
+        "bcv_current_rate": BCVRate.get_latest_record(),
+        "bcv_future_rate": BCVExchangeRate.objects.filter(value_date__gt=timezone.localdate()).order_by("value_date").first() if BCVExchangeRate.objects.filter(value_date__gt=timezone.localdate()).exists() else None,
         "bcv_oldest_accepted_date": timezone.localdate() - timedelta(days=10),
     })
 

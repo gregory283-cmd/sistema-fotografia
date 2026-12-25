@@ -118,7 +118,7 @@ def kpis(request):
             from apps.catalog.services import fetch_bcv_rate
 
             fetch_bcv_rate()
-            rate = BCVRate.objects.first() or BCVExchangeRate.objects.first()
+            rate = BCVRate.get_latest_record()
         except Exception:
             rate = None
     return JsonResponse({
