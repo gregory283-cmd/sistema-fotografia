@@ -419,6 +419,7 @@ body.booking-page #booking .booking-steps {
   padding: 12px 16px; border: 1px solid var(--rule); border-radius: 8px;
   background: var(--panel); box-shadow: 0 12px 30px #00000014;
 }
+html[data-theme="light"] .booking-page #booking.booking-section .booking-steps { background: var(--panel); }
 #booking .booking-steps::before, #booking .booking-steps::after { display: none; }
 #booking .booking-steps button {
   position: relative; display: flex; align-items: center; gap: 8px; min-width: 0;
