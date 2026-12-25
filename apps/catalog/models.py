@@ -26,8 +26,12 @@ class BCVRate(models.Model):
     def get_latest_record(cls):
         from apps.bookings.models import BCVExchangeRate
 
-        catalog = cls.objects.order_by("-value_date", "-updated_at").first()
-        legacy = BCVExchangeRate.objects.order_by("-value_date", "-fetched_at").first()
+        catalog = cls.objects.filter(source__icontains="bcv.org.ve").order_by("-value_date", "-updated_at").first()
+        if not catalog:
+            catalog = cls.objects.filter(is_manual=True).order_by("-value_date", "-updated_at").first()
+        legacy = BCVExchangeRate.objects.filter(source__icontains="bcv.org.ve").order_by("-value_date", "-fetched_at").first()
+        if not legacy:
+            legacy = BCVExchangeRate.objects.filter(source__icontains="dolarapi").order_by("-value_date", "-fetched_at").first()
         if catalog and legacy:
             catalog_key = (catalog.value_date, catalog.updated_at)
             legacy_key = (legacy.value_date, legacy.fetched_at)

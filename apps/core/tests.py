@@ -229,11 +229,23 @@ class BCVRateSelectionTests(TestCase):
         self.assertEqual(response.json()["rate_date"], record.value_date.isoformat())
         self.assertEqual(response.json()["deposit_30_ves"], "62648.69")
 
+    def test_weekend_uses_latest_published_bcv_not_last_disabled_day(self):
+        from apps.catalog.models import BCVRate
+
+        saturday = date(2026, 12, 26)
+        monday = date(2026, 12, 28)
+        old = BCVExchangeRate.objects.create(value_date=date(2026, 12, 23), rate="948.9664", source="bcv.org.ve")
+        BCVRate.objects.create(rate="949.2226", value_date=monday, source="bcv.org.ve")
+        self.assertEqual(saturday.weekday(), 5)
+        self.assertEqual(BCVRate.get_latest_record().rate, Decimal("949.2226"))
+        self.assertEqual(str(pago_movil_ves_rate()), "949.2226")
+        self.assertEqual(Decimal(str(old.rate)), Decimal("948.9664"))
+
     def test_older_fallback_does_not_replace_latest_published_rate(self):
         from apps.catalog.models import BCVRate
         from apps.catalog.services import fetch_bcv_rate
 
-        current = BCVRate.objects.create(rate="949.2226", value_date=timezone.localdate() + timedelta(days=4))
+        current = BCVRate.objects.create(rate="949.2226", value_date=timezone.localdate() + timedelta(days=4), source="bcv.org.ve")
         older = BCVExchangeRate(value_date=timezone.localdate(), rate=Decimal("948.9664"), source="ve.dolarapi.com")
         with patch("apps.bookings.bcv.fetch_bcv_rate", return_value=older):
             self.assertEqual(fetch_bcv_rate().pk, current.pk)

@@ -143,6 +143,9 @@ def fetch_bcv_rate():
             raise BCVRateError("Tasa alternativa no valida.")
         if not today - timedelta(days=10) <= value_date <= today:
             raise BCVRateError("Fecha alternativa no valida.")
+        latest_official = BCVExchangeRate.objects.filter(source__icontains="bcv.org.ve").order_by("-value_date", "-fetched_at").first()
+        if latest_official and latest_official.value_date > value_date:
+            return latest_official
         record, _ = BCVExchangeRate.objects.get_or_create(
             value_date=value_date,
             defaults={"rate": rate.quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP), "source": "ve.dolarapi.com"},
