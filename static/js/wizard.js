@@ -25,9 +25,8 @@
         && JSON.stringify(selectedAddons) === JSON.stringify([...reservation.pricing.addonIds].sort())
         && (!hold.expiresAt || Date.parse(hold.expiresAt) > Date.now()) ? hold.summary : null;
       const response = heldSummary ? null : await fetch(window.apiUrl(`/api/v1/bookings/summary?${params}`), {cache: "no-store"});
-      const amounts = heldSummary || await response.json();
+      const amounts = heldSummary || await readJsonResponse(response, "consultar la tasa de cambio");
       if (version !== summaryVersion) return;
-      if (response && !response.ok) throw new Error(amounts.error || "Tasa no disponible");
       const ves = value => new Intl.NumberFormat("es-VE", {minimumFractionDigits: 2, maximumFractionDigits: 2}).format(Number(value));
       const displayedRate = new Intl.NumberFormat("es-VE", {minimumFractionDigits: 2, maximumFractionDigits: 4}).format(Number(amounts.bcv_rate));
       const label = `1 USD = ${displayedRate} Bs. VES`;
@@ -54,7 +53,17 @@
       }
       modalRate.textContent = label;
     } catch (error) {
-      if (version === summaryVersion) rateLabel.textContent = error.message;
+      if (version === summaryVersion) {
+        rateLabel.textContent = error instanceof TypeError ? "No se pudo conectar para consultar la tasa de cambio." : error.message || "No se pudo consultar la tasa de cambio.";
+        document.getElementById("booking-rate-freshness").textContent = "";
+        ["summary-total-ves", "summary-total-ves-payment", "summary-deposit-ves", "summary-balance-ves"].forEach(id => {
+          document.getElementById(id).textContent = "—";
+        });
+        ["modal-bcv-rate", "modal-deposit-ves", "modal-balance"].forEach(id => {
+          const element = document.getElementById(id);
+          if (element) element.textContent = "—";
+        });
+      }
     }
   }
 

@@ -404,6 +404,21 @@ html[data-theme="light"] .booking-page #client-view { --on-accent: var(--text); 
   #booking .booking-steps button { font-size: 9px; }
   #booking .booking-step-number { flex-basis: 21px; width: 21px; height: 21px; }
 }
+html[data-theme="light"] .booking-page #booking.booking-section :is(.agenda-controls, .agenda-body, .booking-summary) {
+  background: var(--panel); color: var(--text); border-color: var(--rule);
+}
+html[data-theme="light"] .booking-page #booking.booking-section :is(.agenda-slots, .booking-pay-today, .booking-pay-balance) {
+  background: color-mix(in srgb, var(--text) 3%, var(--panel)); border-color: var(--rule);
+}
+html[data-theme="light"] .booking-page #booking.booking-section :is(.booking-summary h3, .booking-pay-today > span, .booking-pay-balance > span, #wizard-back) { color: #765338; }
+html[data-theme="light"] .booking-page #booking.booking-section :is(.booking-total strong, .booking-pay-today strong) { color: #765338; }
+html[data-theme="light"] .booking-page #booking.booking-section :is(.booking-spec-list dt, .booking-payment-method, .booking-rate-detail p, .booking-pay-balance strong) { color: var(--text); }
+html[data-theme="light"] .booking-page #booking.booking-section :is(.agenda-duration-picker button, .agenda-location-picker button:not([aria-pressed="true"]), .wizard-calendar-toolbar button) { color: var(--text); }
+html[data-theme="light"] .booking-page #booking.booking-section .booking-summary-cover span { color: #fff; }
+html[data-theme="light"] .booking-page #booking-modal .modal { background: #f5f5ef; border-color: var(--line); color: var(--text); }
+html[data-theme="light"] .booking-page #booking-modal :is(.checkout-total > div, .payment-instructions, .file-upload-zone) { background: #ebece5; border-color: var(--line); color: var(--text); }
+html[data-theme="light"] .booking-page #booking-modal :is(.checkout-total span, .payment-instructions p, .payment-instructions dt, .payment-instructions dd, .payment-proof-form label, .file-upload-copy strong, .file-upload-copy small, .file-upload-action) { color: var(--text); }
+html[data-theme="light"] .booking-page #booking-modal .file-upload-icon { color: #765338; border-color: #a48a68; }
 body.booking-page #booking .booking-steps {
   display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr));
   width: 100%; min-width: 0;
