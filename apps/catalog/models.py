@@ -51,8 +51,10 @@ class BCVRate(models.Model):
         key = f"bcv:current:{timezone.localdate()}"
         current = cache.get(key)
         if current is not None:
-            latest = cls.objects.values_list("pk", "updated_at").first()
-            if latest != (current.pk, current.updated_at):
+            latest = cls.get_latest_record()
+            current_updated = getattr(current, "updated_at", None) or current.fetched_at
+            latest_updated = (getattr(latest, "updated_at", None) or latest.fetched_at) if latest else None
+            if latest != current or latest_updated != current_updated:
                 current = None
         if current is None:
             cls.clear_current_cache()
