@@ -12,7 +12,7 @@
     {% if saved %}<p class="admin-module-message" role="status">El portafolio se actualizó correctamente.</p>{% endif %}
 
     <section id="admin-category-section" class="admin-module-section admin-category-section">
-      <header class="admin-section-heading"><div><p class="admin-eyebrow">Biblioteca del portafolio</p><h2>Categorías</h2><p>Abre una categoría para revisar sus publicaciones o clasifica las que siguen sin asignar.</p></div></header>
+      <header class="admin-section-heading"><div><p class="admin-eyebrow">Biblioteca del portafolio</p><h2>Categorías</h2><p>Abre una categoría para revisar sus publicaciones o clasifica las que siguen sin asignar.</p></div><span class="workspace-section-count">{{ posts_page.paginator.count }} publicaciones</span></header>
       <nav class="admin-portfolio-category-nav" aria-label="Filtrar publicaciones por categoría">
         <a class="{% if category_filter == 'unassigned' %}active{% endif %}" href="?category_id=unassigned#portfolio-admin-posts"><span>Sin asignar</span><b>{{ unassigned_count }}</b></a>
         <a class="{% if category_filter == 'all' %}active{% endif %}" href="?category_id=all#portfolio-admin-posts"><span>Todas</span><b>{{ posts_page.paginator.count }}</b></a>
@@ -20,7 +20,7 @@
       </nav>
     </section>
 
-    <section id="portfolio-admin-posts" class="admin-module-section admin-portfolio-module">
+    <section id="portfolio-admin-posts" class="admin-module-section admin-portfolio-module workspace-portfolio-module">
       <header class="admin-section-heading"><div><p class="admin-eyebrow">{% if selected_category %}{{ selected_category.name }}{% elif category_filter == 'unassigned' %}Pendientes de organizar{% else %}Feed sincronizado{% endif %}</p><h2>Publicaciones de Instagram</h2><p>{% if instagram_connected %}Cuenta de Instagram conectada{% else %}Conecta Instagram para actualizar el portafolio{% endif %}</p></div><span class="admin-post-count">{{ admin_instagram_posts|length }} de {{ posts_page.paginator.count }} · página {{ posts_page.number }} de {{ posts_page.paginator.num_pages }}</span></header>
       {% if sync_count %}<p class="admin-module-message" role="status">Sincronización completada: {{ sync_count }} publicaciones actualizadas.</p>{% endif %}
       {% if sync_error %}<p class="admin-form-error" role="alert">No se pudo sincronizar Instagram. Revisa los registros del servidor.</p>{% endif %}

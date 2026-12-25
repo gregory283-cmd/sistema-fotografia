@@ -13,7 +13,6 @@ from django.db.models import Q
 from django.template.loader import render_to_string
 from django.utils import timezone
 
-from apps.catalog.services import get_cop_per_usd
 
 from .models import Appointment, NotificationDelivery
 
@@ -58,10 +57,9 @@ def _snapshot(appointment, event_type, extra):
         "location": appointment.get_location_display(),
         "status": appointment.get_status_display(),
         "totalAmount": appointment.total_amount,
-        "depositAmount": appointment.deposit_amount,
-        "balanceDue": appointment.balance_due,
+        "depositAmount": float(appointment.deposit_usd) if appointment.deposit_usd is not None else appointment.deposit_amount,
+        "balanceDue": float(appointment.balance_due_usd) if appointment.balance_due_usd is not None else appointment.balance_due,
         "cashDueAtSession": appointment.cash_due_at_session,
-        "copPerUsd": get_cop_per_usd(),
         **extra,
     }
 
@@ -231,9 +229,6 @@ def _message(delivery):
         f"Ubicación: {payload['location']}",
         f"Total pendiente: {payload['balanceDue']} USD" if payload.get("cashDueAtSession") else f"Saldo pendiente: {payload['balanceDue']} USD",
     ]
-    if payload.get("cashDueAtSession"):
-        cop_amount = round(payload["balanceDue"] * payload.get("copPerUsd", 3500))
-        lines.append(f"Equivalente referencial: COP {format(cop_amount, ',').replace(',', '.')}")
     if event_type in {"gallery_ready", "gallery_expiring"} and payload.get("galleryUrl"):
         lines.extend(["", f"Accede a tu galería: {payload['galleryUrl']}"])
     return label, "\n".join(line for line in lines if line is not None)
@@ -261,6 +256,27 @@ def _send_email(delivery):
 
 
 def _send_whatsapp(delivery):
+    if getattr(settings, "WHATSAPP_DELIVERY_MODE", "link") != "cloud":
+        from apps.accounts.services.whatsapp_service import WhatsAppMessageBuilder, send_free_whatsapp_notification
+
+        appointment = delivery.appointment
+        if delivery.event_type == "payment_approved":
+            text = WhatsAppMessageBuilder.confirmation(appointment)
+        elif delivery.event_type == "reminder_24h":
+            text = WhatsAppMessageBuilder.reminder(appointment)
+        elif delivery.event_type == "gallery_ready":
+            text = WhatsAppMessageBuilder.gallery_ready(
+                delivery.payload["clientName"], delivery.payload.get("galleryUrl", ""), delivery.payload.get("pin"),
+            )
+        else:
+            title, body = _message(delivery)
+            text = f"{title}\n{body}"
+        result = send_free_whatsapp_notification(delivery.recipient, text, delivery.idempotency_key)
+        if not result["sent"]:
+            delivery.payload["whatsappUrl"] = result["url"]
+            delivery.save(update_fields=["payload"])
+            raise PermanentDeliveryError("Enlace WhatsApp listo; requiere envio manual.")
+        return
     token = settings.WHATSAPP_ACCESS_TOKEN
     phone_number_id = settings.WHATSAPP_PHONE_NUMBER_ID
     template_name = settings.WHATSAPP_TEMPLATE_NAME

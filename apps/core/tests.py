@@ -3,6 +3,7 @@ import re
 import sqlite3
 import tempfile
 from datetime import date, timedelta
+from decimal import Decimal
 from io import BytesIO, StringIO
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -16,8 +17,8 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.files.storage import FileSystemStorage
 from django.core.cache import cache
 from django.core import mail
-from django.db import connection
-from django.test import Client as HttpClient, TestCase, override_settings
+from django.db import DatabaseError, connection
+from django.test import Client as HttpClient, SimpleTestCase, TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
@@ -26,9 +27,10 @@ from PIL import Image
 
 from apps.accounts.models import AdminPasskey, Client, CodigoVerificacionWhatsApp, EmailVerification, RateLimitBucket, StaffAccount
 from apps.accounts.services.whatsapp_service import enviar_otp_whatsapp
-from apps.bookings.models import Appointment, AppointmentAuditLog, AvailabilityBlock, NotificationDelivery, Payment, SlotLock
+from apps.bookings.bcv import BCVRateError, parse_bcv_rate, sync_bcv_rate
+from apps.bookings.models import Appointment, AppointmentAuditLog, AvailabilityBlock, BCVExchangeRate, NotificationDelivery, Payment, SlotLock
 from apps.bookings.notifications import enqueue_notification, process_due_notifications, schedule_appointment_reminders
-from apps.bookings.services import public_slots
+from apps.bookings.services import pago_movil_ves_rate, public_slots
 from apps.catalog.instagram import sync_instagram_media
 from apps.catalog.forms import PortfolioSettingsForm
 from apps.catalog.models import (
@@ -47,6 +49,225 @@ from apps.galleries.storage import PrivateGalleryStorage
 def _close_response_resources(response):
     for close_resource in getattr(response, "_resource_closers", ()):
         close_resource()
+
+
+class BCVRateParserTests(SimpleTestCase):
+    def test_usd_strong_takes_priority_over_field_content_container(self):
+        rate, value_date = parse_bcv_rate(
+            '<div id="dolar"><div class="field-content"><div><span>USD</span></div>'
+            '<div><strong class="strong-tb">949,22260000</strong></div></div></div>'
+            '<span property="dc:date" content="2026-12-28T00:00:00-04:00"></span>'
+        )
+        self.assertEqual(rate, Decimal("949.2226"))
+        self.assertEqual(value_date, date(2026, 12, 28))
+
+    @override_settings(BCV_USE_SYSTEM_CA=True)
+    @patch("apps.bookings.bcv.requests.Session")
+    @patch("apps.bookings.bcv.requests.get")
+    def test_tls_failure_retries_with_verified_system_store(self, get_request, session_factory):
+        import requests
+        from apps.bookings.bcv import _official_response
+
+        get_request.side_effect = requests.exceptions.SSLError("missing intermediate")
+        response = _official_response()
+        session = session_factory.return_value.__enter__.return_value
+        self.assertEqual(response, session.get.return_value)
+        self.assertTrue(session.get.call_args.kwargs["verify"])
+        session.mount.assert_called_once()
+
+    def test_reference_bcv_rate_keeps_published_value_date(self):
+        rate, value_date = parse_bcv_rate(
+            '<span property="dc:date" content="2026-12-28T00:00:00-04:00"></span>'
+            '<div id="dolar"><strong>949,22260000</strong></div>'
+        )
+        self.assertEqual(rate, Decimal("949.2226"))
+        self.assertEqual(value_date, date(2026, 12, 28))
+
+    def test_decimal_booking_split_preserves_total(self):
+        from apps.catalog.services import get_booking_amounts
+
+        amounts = get_booking_amounts("221", "123.4567")
+        self.assertEqual(str(amounts["deposit_usd"]), "66.30")
+        self.assertEqual(amounts["deposit_usd"] + amounts["balance_usd"], amounts["total_usd"])
+        self.assertEqual(amounts["deposit_ves"] + amounts["balance_ves"], amounts["total_ves"])
+        for invalid in ["NaN", "Infinity", "-1", "0"]:
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                get_booking_amounts(invalid, "123.4567")
+
+    def test_whatsapp_link_encodes_newlines_and_unicode(self):
+        from urllib.parse import parse_qs, urlparse
+        from apps.accounts.services.whatsapp_service import WhatsAppMessageBuilder
+
+        text = "Reserva #12\nAbono 30% \U0001f4f8"
+        link = WhatsAppMessageBuilder.link("+58 412 1234567", text)
+        self.assertEqual(urlparse(link).path, "/584121234567")
+        self.assertEqual(parse_qs(urlparse(link).query)["text"], [text])
+
+    @override_settings(WHATSAPP_FREE_SERVICE_URL="", WHATSAPP_FREE_SERVICE_TOKEN="")
+    def test_free_whatsapp_fallback_is_not_reported_as_sent(self):
+        from apps.accounts.services.whatsapp_service import send_free_whatsapp_notification
+
+        result = send_free_whatsapp_notification("+584121234567", "Hola")
+        self.assertFalse(result["sent"])
+        self.assertEqual(result["mode"], "link")
+
+    def test_reads_usd_and_its_value_date(self):
+        rate, value_date = parse_bcv_rate(
+            '<div id="dolar"><div><img><span>USD</span><strong>1.234,56789123</strong>'
+            '</div></div><span property="dc:date" content="2026-12-28T00:00:00-04:00">fecha</span>'
+            '<span property="dc:date" content="2027-01-10T00:00:00-04:00">otra fecha</span>'
+        )
+        self.assertEqual(str(rate), "1234.5679")
+        self.assertEqual(value_date, date(2026, 12, 28))
+
+    def test_rejects_missing_or_invalid_values(self):
+        for html in ["", '<div id="dolar"><strong>0,0000</strong></div>',
+                     '<div id="dolar"><strong>123,45</strong></div><span property="dc:date" content="bad">']:
+            with self.subTest(html=html), self.assertRaises(BCVRateError):
+                parse_bcv_rate(html)
+
+    @patch("apps.bookings.bcv.requests.get")
+    def test_connection_failure_does_not_save_a_rate(self, request):
+        import requests
+
+        request.side_effect = requests.exceptions.SSLError("certificate failed")
+        with patch("apps.bookings.bcv.BCVExchangeRate.objects.update_or_create") as save:
+            with self.assertRaises(BCVRateError):
+                sync_bcv_rate()
+            save.assert_not_called()
+
+    @override_settings(CRON_SECRET_TOKEN="test-cron")
+    def test_sync_endpoint_requires_bearer_authentication(self):
+        with patch("apps.core.views.sync_bcv_rate") as sync:
+            self.assertEqual(self.client.post("/api/tasks/sync-bcv/").status_code, 403)
+            sync.assert_not_called()
+
+    @patch("apps.core.views.connection")
+    def test_readiness_reports_database_failure(self, database):
+        database.cursor.side_effect = DatabaseError("database unavailable")
+        with self.assertLogs("apps.core.views", level="ERROR"):
+            response = self.client.get("/api/v1/readiness")
+        self.assertEqual(response.status_code, 503)
+        self.assertFalse(response.json()["ok"])
+
+    @patch("apps.core.views.connection")
+    def test_readiness_checks_database(self, database):
+        response = self.client.get("/api/v1/readiness")
+        self.assertEqual(response.status_code, 200)
+        database.cursor.return_value.__enter__.return_value.execute.assert_called_once_with("SELECT 1")
+
+
+class BCVRateSelectionTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+
+    def test_manual_catalog_rate_is_cached_and_not_overwritten(self):
+        from apps.catalog.models import BCVRate
+        from apps.catalog.services import fetch_bcv_rate
+
+        record = BCVRate.objects.create(rate="123.4567", is_manual=True, source="manual")
+        with patch("apps.bookings.bcv.fetch_bcv_rate") as fetch:
+            self.assertEqual(fetch_bcv_rate().pk, record.pk)
+            fetch.assert_not_called()
+        self.assertEqual(BCVRate.get_current_rate(), Decimal(record.rate))
+        record.rate = Decimal("234.5678")
+        record.save()
+        self.assertEqual(BCVRate.get_current_rate(), Decimal("234.5678"))
+
+    @override_settings(BCV_AUTO_SYNC=True)
+    def test_missing_daily_rate_synchronizes_once_and_caches(self):
+        from apps.catalog.models import BCVRate
+
+        with patch("apps.catalog.services.fetch_bcv_rate", side_effect=lambda: BCVRate.objects.create(rate="949.2226")) as fetch:
+            self.assertEqual(BCVRate.get_current_rate(), Decimal("949.2226"))
+            self.assertEqual(BCVRate.get_current_rate(), Decimal("949.2226"))
+            fetch.assert_called_once_with()
+
+    @patch("apps.bookings.bcv.requests.get")
+    def test_bcv_failure_uses_public_official_api(self, request):
+        import requests
+        from apps.bookings.bcv import fetch_bcv_rate
+
+        response = MagicMock()
+        response.json.return_value = {"promedio": 123.4567, "fechaActualizacion": timezone.localdate().isoformat() + "T12:00:00-04:00"}
+        request.side_effect = [requests.exceptions.Timeout(), response]
+        record = fetch_bcv_rate()
+        self.assertEqual(record.rate, Decimal("123.4567"))
+        self.assertEqual(record.source, "ve.dolarapi.com")
+
+    @patch("apps.bookings.bcv.requests.get")
+    def test_bcv_total_failure_preserves_last_database_rate(self, request):
+        import requests
+        from apps.bookings.bcv import fetch_bcv_rate
+
+        previous = BCVExchangeRate.objects.create(value_date=timezone.localdate() - timedelta(days=2), rate="123.4567")
+        request.side_effect = requests.exceptions.Timeout()
+        self.assertEqual(fetch_bcv_rate().pk, previous.pk)
+
+    @override_settings(PAGO_MOVIL_DEMO=False, PAGO_MOVIL_VES_PER_USD="100")
+    def test_selects_latest_published_rate_even_with_future_value_date(self):
+        today = timezone.localdate()
+        BCVExchangeRate.objects.create(value_date=today - timedelta(days=1), rate="123.4567")
+        BCVExchangeRate.objects.create(value_date=today + timedelta(days=1), rate="234.5678")
+        self.assertEqual(str(pago_movil_ves_rate()), "234.5678")
+
+    @override_settings(PAGO_MOVIL_DEMO=False, PAGO_MOVIL_VES_PER_USD="100")
+    def test_uses_latest_published_rate_instead_of_configured_fallback(self):
+        BCVExchangeRate.objects.create(value_date=timezone.localdate() + timedelta(days=1), rate="234.5678")
+        self.assertEqual(str(pago_movil_ves_rate()), "234.5678")
+
+    def test_catalog_and_summary_use_monday_rate_before_monday(self):
+        from apps.catalog.models import BCVRate
+
+        value_date = timezone.localdate() + timedelta(days=4)
+        record = BCVRate.objects.create(rate="949.2226", value_date=value_date, source="bcv.org.ve")
+        self.assertEqual(BCVRate.get_current_rate(), Decimal("949.2226"))
+        response = self.client.get("/api/v1/bookings/summary", {"serviceId": "editorial", "selectedHours": 1})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["bcv_rate"], "949.2226")
+        self.assertEqual(response.json()["rate_date"], record.value_date.isoformat())
+        self.assertEqual(response.json()["deposit_30_ves"], "62648.69")
+
+    def test_older_fallback_does_not_replace_latest_published_rate(self):
+        from apps.catalog.models import BCVRate
+        from apps.catalog.services import fetch_bcv_rate
+
+        current = BCVRate.objects.create(rate="949.2226", value_date=timezone.localdate() + timedelta(days=4))
+        older = BCVExchangeRate(value_date=timezone.localdate(), rate=Decimal("948.9664"), source="ve.dolarapi.com")
+        with patch("apps.bookings.bcv.fetch_bcv_rate", return_value=older):
+            self.assertEqual(fetch_bcv_rate().pk, current.pk)
+        current.refresh_from_db()
+        self.assertEqual(current.rate, Decimal("949.2226"))
+
+    @override_settings(PAGO_MOVIL_DEMO=False, PAGO_MOVIL_VES_PER_USD="100")
+    def test_old_synchronized_rate_does_not_fall_back_silently(self):
+        BCVExchangeRate.objects.create(value_date=timezone.localdate() - timedelta(days=11), rate="123.4567")
+        self.assertIsNone(pago_movil_ves_rate())
+
+    @patch("apps.bookings.bcv.requests.get")
+    def test_synchronization_saves_and_updates_value_date(self, request):
+        value_date = timezone.localdate() + timedelta(days=1)
+        response = request.return_value
+        response.status_code = 200
+        response.content = b"valid"
+        response.text = (
+            '<div id="dolar"><strong>123,456789</strong></div>'
+            f'<span property="dc:date" content="{value_date.isoformat()}T00:00:00-04:00">fecha</span>'
+        )
+        sync_bcv_rate()
+        sync_bcv_rate()
+        self.assertEqual(BCVExchangeRate.objects.count(), 1)
+        self.assertEqual(str(BCVExchangeRate.objects.get().rate), "123.4568")
+
+    @override_settings(CRON_SECRET_TOKEN="test-cron")
+    @patch("apps.core.views.sync_bcv_rate")
+    def test_sync_endpoint_reports_success(self, sync):
+        sync.return_value = BCVExchangeRate(value_date=date(2026, 12, 28), rate="123.4567")
+        response = self.client.post("/api/tasks/sync-bcv/", HTTP_AUTHORIZATION="Bearer test-cron")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["value_date"], "2026-12-28")
+        sync.assert_called_once_with()
 
 
 @override_settings(
@@ -76,6 +297,35 @@ class BookingApiTests(TestCase):
         self.assertEqual(login.status_code, 200)
         self.admin_headers = {}
 
+    def test_admin_modules_share_latest_bcv_and_pending_payment_context(self):
+        from apps.catalog.models import BCVRate
+
+        BCVRate.objects.create(rate="949.2226", value_date=timezone.localdate() + timedelta(days=4))
+        response = self.client.get("/gestion/pagos/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["admin_bcv_rate"].rate, Decimal("949.2226"))
+        self.assertContains(response, 'class="workspace-rate-footer"')
+        self.assertContains(response, 'data-admin-module="payments"')
+
+    def test_admin_modules_render_workspace_and_remain_without_cop(self):
+        routes = {
+            "pagos": ("/gestion/pagos/", "admin-payments-module"),
+            "agenda": ("/gestion/agenda/", "master-calendar-panel"),
+            "albumes": ("/gestion/albumes/", "admin-albums-layout"),
+            "experiencia": ("/gestion/experiencia/", "experience-editor-form"),
+            "ajustes": ("/gestion/ajustes/", "admin-settings-form"),
+            "portafolio": ("/gestion/portafolio/", "admin-portfolio-editor"),
+            "presupuesto": ("/gestion/presupuesto/", "admin-pricing-form"),
+        }
+        for name, (route, marker) in routes.items():
+            with self.subTest(module=name):
+                response = self.client.get(route)
+                self.assertEqual(response.status_code, 200)
+                content = response.content.decode()
+                self.assertIn(marker, content)
+                self.assertIn('admin-workspace', content)
+                self.assertNotRegex(content, r"\bCOP\b")
+
     def test_admin_navigation_switch_is_only_shown_to_admins(self):
         admin_home = self.client.get("/")
         self.assertContains(admin_home, 'aria-label="Volver al panel administrativo"')
@@ -97,6 +347,231 @@ class BookingApiTests(TestCase):
         )
         self.client.force_login(client_user)
         self.assertNotContains(self.client.get("/"), 'aria-label="Volver al panel administrativo"')
+
+    def test_summary_dashboard_refresh_reports_latest_rate_and_pending_payments(self):
+        from apps.catalog.models import BCVRate
+
+        BCVRate.objects.create(rate="949.2226", value_date=timezone.localdate() + timedelta(days=4))
+        customer = Client.objects.create(name="Resumen", email="summary-dashboard@example.com")
+        appointment = Appointment.objects.create(client=customer, service=Service.objects.get(pk="portrait"),
+            date=timezone.localdate(), time_slot="09:00", selected_hours=1, status=Appointment.Status.EDITING,
+            total_amount=150, deposit_amount=45, balance_due=105)
+        payment = Payment.objects.create(appointment=appointment, amount=45, amount_usd="45.30", status=Payment.Status.REVIEW)
+        NotificationDelivery.objects.create(appointment=appointment, channel="email", event_type="booking_received",
+            idempotency_key="summary-sent", recipient=customer.email, status=NotificationDelivery.Status.SENT)
+        response = self.client.get("/gestion/resumen/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'class="admin-home"')
+        self.assertContains(response, 'href="/gestion/agenda/?new=1"')
+        self.assertContains(response, 'data-summary-badge="payments"')
+        self.assertContains(response, 'id="admin-income-sparkline"')
+        metrics = self.client.get("/api/v1/admin/kpis").json()
+        self.assertEqual(metrics["bcv"]["rate"], "949.2226")
+        self.assertEqual(metrics["operations"]["payments_to_review"], 1)
+        self.assertEqual(metrics["operations"]["notifications_sent"], 1)
+        payment.status = Payment.Status.SUCCEEDED
+        payment.save(update_fields=["status"])
+        refreshed = self.client.get("/api/v1/admin/kpis").json()
+        self.assertEqual(refreshed["operations"]["payments_to_review"], 0)
+        self.assertEqual(refreshed["monthlyIncome"], 45.30)
+
+    def test_summary_displays_operational_counts(self):
+        client_record = Client.objects.create(name="Cliente", email="operations@example.com")
+        appointment = Appointment.objects.create(
+            client=client_record, service=Service.objects.get(pk="portrait"), date=timezone.localdate(),
+            time_slot="09:00", selected_hours=1, status=Appointment.Status.EDITING,
+            total_amount=100, deposit_amount=30, balance_due=70,
+        )
+        Payment.objects.create(appointment=appointment, amount=30, status=Payment.Status.REVIEW)
+        NotificationDelivery.objects.create(
+            appointment=appointment, channel=NotificationDelivery.Channel.EMAIL, event_type="booking_received",
+            idempotency_key="operations-test", recipient="operations@example.com", status=NotificationDelivery.Status.FAILED,
+        )
+        response = self.client.get("/gestion/resumen/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["payments_to_review"], 1)
+        self.assertEqual(response.context["sessions_editing"], 1)
+        self.assertEqual(response.context["notifications_failed"], 1)
+        self.assertEqual(response.context["notifications_overdue"], 0)
+
+    def test_settings_shows_current_and_future_bcv_rates(self):
+        today = timezone.localdate()
+        BCVExchangeRate.objects.create(value_date=today, rate="123.4567")
+        BCVExchangeRate.objects.create(value_date=today + timedelta(days=1), rate="234.5678")
+        response = self.client.get("/gestion/ajustes/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Tasa de cambio BCV")
+        self.assertEqual(str(response.context["bcv_current_rate"].rate), "123.4567")
+        self.assertEqual(str(response.context["bcv_future_rate"].rate), "234.5678")
+
+    def test_payment_keeps_bcv_rate_after_later_update(self):
+        rate = BCVExchangeRate.objects.create(value_date=timezone.localdate(), rate="123.4567")
+        response = self.submit_payment_proof(self.payload(), "987654321")
+        self.assertEqual(response.status_code, 201)
+        payment = Payment.objects.get(pk=response.json()["paymentId"])
+        self.assertEqual(str(payment.ves_rate_applied), "123.4567")
+        self.assertEqual(payment.reference, "987654321")
+        appointment = payment.appointment
+        self.assertEqual(appointment.total_usd, appointment.deposit_usd + appointment.balance_due_usd)
+        self.assertEqual(appointment.bcv_rate, payment.ves_rate_applied)
+        self.assertEqual(appointment.receipt_image.name, payment.evidence.name)
+        rate.rate = "234.5678"
+        rate.save()
+        payment.refresh_from_db()
+        self.assertEqual(str(payment.ves_rate_applied), "123.4567")
+
+    def test_payment_uses_financial_half_up_rounding_for_ves(self):
+        BCVExchangeRate.objects.create(value_date=timezone.localdate(), rate="1.0010")
+        reservation = self.payload(pricing={"serviceId": "portrait", "selectedHours": 1, "addonIds": []})
+        response = self.submit_payment_proof(reservation, "987654321")
+        self.assertEqual(response.status_code, 201)
+        payment = Payment.objects.get(pk=response.json()["paymentId"])
+        self.assertEqual(payment.amount, 45)
+        self.assertEqual(str(payment.expected_amount_ves), "45.05")
+
+    def test_booking_summary_uses_catalog_price_and_decimal_rate(self):
+        from apps.catalog.models import BCVRate
+
+        cache.clear()
+        BCVRate.objects.create(rate="123.4567", source="manual", is_manual=True)
+        response = self.client.get("/api/v1/bookings/summary", {"serviceId": "portrait", "selectedHours": 1, "total_usd": "1"})
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["total_usd"], "150.00")
+        self.assertEqual(body["deposit_30_usd"], "45.00")
+        self.assertEqual(body["balance_70_usd"], "105.00")
+        self.assertEqual(body["bcv_rate"], "123.4567")
+        self.assertTrue(body["rate_is_manual"])
+
+    def test_existing_deposit_requires_owner_and_csrf(self):
+        self.client.logout()
+        response = self.client.post("/api/v1/payments/deposit", {"appointmentId": "invalid"})
+        self.assertEqual(response.status_code, 401)
+        secure_client = HttpClient(enforce_csrf_checks=True)
+        self.assertEqual(secure_client.post("/api/v1/payments/deposit", {}).status_code, 403)
+
+    def test_balance_payment_requires_finished_session_and_is_single_use(self):
+        client_record = Client.objects.create(name="Saldo", email="balance@example.com")
+        appointment = Appointment.objects.create(
+            client=client_record, service=Service.objects.get(pk="portrait"),
+            date=timezone.localdate() + timedelta(days=1), time_slot="09:00", selected_hours=1,
+            status=Appointment.Status.CONFIRMED, total_amount=150, deposit_amount=45, balance_due=105,
+            total_usd="150", deposit_usd="45", balance_due_usd="105", deposit_paid_at=timezone.now(),
+        )
+        endpoint = f"/api/v1/admin/bookings/{appointment.pk}/balance"
+        payload = {"paymentMethod": "cash", "sessionCompleted": True}
+        self.assertEqual(self.post_json(endpoint, {**payload, "paymentMethod": "pago_movil", "currency": "VES"}).status_code, 400)
+        self.assertEqual(self.post_json(endpoint, payload).status_code, 409)
+        appointment.date = timezone.localdate() - timedelta(days=1)
+        appointment.save(update_fields=["date"])
+        self.assertEqual(self.post_json(endpoint, payload).status_code, 200)
+        appointment.refresh_from_db()
+        self.assertEqual(appointment.status, Appointment.Status.COMPLETED)
+        payment = appointment.payments.get()
+        self.assertTrue(payment.verified)
+        self.assertEqual(payment.payment_type, Payment.Type.BALANCE)
+        self.assertEqual(self.post_json(endpoint, payload).status_code, 409)
+        metrics = self.client.get("/api/v1/admin/kpis").json()
+        self.assertEqual(metrics["activeAppointments"], 0)
+        self.assertEqual(metrics["conversion"], 100)
+
+    def test_fractional_deposit_is_preserved_in_portal_and_admin(self):
+        service = Service.objects.get(pk="portrait")
+        service.base_price = 151
+        service.save(update_fields=["base_price"])
+        reservation = self.payload(pricing={"serviceId": "portrait", "selectedHours": 1, "addonIds": []})
+        hold = self.post_json("/api/v1/bookings/hold", reservation).json()
+        response = self.submit_payment_proof(reservation, "6655443322", amount=hold["depositVes"], hold_token=hold["holdToken"])
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()["appointment"]["depositAmount"], 45.30)
+        self.assertEqual(response.json()["appointment"]["balanceDue"], 105.70)
+        self.assertEqual(response.json()["payment"]["amount"], 45.30)
+        items = self.client.get("/api/v1/admin/appointments").json()["items"]
+        self.assertEqual(items[0]["depositAmount"], 45.30)
+        self.assertEqual(items[0]["balanceDue"], 105.70)
+        self.assertEqual(items[0]["payments"][0]["amount"], 45.30)
+        review = self.post_json(f"/api/v1/admin/payments/{response.json()['paymentId']}/review", {"decision": "approve"})
+        self.assertEqual(review.status_code, 200)
+        self.assertEqual(self.client.get("/api/v1/admin/kpis").json()["monthlyIncome"], 45.30)
+
+    def test_legacy_currency_archive_preserves_rate_only_record(self):
+        from importlib import import_module
+        from types import SimpleNamespace
+
+        payment_model, audit_model = MagicMock(), MagicMock()
+        payment_model.objects.using.return_value.exclude.return_value.iterator.return_value = [
+            SimpleNamespace(pk="legacy-payment", appointment_id="legacy-appointment", amount_cop=None, cop_rate_applied=3500),
+        ]
+        migration_apps = MagicMock()
+        migration_apps.get_model.side_effect = [payment_model, audit_model]
+        editor = SimpleNamespace(connection=SimpleNamespace(alias="default"))
+        import_module("apps.bookings.migrations.0020_remove_cop_payment_fields").archive_legacy_amounts(migration_apps, editor)
+        payment_model.objects.using.return_value.exclude.assert_called_once_with(amount_cop__isnull=True, cop_rate_applied__isnull=True)
+        details = audit_model.objects.using.return_value.create.call_args.kwargs["details"]
+        self.assertEqual(details["legacyRate"], 3500)
+        self.assertIsNone(details["legacyAmount"])
+
+    def test_horizontal_booking_has_two_summary_columns_without_cop(self):
+        from bs4 import BeautifulSoup
+
+        response = self.client.get("/reservar/")
+        self.assertEqual(response.status_code, 200)
+        soup = BeautifulSoup(response.content, "html.parser")
+        columns = soup.select(".booking-summary-columns > section")
+        self.assertEqual(len(columns), 2)
+        self.assertIsNotNone(columns[1].select_one("#wizard-next"))
+        self.assertIsNotNone(columns[0].select_one("#summary-total-ves"))
+        self.assertNotRegex(soup.select_one("#booking").get_text(), r"\bCOP\b")
+
+    def test_horizontal_schedule_exposes_reference_times(self):
+        future = timezone.localdate() + timedelta(days=3)
+        response = self.client.get("/api/v1/calendar", {"month": future.strftime("%Y-%m"), "hours": 1, "schedule": "booking"})
+        self.assertEqual(response.status_code, 200)
+        day = next(item for item in response.json()["days"] if item["date"] == future.isoformat())
+        self.assertEqual([slot["timeSlot"] for slot in day["slots"]], ["09:00", "10:30", "12:00", "13:30", "15:00", "16:30", "18:00"])
+        slots = self.client.get("/api/v1/slots", {"date": future.isoformat(), "hours": 1, "schedule": "booking"}).json()["slots"]
+        self.assertEqual([slot["timeSlot"] for slot in slots], ["09:00", "10:30", "12:00", "13:30", "15:00", "16:30", "18:00"])
+
+    def test_prepayment_hold_excludes_other_sessions_and_expires(self):
+        from apps.bookings.models import BookingSlotHold
+
+        reservation = self.payload(pricing={"serviceId": "portrait", "selectedHours": 1, "addonIds": []})
+        first = self.post_json("/api/v1/bookings/hold", reservation)
+        self.assertEqual(first.status_code, 200)
+        repeated = self.post_json("/api/v1/bookings/hold", reservation)
+        self.assertEqual(repeated.json()["holdToken"], first.json()["holdToken"])
+        other = HttpClient()
+        self.assertEqual(other.post("/api/v1/bookings/hold", data=json.dumps(reservation), content_type="application/json").status_code, 409)
+        held_slot = next(slot for slot in public_slots(date.fromisoformat(reservation["date"]), 1) if slot["timeSlot"] == reservation["timeSlot"])
+        self.assertFalse(held_slot["available"])
+        hold = BookingSlotHold.objects.get()
+        self.assertLessEqual(hold.expires_at - timezone.now(), timedelta(minutes=15))
+        hold.expires_at = timezone.now() - timedelta(seconds=1)
+        hold.save(update_fields=["expires_at"])
+        self.assertEqual(other.post("/api/v1/bookings/hold", data=json.dumps(reservation), content_type="application/json").status_code, 200)
+
+    def test_hold_requires_exact_deposit_and_preserves_rate(self):
+        from apps.catalog.models import BCVRate
+        from apps.bookings.models import BookingSlotHold
+
+        rate = BCVRate.objects.create(rate="123.4567")
+        reservation = self.payload(pricing={"serviceId": "portrait", "selectedHours": 1, "addonIds": []})
+        hold = self.post_json("/api/v1/bookings/hold", reservation).json()
+        self.assertEqual(hold["summary"]["bcv_rate"], "123.4567")
+        self.assertEqual(hold["summary"]["deposit_30_usd"], "45.00")
+        rate.rate = Decimal("234.5678")
+        rate.save()
+        token = self.email_verification_token(reservation["client"]["email"])
+        short = self.submit_payment_proof(reservation, "987654321", amount="1.00", verification_token=token, hold_token=hold["holdToken"])
+        self.assertEqual(short.status_code, 409)
+        self.assertEqual(Appointment.objects.count(), 0)
+        self.assertEqual(BookingSlotHold.objects.count(), 1)
+        paid = self.submit_payment_proof(reservation, "987654321", amount=hold["depositVes"], verification_token=token, hold_token=hold["holdToken"])
+        self.assertEqual(paid.status_code, 201)
+        payment = Payment.objects.get()
+        self.assertEqual(payment.ves_rate_applied, Decimal("123.4567"))
+        self.assertEqual(payment.appointment.bcv_rate_applied, Decimal("123.4567"))
+        self.assertEqual(BookingSlotHold.objects.count(), 0)
 
     def payload(self, **overrides):
         values = {
@@ -138,13 +613,14 @@ class BookingApiTests(TestCase):
         return verified.json()["verificationToken"]
 
     def submit_payment_proof(
-        self, reservation, reference, amount="19.500,50", sender_phone="+584121234567", verification_token=None
+        self, reservation, reference, amount="19.500,50", sender_phone="+584121234567", verification_token=None, hold_token=None
     ):
         if verification_token is None:
             verification_token = self.email_verification_token(reservation["client"]["email"])
         return self.client.post("/api/v1/payments/submit", {
             "reservation": json.dumps(reservation),
             "verificationToken": verification_token,
+            "holdToken": hold_token or "",
             "reference": reference,
             "amount": amount,
             "senderPhone": sender_phone,
@@ -240,7 +716,8 @@ class BookingApiTests(TestCase):
         self.assertFalse(Payment.objects.filter(appointment=appointment).exists())
         self.assertTrue(SlotLock.objects.filter(appointment=appointment).exists())
         self.assertNotIn("copPerUsd", result)
-        self.assertEqual(result["totalCop"], appointment.total_amount * 3500)
+        self.assertNotIn("totalCop", result)
+        self.assertEqual(result["totalUsd"], str(appointment.total_amount))
         self.assertIsNotNone(EmailVerification.objects.get(email=reservation["client"]["email"]).consumed_at)
         client = Client.objects.get(email=reservation["client"]["email"])
         self.assertTrue(client.whatsapp_verificado)
@@ -300,7 +777,7 @@ class BookingApiTests(TestCase):
         self.assertEqual(components[0]["parameters"][0]["text"], "135790")
         self.assertEqual(components[1]["parameters"][0]["text"], "135790")
 
-    def test_cash_receipt_records_currency_and_exchange_snapshot(self):
+    def test_cash_receipt_records_usd_only(self):
         appointment = Appointment.objects.create(
             client=Client.objects.create(name="Pago efectivo", email="cash-receipt@example.com"),
             service=Service.objects.get(pk="portrait"),
@@ -321,15 +798,15 @@ class BookingApiTests(TestCase):
         )
         response = self.post_json(
             f"/api/v1/admin/payments/{payment.id}/cash-received",
-            {"currency": "COP"},
+            {"currency": "USD"},
         )
         self.assertEqual(response.status_code, 200)
         payment.refresh_from_db()
         self.assertEqual(payment.status, Payment.Status.CASH_PAID)
-        self.assertEqual(payment.received_currency, "COP")
-        self.assertEqual(payment.received_amount, 525000)
-        self.assertEqual(payment.cop_rate_applied, 3500)
-        self.assertEqual(payment.amount_cop, 525000)
+        self.assertEqual(payment.received_currency, "USD")
+        self.assertEqual(payment.received_amount, 150)
+        self.assertEqual(payment.amount_usd, 150)
+        self.assertTrue(payment.verified)
 
     def test_no_show_increments_strikes_and_blocks_after_repeat(self):
         client = Client.objects.create(name="Cliente ausente", email="no-show@example.com")
@@ -859,7 +1336,7 @@ class BookingApiTests(TestCase):
         self.assertEqual(self.client.get("/api/v1/admin/appointments").status_code, 403)
         self.assertEqual(HttpClient().get("/api/v1/client/session").status_code, 401)
         account_page = self.client.get("/mi-cuenta/")
-        self.assertContains(account_page, "Cuenta verificada")
+        self.assertContains(account_page, 'id="client-overview-section"')
         self.assertContains(account_page, client_record.email)
         self.assertContains(account_page, 'id="client-notification-preferences-form"')
         self.assertNotContains(account_page, 'id="client-login-email-form"')
@@ -1335,7 +1812,7 @@ class BookingApiTests(TestCase):
         portfolio = self.client.get("/gestion/portafolio/")
         pricing = self.client.get("/gestion/presupuesto/")
         self.assertContains(summary, "Resumen del estudio")
-        self.assertContains(payments, "Revisión de pagos")
+        self.assertContains(payments, "Revisión e historial de pagos")
         self.assertContains(agenda, "Calendario de sesiones")
         self.assertContains(albums, "Publicar en el espacio del cliente")
         self.assertContains(albums, "admin-albums.js")
@@ -1379,6 +1856,8 @@ class BookingApiTests(TestCase):
         response = self.client.post("/gestion/ajustes/", {
             "settings-season_mode": "christmas",
             "settings-cop_per_usd": "4200",
+            "settings-booking_buffer_minutes": "0",
+            "settings-booking_wizard_layout": "three",
             "settings-hero_media": "",
             "settings-hero_media_index": "0",
             "settings-hero_alt": "Retrato seleccionado del portafolio",
@@ -1408,6 +1887,8 @@ class BookingApiTests(TestCase):
     def test_admin_can_save_valentines_season(self):
         response = self.client.post("/gestion/ajustes/", {
             "settings-season_mode": "amor-amistad",
+            "settings-booking_buffer_minutes": "0",
+            "settings-booking_wizard_layout": "three",
             "settings-hero_media": "",
             "settings-hero_media_index": "0",
             "settings-hero_alt": "Retrato seleccionado del portafolio",
@@ -1465,6 +1946,8 @@ class BookingApiTests(TestCase):
         categories = list(PortfolioCategory.objects.order_by("sort_order", "name"))
         settings_data = {
             "settings-season_mode": "halloween",
+            "settings-booking_buffer_minutes": "0",
+            "settings-booking_wizard_layout": "three",
             "settings-hero_media": str(media.pk),
             "settings-hero_media_index": "0",
             "settings-hero_alt": "Boda seleccionada",
@@ -1708,6 +2191,8 @@ class BookingApiTests(TestCase):
             "categories-INITIAL_FORMS": str(len(categories)),
             "posts-TOTAL_FORMS": "0",
             "posts-INITIAL_FORMS": "0",
+            "settings-booking_buffer_minutes": "0",
+            "settings-booking_wizard_layout": "three",
             "settings-hero_media": "",
             "settings-hero_alt": "Retrato cargado",
         }
@@ -1760,6 +2245,8 @@ class BookingApiTests(TestCase):
         settings_record = PortfolioSettings.objects.create(hero_alt="Video de quince años")
         form = PortfolioSettingsForm(
             data={
+                "booking_buffer_minutes": "0",
+                "booking_wizard_layout": "three",
                 "hero_media": str(media.pk),
                 "hero_media_index": "1",
                 "hero_alt": "Video de quince años",
@@ -1819,7 +2306,7 @@ class BookingApiTests(TestCase):
             hero_alt="Video local",
         )
         form = PortfolioSettingsForm(
-            data={"hero_alt": "Video local"},
+            data={"hero_alt": "Video local", "booking_buffer_minutes": "0", "booking_wizard_layout": "three"},
             files={"hero_video": video},
             instance=settings_record,
         )
@@ -1893,7 +2380,7 @@ class BookingApiTests(TestCase):
 
         response = self.client.get("/reservar/")
 
-        self.assertContains(response, "Usaremos los datos de tu perfil.")
+        self.assertContains(response, "Perfil listo")
         self.assertContains(response, "Cliente autenticada")
         self.assertContains(response, client_record.email)
         self.assertContains(response, client_record.phone)
@@ -2250,6 +2737,67 @@ class BookingApiTests(TestCase):
         self.assertEqual(EmailVerification.objects.count(), 0)
         self.assertNotIn("code", response.json())
 
+    @override_settings(EMAIL_BACKEND="anymail.backends.resend.EmailBackend", ANYMAIL={"RESEND_API_KEY": ""})
+    def test_email_verification_fails_closed_without_resend_key(self):
+        response = self.post_json("/api/v1/email-verification/send", {
+            "email": "person@example.com", "phone": "+584121234567"
+        })
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(EmailVerification.objects.count(), 0)
+
+    @override_settings(
+        EMAIL_BACKEND="anymail.backends.resend.EmailBackend",
+        ANYMAIL={"RESEND_API_KEY": "test-api-key"},
+        DEFAULT_FROM_EMAIL="Estudio <reservas@example.com>",
+    )
+    @patch("requests.sessions.Session.request")
+    def test_email_verification_uses_resend_https_api(self, request):
+        request.return_value.status_code = 200
+        request.return_value.json.return_value = {"id": "test-message"}
+        response = self.post_json("/api/v1/email-verification/send", {
+            "email": "person@example.com", "phone": "+584121234567"
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(EmailVerification.objects.count(), 1)
+        self.assertEqual(request.call_args.kwargs["url"], "https://api.resend.com/emails")
+        sent = json.loads(request.call_args.kwargs["data"])
+        self.assertEqual(sent["to"], ["person@example.com"])
+        self.assertIn("html", sent)
+
+    @override_settings(
+        EMAIL_BACKEND="anymail.backends.resend.EmailBackend",
+        ANYMAIL={"RESEND_API_KEY": "test-api-key"},
+        DEFAULT_FROM_EMAIL="Estudio <reservas@example.com>",
+    )
+    @patch("requests.sessions.Session.request", side_effect=RuntimeError("provider unavailable"))
+    def test_email_verification_does_not_keep_code_when_provider_fails(self, request):
+        with self.assertLogs("apps.accounts.views", level="ERROR"):
+            response = self.post_json("/api/v1/email-verification/send", {
+                "email": "person@example.com", "phone": "+584121234567"
+            })
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(EmailVerification.objects.count(), 0)
+        self.assertNotIn("code", response.json())
+        request.assert_called_once()
+
+    def test_booking_form_keeps_policy_without_optional_production_fields(self):
+        response = self.client.get("/reservar/")
+        self.assertContains(response, 'id="booking-policy-accepted"')
+        self.assertContains(response, 'id="summary-deposit-usd"')
+        self.assertContains(response, 'id="summary-deposit-ves"')
+        self.assertContains(response, 'class="booking-summary-cover"')
+        self.assertContains(response, 'aria-label="Progreso de reserva"')
+        for field in ("session-location-detail", "session-people", "session-wardrobe", "session-creative-note"):
+            self.assertNotContains(response, f'id="{field}"')
+
+    def test_booking_summary_uses_studio_portrait_when_latest_media_is_video(self):
+        media = InstagramMedia.objects.create(
+            instagram_id="booking-cover-video", media_type="VIDEO", image_url="https://example.com/video.mp4",
+            published_at=timezone.now(),
+        )
+        response = self.client.get("/reservar/")
+        self.assertContains(response, 'src="/static/images/eusnolia.jpg" data-fallback-src="/static/images/eusnolia.jpg"')
+
     @override_settings(
         PAGO_MOVIL_ENABLED=True,
         PAGO_MOVIL_DEMO=False,
@@ -2383,7 +2931,7 @@ class BookingApiTests(TestCase):
 
         missing_mutation_token = csrf_client.patch(
             "/api/v1/admin/appointments/00000000-0000-0000-0000-000000000001/status",
-            data=json.dumps({"status": "CANCELADO"}),
+            data=json.dumps({"status": "CANCELLED"}),
             content_type="application/json",
         )
         self.assertEqual(missing_mutation_token.status_code, 403)
@@ -2523,7 +3071,7 @@ class BookingApiTests(TestCase):
         )
 
         filtered = self.client.get(
-            "/api/v1/admin/appointments?status=CONFIRMADO&search=ana-filter@example.com"
+            "/api/v1/admin/appointments?status=CONFIRMED&search=ana-filter@example.com"
         )
         self.assertEqual(filtered.status_code, 200)
         self.assertEqual(len(filtered.json()["items"]), 1)
@@ -2542,6 +3090,25 @@ class BookingApiTests(TestCase):
             "username": "photographer", "password": "photo-password"
         })
         self.assertEqual(response.status_code, 403)
+
+    def test_assisted_booking_modal_keeps_fields_in_columns_and_actions_outside_scroll(self):
+        from bs4 import BeautifulSoup
+
+        response = self.client.get("/gestion/agenda/")
+        self.assertEqual(response.status_code, 200)
+        soup = BeautifulSoup(response.content, "html.parser")
+        modal = soup.select_one("#assisted-booking-modal")
+        layout = modal.select_one(".assisted-booking-layout")
+        self.assertEqual(len(layout.find_all(recursive=False)), 3)
+        self.assertEqual({field.get("name") for field in layout.select(".assisted-client-section input")},
+                         {"name", "email", "phone", "emailConsent", "whatsappConsent"})
+        for field_id in ["assisted-service", "assisted-date", "assisted-time", "assisted-hours", "assisted-location", "assisted-addon-list"]:
+            self.assertIsNotNone(layout.select_one(f".assisted-session-section #{field_id}"))
+        self.assertIsNotNone(layout.select_one(".assisted-summary-section #assisted-total"))
+        self.assertIsNone(modal.select_one(".assisted-booking-actions").find_parent(class_="assisted-booking-layout"))
+        self.assertIsNotNone(modal.select_one(".assisted-booking-actions #submit-assisted-booking"))
+        self.assertIsNotNone(modal.select_one(".assisted-booking-actions #assisted-booking-error"))
+        self.assertIsNotNone(modal.select_one(".modal-heading #close-assisted-booking"))
 
     def test_admin_can_create_confirmed_assisted_appointment(self):
         appointment_date = (timezone.localdate() + timedelta(days=4)).isoformat()

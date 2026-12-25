@@ -1,10 +1,81 @@
 import logging
 import re
+from urllib.parse import quote
 
 import requests
 from django.conf import settings
 
 logger = logging.getLogger(__name__)
+
+
+class WhatsAppMessageBuilder:
+    @staticmethod
+    def link(phone, text):
+        digits = re.sub(r"\D", "", str(phone or ""))
+        if not re.fullmatch(r"[1-9][0-9]{6,14}", digits):
+            raise ValueError("Numero WhatsApp internacional no valido.")
+        return f"https://wa.me/{digits}?text={quote(text, safe='')}"
+
+    @staticmethod
+    def pre_reservation(appointment, payment):
+        return (
+            f"Hola Estudio Eusnolia! Acabo de registrar mi reserva para la sesion *{appointment.service.title}* con Nolia.\n\n"
+            f"Detalles de mi reserva #{appointment.pk}:\n"
+            f"\U0001f4c5 Fecha: {appointment.date:%d/%m/%Y}\n\u23f0 Hora: {appointment.time_slot}\n"
+            f"\U0001f4cd Lugar: {appointment.location_detail or appointment.get_location_display()}\n"
+            f"\U0001f4b0 Total: ${appointment.total_usd} USD ({appointment.deposit_ves + appointment.balance_due_ves} Bs.)\n"
+            f"\u2728 *Abono del 30% hoy*: ${appointment.deposit_usd} USD (*{appointment.deposit_ves} Bs.*)\n"
+            f"\U0001f4b5 Restante 70% el dia de la cita: ${appointment.balance_due_usd} USD\n"
+            f"Referencia: {payment.transaction_ref}\nBanco: {payment.sender_bank}\n"
+            "Adjunto la captura del comprobante para confirmacion."
+        )
+
+    @staticmethod
+    def confirmation(appointment):
+        return (
+            f"Hola {appointment.client.name}! \U0001f389 Tu abono del 30% ({appointment.deposit_ves} Bs.) "
+            f"ha sido verificado.\nTu sesion *{appointment.service.title}* esta *CONFIRMADA*:\n"
+            f"\U0001f4c5 Fecha: {appointment.date:%d/%m/%Y}\n\u23f0 Hora: {appointment.time_slot}\n"
+            f"\U0001f4cd Lugar: {appointment.location_detail or appointment.get_location_display()}\n"
+            f"Saldo el dia de la cita: ${appointment.balance_due_usd} USD ({appointment.balance_due_ves} Bs.).\n"
+            "Nos vemos pronto en Estudio Eusnolia! \U0001f4f8"
+        )
+
+    @staticmethod
+    def reminder(appointment):
+        return (
+            f"Hola {appointment.client.name}, te recordamos tu sesion de fotos manana "
+            f"{appointment.date:%d/%m/%Y} a las {appointment.time_slot}. Recuerda llegar 10 minutos antes. "
+            f"Saldo pendiente: ${appointment.balance_due_usd or appointment.balance_due} USD "
+            f"({appointment.balance_due_ves if appointment.balance_due_ves is not None else 'por actualizar'} Bs.)."
+        )
+
+    @staticmethod
+    def gallery_ready(client, gallery_url, pin=None):
+        return (
+            f"Hola {client}! Tus fotos ya estan listas en tu galeria privada. "
+            f"Accede aqui: {gallery_url}. " + (f"Pin: {pin}." if pin else "Inicia sesion con tu cuenta para verlas.")
+        )
+
+
+def send_free_whatsapp_notification(phone, text, idempotency_key=None):
+    link = WhatsAppMessageBuilder.link(phone, text)
+    url = getattr(settings, "WHATSAPP_FREE_SERVICE_URL", "").rstrip("/")
+    token = getattr(settings, "WHATSAPP_FREE_SERVICE_TOKEN", "")
+    if not url or not token:
+        return {"sent": False, "url": link, "mode": "link"}
+    try:
+        response = requests.post(
+            f"{url}/send-message", headers={"Authorization": f"Bearer {token}"},
+            json={"phone": re.sub(r"\D", "", phone), "text": text, "idempotencyKey": idempotency_key},
+            timeout=(3, 20), allow_redirects=False,
+        )
+        response.raise_for_status()
+        if response.status_code == 200 and response.json().get("sent") is True:
+            return {"sent": True, "url": link, "mode": "service"}
+    except (requests.RequestException, ValueError):
+        logger.warning("Microservicio WhatsApp no disponible; usar enlace manual.")
+    return {"sent": False, "url": link, "mode": "link"}
 
 
 def enviar_otp_whatsapp(telefono, codigo):

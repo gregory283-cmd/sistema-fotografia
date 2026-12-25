@@ -384,7 +384,7 @@
     const response = await fetch(api("/api/v1/admin/appointments"), { credentials: "same-origin" });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || "No se pudieron cargar las reservas.");
-    appointments = (result.items || []).filter(item => !["CANCELADO", "LIBERADO"].includes(item.status));
+    appointments = (result.items || []).filter(item => !["CANCELLED", "LIBERADO"].includes(item.status));
     document.getElementById("admin-albums-reservation-count").textContent = `${appointments.length} reservas disponibles`;
     renderOptions(keepId);
     message.textContent = appointments.length ? "" : "No hay reservas todavía; puedes usar Entrega manual.";

@@ -1,7 +1,7 @@
 name: Booking reminders
 on:
   schedule:
-    - cron: '7,37 * * * *'
+    - cron: '*/5 * * * *'
   workflow_dispatch:
 permissions: {}
 concurrency: booking-reminders

@@ -1,14 +1,21 @@
 {% extends 'dashboard/admin_base.html' %}
 {% block title %}Pagos{% endblock %}
-{% block page_heading %}Pagos en efectivo{% endblock %}
+{% block page_heading %}Control financiero{% endblock %}
 {% block module_content %}
+  <section class="workspace-stats" aria-label="Indicadores de pagos">
+    <article class="workspace-stat"><span><i data-lucide="trending-up"></i>Recaudado este mes</span><strong data-payment-stat="income">—</strong><small>Pagos aprobados en USD</small></article>
+    <article class="workspace-stat"><span><i data-lucide="clock-3"></i>Pendientes de revisión</span><strong data-payment-stat="pending">—</strong><small>Comprobantes por verificar</small></article>
+    <article class="workspace-stat"><span><i data-lucide="circle-check"></i>Pagos verificados</span><strong data-payment-stat="verified">—</strong><small>Registros aprobados</small></article>
+    <article class="workspace-stat"><span><i data-lucide="banknote"></i>Efectivo por cobrar</span><strong data-payment-stat="cash">—</strong><small>Importes pendientes en USD</small></article>
+  </section>
   <section class="admin-module-section admin-payments-module">
-    <header class="admin-section-heading"><div><p class="admin-eyebrow">Control financiero</p><h2>Revisión de pagos en efectivo</h2><p>Registra el efectivo recibido y consulta el monto acordado en USD y COP. La tasa se administra en <a href="{% url 'admin-settings' %}">Ajustes</a>.</p></div><button class="today-button" id="admin-payments-refresh" type="button"><i data-lucide="refresh-cw"></i> Actualizar</button></header>
+    <header class="admin-section-heading"><div><p class="admin-eyebrow">Efectivo y transferencias</p><h2>Revisión e historial de pagos</h2></div><button class="today-button" id="admin-payments-refresh" type="button"><i data-lucide="refresh-cw"></i>Actualizar</button></header>
+    <div class="workspace-toolbar"><label><i data-lucide="search" aria-hidden="true"></i><input id="admin-payments-search" type="search" placeholder="Buscar cliente, sesión, banco o referencia" aria-label="Buscar pagos"></label><button id="admin-payments-export" class="today-button" type="button" disabled><i data-lucide="download"></i>Exportar CSV</button></div>
     <p id="admin-payments-message" class="admin-module-message" role="status" aria-live="polite"></p>
     <div class="admin-payment-columns">
-      <section class="admin-payment-column"><header><h3>Pendientes de cobro</h3><span id="payment-count-review">0</span></header><div id="payment-list-review" class="admin-payment-list"></div></section>
-      <section class="admin-payment-column"><header><h3>Pagados</h3><span id="payment-count-approved">0</span></header><div id="payment-list-approved" class="admin-payment-list"></div></section>
-      <section class="admin-payment-column"><header><h3>Historial</h3><span id="payment-count-rejected">0</span></header><div id="payment-list-rejected" class="admin-payment-list"></div></section>
+      <section class="admin-payment-column"><header><h3>Pendientes de cobro / revisión</h3><span id="payment-count-review">0</span></header><div id="payment-list-review" class="admin-payment-list"></div></section>
+      <section class="admin-payment-column"><header><h3>Pagos verificados</h3><span id="payment-count-approved">0</span></header><div id="payment-list-approved" class="admin-payment-list"></div></section>
+      <section class="admin-payment-column"><header><h3>Historial reciente</h3><span id="payment-count-rejected">0</span></header><div id="payment-list-rejected" class="admin-payment-list"></div></section>
     </div>
   </section>
   <dialog class="admin-reject-dialog" id="admin-reject-dialog"><form method="dialog" id="admin-reject-form"><h2>Motivo del rechazo</h2><label for="admin-reject-note">La justificación se guardará en la reserva.</label><textarea id="admin-reject-note" maxlength="240" required></textarea><p id="admin-reject-error" class="admin-module-error" role="alert"></p><div><button class="today-button" value="cancel">Cancelar</button><button class="primary-button" id="admin-reject-confirm" value="confirm">Confirmar rechazo</button></div></form></dialog>

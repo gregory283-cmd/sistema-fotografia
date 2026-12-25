@@ -11,8 +11,7 @@ const state = {
   hourlyRate: 50,
   seasonalFactor: 0,
   discount: 0,
-  copPerUsd: 3500,
-  vesPerUsd: 0,
+  vesPerUsdRaw: "",
   location: "studio",
   selectedDate: "",
   selectedTime: "",
@@ -28,22 +27,26 @@ const state = {
 };
 
 const bookingSection = document.querySelector(".booking-section");
-state.copPerUsd = Number(bookingSection?.dataset.copPerUsd) || state.copPerUsd;
-
-function formatCopAmount(amount) {
-  return new Intl.NumberFormat("es-CO", { maximumFractionDigits: 0 }).format(Math.round(Number(amount) || 0));
+const bookingCover = document.querySelector(".booking-summary-cover img");
+if (bookingCover) {
+  const useFallbackCover = () => { bookingCover.src = bookingCover.dataset.fallbackSrc; };
+  bookingCover.addEventListener("error", useFallbackCover, {once:true});
+  if (bookingCover.complete && !bookingCover.naturalWidth) useFallbackCover();
 }
 
-function formatVesAmount(amount) {
-  return new Intl.NumberFormat("es-VE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-    .format(Number(amount) || 0);
+
+function formatVesDeposit(depositUsd, rate) {
+  if (!/^\d+(?:\.\d+)?$/.test(rate)) return "";
+  const [whole, fraction = ""] = rate.split(".");
+  const scale = 10n ** BigInt(fraction.length);
+  const usdCents = BigInt(Math.round(Number(depositUsd) * 100));
+  const scaledCents = usdCents * BigInt(whole + fraction);
+  let cents = scaledCents / scale;
+  const remainder = scaledCents % scale;
+  if (remainder * 2n >= scale) cents += 1n;
+  return `${new Intl.NumberFormat("es-VE").format(cents / 100n)},${String(cents % 100n).padStart(2, "0")}`;
 }
 
-function renderStaticCopPrices() {
-  document.querySelectorAll("[data-cop-amount]").forEach(element => {
-    element.textContent = `COP ${formatCopAmount(Number(element.dataset.copAmount) * state.copPerUsd)}`;
-  });
-}
 
 const initialServiceCard = document.querySelector(".service-card.active");
 if (initialServiceCard) {
@@ -258,23 +261,31 @@ function calculateQuote() {
   const subtotal = state.base + extraHoursCost + addonsCost;
   const adjusted = subtotal * (1 + state.seasonalFactor) - state.discount;
   state.total = adjusted % 2 === 0.5 ? Math.floor(adjusted) : Math.round(adjusted);
-  const totalCop = Math.round(state.total * state.copPerUsd);
-  const depositUsd = Math.floor((state.total * 30 + 50) / 100);
-  const balanceUsd = state.total - depositUsd;
-  const totalVes = state.total * state.vesPerUsd;
-  document.getElementById("modal-total").textContent = state.vesPerUsd ? `Bs. ${formatVesAmount(totalVes)}` : `$${state.total} USD`;
-  document.getElementById("modal-deposit").textContent = state.vesPerUsd
-    ? `Bs. ${formatVesAmount(depositUsd * state.vesPerUsd)}`
-    : `$${depositUsd} USD`;
-  document.getElementById("modal-balance").textContent = state.vesPerUsd
-    ? `Bs. ${formatVesAmount((state.total - depositUsd) * state.vesPerUsd)}`
-    : `$${balanceUsd} USD`;
-  document.getElementById("hours-display").textContent = `${state.hours} h`;
+  const depositUsd = (state.total * 30 / 100).toFixed(2);
+  const balanceUsd = (state.total - Number(depositUsd)).toFixed(2);
+  const depositVes = formatVesDeposit(depositUsd, state.vesPerUsdRaw);
+  document.getElementById("modal-total").textContent = `$${state.total} USD`;
+  const modalDeposit = document.getElementById("modal-deposit");
+  modalDeposit.textContent = `$${depositUsd} USD`;
+  let modalDepositVes = document.getElementById("modal-deposit-ves");
+  if (!modalDepositVes) {
+    modalDepositVes = document.createElement("strong");
+    modalDepositVes.id = "modal-deposit-ves";
+    modalDeposit.insertAdjacentElement("afterend", modalDepositVes);
+  }
+  modalDepositVes.hidden = false;
+  modalDepositVes.textContent = depositVes
+    ? `Bs. ${depositVes}`
+    : "Tasa en bolívares no disponible";
+  document.getElementById("modal-balance").textContent = `$${balanceUsd} USD`;
+  document.getElementById("hours-display").textContent = `${state.hours} ${state.hours === 1 ? "Hora" : "Horas"}`;
   document.getElementById("hours-less").disabled = state.hours <= state.baseHours;
   document.getElementById("hours-more").disabled = state.hours >= 8;
   document.getElementById("hours-detail").textContent = `Base ${state.baseHours} h` + (extraHours ? ` · +${extraHours} h extra (+$${extraHoursCost} USD)` : " incluida");
   document.getElementById("summary-session").textContent = `${state.hours} h · ${state.location === "studio" ? "Estudio Eusnolia" : "Exterior / Locación"}`;
   document.getElementById("summary-category").textContent = state.category;
+  document.getElementById("summary-image-label").textContent = `Sesión ${state.category}`;
+  document.getElementById("summary-location").textContent = state.location === "studio" ? "Estudio Eusnolia · Interior" : "Exterior / Locación";
   document.getElementById("summary-base").textContent = `$${state.base} USD`;
   document.getElementById("summary-hours-row").hidden = !extraHoursCost;
   document.getElementById("summary-hours-count").textContent = extraHours;
@@ -284,16 +295,17 @@ function calculateQuote() {
   document.getElementById("season-row").hidden = state.total === subtotal;
   document.getElementById("season-cost").textContent = `$${state.total - subtotal} USD`;
   document.getElementById("total-price").textContent = `$${state.total} USD`;
-  document.getElementById("total-price-cop").textContent = `COP ${formatCopAmount(totalCop)}`;
   document.getElementById("summary-deposit-usd").textContent = `$${depositUsd} USD`;
-  document.getElementById("summary-deposit-cop").textContent = `COP ${formatCopAmount(depositUsd * state.copPerUsd)}`;
   const ves = document.getElementById("summary-deposit-ves");
-  ves.hidden = !state.vesPerUsd || state.demo;
-  ves.textContent = ves.hidden ? "" : `Bs. ${formatVesAmount(depositUsd * state.vesPerUsd)}`;
+  ves.hidden = false;
+  ves.textContent = depositVes
+    ? `Bs. ${depositVes}`
+    : "Tasa en bolívares no disponible";
   document.getElementById("summary-balance-usd").textContent = `$${balanceUsd} USD`;
   document.getElementById("mobile-wizard-total").textContent = `$${state.total} USD`;
 
   updateWhatsAppLink(addons);
+  window.dispatchEvent(new CustomEvent("eusnolia:quote-updated"));
 }
 
 async function loadCatalog() {
@@ -302,7 +314,6 @@ async function loadCatalog() {
     const catalog = await readJsonResponse(response, "cargar el catálogo");
     localStorage.setItem("eusnolia_catalog", JSON.stringify(catalog));
     state.seasonalFactor = Number(catalog.seasonMultiplier || 1) - 1;
-    state.copPerUsd = Number(catalog.copPerUsd) || state.copPerUsd;
 
     const serviceMap = new Map(catalog.services.map(service => [service.id, service]));
     document.querySelectorAll(".service-card").forEach(card => {
@@ -318,7 +329,6 @@ async function loadCatalog() {
       card.dataset.name = service.title;
       card.querySelector("b").textContent = service.title;
       card.querySelector("span").textContent = `Desde $${service.basePrice} USD · Incluye ${service.baseHours} h`;
-      card.querySelector(".service-card-cop").dataset.copAmount = service.basePrice;
       if (card.classList.contains("active")) {
         state.base = service.basePrice;
         state.baseHours = service.baseHours;
@@ -338,23 +348,19 @@ async function loadCatalog() {
       input.dataset.price = addon.price;
       input.dataset.title = addon.name;
       input.closest("label").querySelector("strong > span").textContent = `+$${addon.price} USD`;
-      input.closest("label").querySelector(".addon-cop-price").dataset.copAmount = addon.price;
       input.closest("label").querySelector("b").textContent = addon.name;
     });
-    renderStaticCopPrices();
     calculateQuote();
   } catch (_) {
     try {
       const cached = JSON.parse(localStorage.getItem("eusnolia_catalog") || "null");
       if (cached?.services) {
-        state.copPerUsd = Number(cached.copPerUsd) || state.copPerUsd;
         const activeService = cached.services.find(service => service.id === state.serviceId);
         if (activeService) {
           state.base = activeService.basePrice;
           state.baseHours = Number(activeService.baseHours || 1);
           state.hourlyRate = Number(activeService.hourlyRate || 0);
           state.category = activeService.title;
-          renderStaticCopPrices();
           calculateQuote();
         }
       }
@@ -394,7 +400,6 @@ function updateWhatsAppLink(addons) {
     `Telefono: ${clientPhone}`,
     `Correo: ${email}`,
     `Total: $${state.total} USD`,
-    `Equivalente aproximado: ${formatCopAmount(state.total * state.copPerUsd)} COP`,
     state.paymentMode === "cash" ? "Pago completo en efectivo el día de la sesión." : "Abono del 30% por Pago Móvil.",
     "",
     "Quedo atento a la confirmacion de disponibilidad."
@@ -856,6 +861,9 @@ function configurePaymentModalLayout() {
   const evidenceLabel = paymentProofForm.querySelector(".file-upload-label");
   const submitButton = document.getElementById("payment-proof-submit");
   if (!checkoutTotal || !paymentInstructions || !bookingDescription || !modalError || !evidenceLabel || !submitButton) return;
+  bookingDescription.textContent = "Tu horario se retiene durante 15 minutos mientras realizas el abono. La sesión se confirma después de verificar el comprobante. Si vence la retención, vuelve a comprobar el horario antes de transferir.";
+  checkoutTotal.children[1].querySelector("span").textContent = "Pagar hoy - Abono 30%";
+  checkoutTotal.children[2].querySelector("span").textContent = "Pagar en la cita - Saldo 70%";
   submitButton.classList.add("payment-proof-submit");
 
   const detailsColumn = document.createElement("section");
@@ -863,6 +871,15 @@ function configurePaymentModalLayout() {
   detailsColumn.setAttribute("aria-label", "Datos de la reserva y del pago");
   const fields = document.createElement("div");
   fields.className = "payment-proof-fields";
+  const methodLabel = document.createElement("label");
+  methodLabel.textContent = "Método de abono";
+  const methodSelect = document.createElement("select");
+  methodSelect.name = "paymentMethod";
+  methodSelect.className = "client-field";
+  methodSelect.add(new Option("Pago Móvil", "pago_movil"));
+  methodSelect.add(new Option("Transferencia bancaria", "transferencia"));
+  methodLabel.append(methodSelect);
+  fields.append(methodLabel);
   const evidenceColumn = document.createElement("aside");
   evidenceColumn.className = "payment-evidence-column";
   evidenceColumn.setAttribute("aria-labelledby", "payment-evidence-title");
@@ -948,16 +965,16 @@ async function loadPaymentMode() {
     const response = await fetch(window.apiUrl("/api/v1/payment-instructions"), {cache:"no-store"});
     if (response.status === 410) {
       state.paymentMode = "cash";
-      status.textContent = "Pago completo en efectivo (USD o COP) el día de la sesión.";
+      status.textContent = "Pago Móvil no disponible. Contacta al estudio para registrar el abono en VES.";
     } else {
       const result = await readJsonResponse(response, "consultar la forma de pago");
       state.paymentMode = "mobile";
       state.demo = result.demo;
-      state.vesPerUsd = Number(result.vesPerUsd) || 0;
+      state.vesPerUsdRaw = String(result.vesPerUsd || "");
       status.hidden = true;
       document.getElementById("deposit-policy").hidden = false;
       document.getElementById("payment-deposit").hidden = false;
-      document.getElementById("payment-label").textContent = result.demo ? "Pago Móvil · Demo" : "Pago Móvil";
+      document.getElementById("payment-label").textContent = result.demo ? "Pago Móvil / Transferencia en VES · DEMO" : "Pago Móvil / Transferencia en Bolívares (VES)";
     }
     calculateQuote();
   } catch {
@@ -973,7 +990,7 @@ async function loadPagoMovilInstructions() {
     const response = await fetch(window.apiUrl("/api/v1/payment-instructions"));
     const result = await readJsonResponse(response, "cargar los datos de Pago Móvil");
     state.demo = result.demo;
-    state.vesPerUsd = Number(result.vesPerUsd) || 0;
+    state.vesPerUsdRaw = String(result.vesPerUsd || "");
     calculateQuote();
     details.replaceChildren();
     const values = [
@@ -989,6 +1006,30 @@ async function loadPagoMovilInstructions() {
       const description = document.createElement("dd");
       term.textContent = label;
       description.textContent = value;
+      const copy = document.createElement("button");
+      copy.type = "button";
+      copy.className = "icon-button payment-copy";
+      copy.title = `Copiar ${label}`;
+      copy.setAttribute("aria-label", copy.title);
+      const icon = document.createElement("i");
+      icon.dataset.lucide = "copy";
+      copy.append(icon);
+      copy.addEventListener("click", async () => {
+        let copyStatus = document.getElementById("payment-copy-status");
+        if (!copyStatus) {
+          copyStatus = document.createElement("p");
+          copyStatus.id = "payment-copy-status";
+          copyStatus.setAttribute("role", "status");
+          details.after(copyStatus);
+        }
+        try {
+          await navigator.clipboard.writeText(value);
+          copyStatus.textContent = `${label} copiado.`;
+        } catch (_) {
+          copyStatus.textContent = `No se pudo copiar. ${label}: ${value}`;
+        }
+      });
+      description.append(copy);
       details.append(term, description);
     }
     let expectedAmount = document.getElementById("pago-movil-expected-amount");
@@ -1000,9 +1041,11 @@ async function loadPagoMovilInstructions() {
       expectedAmount.setAttribute("aria-live", "polite");
       status.insertAdjacentElement("afterend", expectedAmount);
     }
-    const depositUsd = Math.round(state.total * 0.30);
-    expectedAmount.textContent = state.vesPerUsd
-      ? `Abono exacto para reservar: Bs. ${formatVesAmount(depositUsd * state.vesPerUsd)} (30% del total).`
+    window.lucide?.createIcons();
+    const depositUsd = (state.total * 30 / 100).toFixed(2);
+    const depositVes = formatVesDeposit(depositUsd, state.vesPerUsdRaw);
+    expectedAmount.textContent = depositVes
+      ? `Abono para reservar: $${depositUsd} USD (30%) = Bs. ${depositVes}.`
       : "Configura la tasa VES por USD para mostrar el abono exacto.";
     const missingFields = Array.isArray(result.missingFields) ? result.missingFields : [];
     status.textContent = result.demo
@@ -1015,7 +1058,7 @@ async function loadPagoMovilInstructions() {
     status.classList.remove("is-error");
     submit.dataset.demo = result.demo ? "true" : "false";
     submit.disabled = !result.configured;
-    submit.textContent = result.demo ? "Enviar" : result.configured ? "Enviar comprobante" : "Pago Móvil no configurado";
+    submit.textContent = result.demo ? "Enviar" : result.configured ? "Registrar pago y enviar por WhatsApp" : "Pago Móvil no configurado";
   } catch (error) {
     status.textContent = error.message;
     status.classList.remove("is-unconfigured");
@@ -1043,18 +1086,31 @@ document.getElementById("payment-proof-form").addEventListener("submit", async e
   const payload = new FormData(form);
   payload.set("reservation", JSON.stringify(state.pendingReservation));
   payload.set("verificationToken", state.emailVerificationToken || "");
+  payload.set("holdToken", state.bookingHold?.holdToken || "");
+  if (state.bookingHold?.expiresAt && Date.parse(state.bookingHold.expiresAt) <= Date.now()) {
+    message.textContent = "La retención del horario venció. Selecciona de nuevo la fecha y hora.";
+    return;
+  }
   const reportedAmount = parseBsAmount(form.elements.amount.value);
   if (reportedAmount === null) {
     message.textContent = "Ingresa un monto válido en bolívares.";
     return;
   }
   payload.set("amount", reportedAmount.toFixed(2));
+  const whatsappWindow = state.demo ? null : window.open("about:blank", "_blank");
+  if (whatsappWindow) whatsappWindow.opener = null;
   submit.disabled = true;
   submit.textContent = "Enviando comprobante…";
   message.textContent = "Enviando el comprobante…";
   try {
-    const response = await fetch(window.apiUrl("/api/v1/payments/submit"), { method:"POST", body:payload });
+    const response = await fetch(window.apiUrl("/api/v1/payments/submit"), {
+      method:"POST", body:payload, headers:{"X-CSRFToken":whatsappVerificationToken}
+    });
     const result = await readJsonResponse(response, "enviar el comprobante");
+    const whatsappUrl = result.whatsappUrl && /^https:\/\/wa\.me\/[1-9]\d{6,14}\?text=/.test(result.whatsappUrl)
+      ? result.whatsappUrl : "";
+    if (whatsappWindow && whatsappUrl) whatsappWindow.location.replace(whatsappUrl);
+    else whatsappWindow?.close();
     state.appointmentId = result.appointment.id;
     updateWhatsAppLink([...document.querySelectorAll(".addon-checkbox:checked")],result.appointment.depositAmount,result.appointment.balanceDue);
     const reservation = state.pendingReservation;
@@ -1098,8 +1154,10 @@ document.getElementById("payment-proof-form").addEventListener("submit", async e
       : "Comprobante recibido. Revisaremos el pago y te avisaremos por los canales que autorizaste. La reserva queda retenida hasta 48 horas.";
     success.hidden = false;
     document.getElementById("send-whatsapp").hidden = Boolean(result.demo);
+    if (whatsappUrl) document.getElementById("send-whatsapp").dataset.url = whatsappUrl;
     message.textContent = "";
   } catch (error) {
+    whatsappWindow?.close();
     message.textContent = error.message;
     if (error.message.includes("Ese horario ya no está disponible")) {
       state.pendingReservation = null;
@@ -1112,7 +1170,7 @@ document.getElementById("payment-proof-form").addEventListener("submit", async e
   } finally {
     if (!form.hidden) {
       submit.disabled = false;
-      submit.textContent = submit.dataset.demo === "true" ? "Enviar" : "Enviar comprobante";
+      submit.textContent = submit.dataset.demo === "true" ? "Enviar" : "Registrar pago y enviar por WhatsApp";
     }
   }
 });
@@ -1131,7 +1189,6 @@ async function submitCashBooking() {
   const result = await readJsonResponse(response, "solicitar la reserva");
   document.getElementById("cash-booking-confirmed-date").textContent = `${state.pendingReservation.date} · ${state.pendingReservation.timeSlot}`;
   document.getElementById("cash-booking-total-usd").textContent = `$${result.appointment.totalAmount} USD`;
-  document.getElementById("cash-booking-total-cop").textContent = `COP ${formatCopAmount(result.totalCop)}`;
   window.dispatchEvent(new CustomEvent("eusnolia:reservation-created"));
   window.resetBookingWizard();
   cashBookingSuccessModal.classList.remove("hidden");
@@ -1166,10 +1223,6 @@ async function submitBooking(button) {
     else emailVerificationCodeInput.focus();
     return;
   }
-  if (whatsappVerifiedField?.value !== "true" && !state.whatsappVerificationToken) {
-    openWhatsappVerificationModal(button);
-    return;
-  }
   button.disabled = true;
   button.textContent = "Procesando…";
   errorMessage.textContent = "";
@@ -1192,11 +1245,30 @@ async function submitBooking(button) {
     };
     if (!state.paymentMode) await loadPaymentMode();
     if (!state.paymentMode) throw new Error("No se pudo verificar la forma de pago.");
-    if (state.paymentMode === "cash") {
-      await submitCashBooking();
-      return;
-    }
+    if (state.paymentMode === "cash") throw new Error("Contacta al estudio para registrar el abono del 30% en VES.");
+    const holdResponse = await fetch(window.apiUrl("/api/v1/bookings/hold"), {
+      method: "POST", headers: {"Content-Type": "application/json", "X-CSRFToken": whatsappVerificationToken},
+      body: JSON.stringify(state.pendingReservation)
+    });
+    state.bookingHold = await readJsonResponse(holdResponse, "reservar el horario durante 15 minutos");
     await loadPagoMovilInstructions();
+    let holdStatus = document.getElementById("booking-hold-status");
+    if (!holdStatus) {
+      holdStatus = document.createElement("p");
+      holdStatus.id = "booking-hold-status";
+      holdStatus.setAttribute("role", "status");
+      document.getElementById("pago-movil-status").after(holdStatus);
+    }
+    holdStatus.textContent = state.bookingHold.expiresAt
+      ? `Horario retenido hasta las ${new Date(state.bookingHold.expiresAt).toLocaleTimeString("es-VE", {hour: "2-digit", minute: "2-digit"})}. Abono exacto: ${state.bookingHold.depositVes} VES.`
+      : "DEMO: no se bloquean horarios ni se realizan pagos.";
+    if (state.bookingHold.depositVes) formSetDepositAmount(state.bookingHold.depositVes);
+    const heldSummary = state.bookingHold.summary;
+    const expectedAmount = document.getElementById("pago-movil-expected-amount");
+    if (heldSummary && expectedAmount) {
+      expectedAmount.textContent = `Abono para reservar: $${heldSummary.deposit_30_usd} USD (30%) = ${heldSummary.deposit_30_ves} VES.`;
+    }
+    window.dispatchEvent(new CustomEvent("eusnolia:quote-updated", {detail: {held: true}}));
     bookingModal.classList.remove("hidden");
     bookingModal.classList.add("flex");
     document.body.style.overflow = "hidden";
@@ -1213,6 +1285,12 @@ async function submitBooking(button) {
 }
 
 window.submitBooking = submitBooking;
+
+function formSetDepositAmount(amount) {
+  document.querySelector('#payment-proof-form [name="amount"]').value = new Intl.NumberFormat("es-VE", {
+    minimumFractionDigits: 2, maximumFractionDigits: 2
+  }).format(Number(amount));
+}
 
 document.querySelectorAll("[data-scroll]").forEach(button => {
   button.addEventListener("click", () => {

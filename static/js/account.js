@@ -533,7 +533,7 @@
       if (phoneInput && data.client?.phone) phoneInput.value = data.client.phone;
       const appointments = data.appointments || [];
       const sessionTimestamp = appointment => new Date(`${appointment.date}T${appointment.timeSlot || "00:00"}:00`).getTime();
-      const isUpcoming = appointment => !["CANCELADO", "LIBERADO"].includes(appointment.status)
+      const isUpcoming = appointment => !["CANCELLED", "LIBERADO"].includes(appointment.status)
         && sessionTimestamp(appointment) >= Date.now();
       appointments.sort((first, second) => Number(isUpcoming(second)) - Number(isUpcoming(first))
         || sessionTimestamp(first) - sessionTimestamp(second));
@@ -573,7 +573,7 @@
         ));
       }
       const upcomingAppointment = appointments.find(appointment =>
-        !["CANCELADO", "LIBERADO"].includes(appointment.status)
+        !["CANCELLED", "LIBERADO"].includes(appointment.status)
         && new Date(`${appointment.date}T${appointment.timeSlot}:00`) >= new Date()
       );
       const upcomingContainer = document.getElementById("client-overview-appointment");

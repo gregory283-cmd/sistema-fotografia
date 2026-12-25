@@ -3,6 +3,10 @@ from django.urls import path
 from . import views
 
 urlpatterns = [
+    path("bookings/hold", views.hold_booking_slot, name="hold-booking-slot"),
+    path("admin/bookings/<uuid:appointment_id>/balance", views.register_balance_payment, name="register-balance-payment"),
+    path("bookings/summary", views.get_booking_summary_json, name="booking-summary"),
+    path("payments/deposit", views.submit_deposit_payment, name="submit-deposit-payment"),
     path("slots", views.slots, name="slots"),
     path("calendar", views.calendar, name="calendar"),
     path("bookings/cash", views.submit_cash_booking, name="submit-cash-booking"),

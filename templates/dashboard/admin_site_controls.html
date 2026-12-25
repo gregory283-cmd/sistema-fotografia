@@ -4,10 +4,13 @@
   {{ portfolio_settings_form.season_mode.as_hidden }}
   <div class="admin-field-hidden" aria-hidden="true">{{ portfolio_settings_form.hero_media }}{{ portfolio_settings_form.hero_media_index }}</div>
   {% if saved %}<p class="admin-module-message" role="status">Los ajustes del sitio se guardaron correctamente.</p>{% endif %}
-  <section class="admin-module-section admin-currency-rate-section">
-    <header class="admin-section-heading"><div><p class="admin-eyebrow">Precios internacionales</p><h2>Tasa de cambio</h2><p>El cotizador muestra los precios en USD y su equivalente en pesos colombianos.</p></div></header>
-    <label for="id_settings-cop_per_usd">{{ portfolio_settings_form.cop_per_usd.label }}<span>1 USD =</span>{{ portfolio_settings_form.cop_per_usd }}<span>COP</span></label>
-    {% for error in portfolio_settings_form.cop_per_usd.errors %}<p class="admin-form-error">{{ error }}</p>{% endfor %}
+  <section class="admin-module-section admin-currency-rate-section workspace-currency-section">
+    <header class="admin-section-heading"><div><p class="admin-eyebrow">Precios internacionales</p><h2>Tasa de cambio BCV</h2><p>El cotizador calcula el abono en VES y mantiene el total y el saldo en USD.</p></div></header>
+    <div class="workspace-currency-grid">
+      <article class="workspace-currency-current"><i data-lucide="badge-dollar-sign" aria-hidden="true"></i><div><span>Última tasa publicada</span><strong>{% if bcv_current_rate %}{{ bcv_current_rate.rate }} Bs. VES{% else %}Sin sincronizar{% endif %}</strong><small>{% if bcv_current_rate %}Fecha publicada {{ bcv_current_rate.value_date|date:'d/m/Y' }}{% else %}Usa una tasa manual si está configurada{% endif %}</small></div></article>
+      <article class="workspace-currency-update"><i data-lucide="clock-3" aria-hidden="true"></i><div><span>Última consulta</span><strong>{% if bcv_current_rate %}{{ bcv_current_rate.fetched_at|date:'d/m/Y H:i' }}{% else %}Pendiente{% endif %}</strong><small>Sincronización automática diaria</small></div></article>
+      <article class="workspace-currency-source"><i data-lucide="shield-check" aria-hidden="true"></i><div><span>Estado</span><strong>{% if bcv_current_rate %}Tasa disponible{% else %}Requiere revisión{% endif %}</strong><small>{% if bcv_current_rate %}Banco Central de Venezuela{% else %}Configura o sincroniza la tasa{% endif %}</small></div></article>
+    </div>
   </section>
   <section class="admin-module-section">
     <header class="admin-section-heading"><div><p class="admin-eyebrow">Agenda pública</p><h2>Reserva y margen</h2><p>Configura el flujo rápido y el tiempo de descanso o traslado entre sesiones.</p></div></header>

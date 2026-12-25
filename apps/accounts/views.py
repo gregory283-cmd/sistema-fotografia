@@ -246,12 +246,14 @@ def admin_logout(request):
 
 
 def _email_delivery_unavailable():
+    if settings.EMAIL_BACKEND == "anymail.backends.resend.EmailBackend":
+        return not settings.ANYMAIL.get("RESEND_API_KEY")
     return settings.EMAIL_BACKEND.endswith(".smtp.EmailBackend") and not settings.EMAIL_HOST
 
 
 def _send_email_code(email, purpose):
     if _email_delivery_unavailable():
-        return api_error("El correo no está configurado todavía. Configura SMTP para continuar.", 503)
+        return api_error("El servicio de correo no está configurado todavía.", 503)
 
     now = timezone.now()
     latest = EmailVerification.objects.filter(email=email, purpose=purpose).first()

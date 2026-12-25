@@ -7,6 +7,68 @@
   let publicMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
   let publicSelectedDay = null;
   const publicCalendarModal = document.getElementById("public-calendar-modal");
+  let summaryTimer;
+  let summaryVersion = 0;
+
+  async function refreshBookingAmounts(version) {
+    const params = new URLSearchParams({serviceId: state.serviceId, selectedHours: String(state.hours)});
+    document.querySelectorAll(".addon-checkbox:checked").forEach(input => params.append("addonIds", input.value));
+    const rateLabel = document.getElementById("booking-bcv-rate");
+    if (!rateLabel) return;
+    try {
+      const reservation = state.pendingReservation;
+      const hold = state.bookingHold;
+      const selectedAddons = [...document.querySelectorAll(".addon-checkbox:checked")].map(input => input.dataset.addon).sort();
+      const heldSummary = hold?.summary && reservation
+        && reservation.date === state.selectedDate && reservation.timeSlot === state.selectedTime
+        && reservation.pricing.serviceId === state.serviceId && reservation.pricing.selectedHours === state.hours
+        && JSON.stringify(selectedAddons) === JSON.stringify([...reservation.pricing.addonIds].sort())
+        && (!hold.expiresAt || Date.parse(hold.expiresAt) > Date.now()) ? hold.summary : null;
+      const response = heldSummary ? null : await fetch(window.apiUrl(`/api/v1/bookings/summary?${params}`), {cache: "no-store"});
+      const amounts = heldSummary || await response.json();
+      if (version !== summaryVersion) return;
+      if (response && !response.ok) throw new Error(amounts.error || "Tasa no disponible");
+      const ves = value => new Intl.NumberFormat("es-VE", {minimumFractionDigits: 2, maximumFractionDigits: 2}).format(Number(value));
+      const displayedRate = new Intl.NumberFormat("es-VE", {minimumFractionDigits: 2, maximumFractionDigits: 4}).format(Number(amounts.bcv_rate));
+      const label = `1 USD = ${displayedRate} Bs. VES`;
+      rateLabel.textContent = label;
+      document.getElementById("booking-rate-freshness").textContent = `${amounts.rate_is_manual ? "Tasa manual" : amounts.rate_source.includes("bcv.org.ve") ? "Última tasa publicada" : amounts.rate_source === "configured" ? "DEMO / tasa configurada" : "Fuente alternativa"} · ${amounts.rate_date || "sin fecha oficial"}`;
+      document.getElementById("summary-total-ves").textContent = `${ves(amounts.total_ves)} Bs. VES`;
+      document.getElementById("summary-total-ves-payment").textContent = `${ves(amounts.total_ves)} Bs. VES`;
+      document.getElementById("total-price").textContent = `$${new Intl.NumberFormat("es-VE", {maximumFractionDigits: 2}).format(Number(amounts.total_usd))} USD`;
+      document.getElementById("summary-deposit-usd").textContent = `$${ves(amounts.deposit_30_usd)} USD`;
+      document.getElementById("summary-deposit-ves").textContent = `${ves(amounts.deposit_30_ves)} Bs. VES`;
+      document.getElementById("summary-balance-usd").textContent = `$${ves(amounts.balance_70_usd)} USD`;
+      document.getElementById("summary-balance-ves").textContent = `${ves(amounts.balance_70_ves)} Bs. VES`;
+      document.getElementById("modal-deposit").textContent = `$${amounts.deposit_30_usd} USD`;
+      document.getElementById("modal-balance").textContent = `$${amounts.balance_70_usd} USD / ${ves(amounts.balance_70_ves)} VES`;
+      const depositVes = document.getElementById("modal-deposit-ves");
+      if (depositVes) depositVes.textContent = `${ves(amounts.deposit_30_ves)} VES`;
+      let modalRate = document.getElementById("modal-bcv-rate");
+      if (!modalRate) {
+        modalRate = document.createElement("p");
+        modalRate.id = "modal-bcv-rate";
+        modalRate.className = "booking-bcv-rate";
+        modalRate.setAttribute("role", "status");
+        document.querySelector("#booking-modal .checkout-total").before(modalRate);
+      }
+      modalRate.textContent = label;
+    } catch (error) {
+      if (version === summaryVersion) rateLabel.textContent = error.message;
+    }
+  }
+
+  window.addEventListener("eusnolia:quote-updated", event => {
+    clearTimeout(summaryTimer);
+    const rateLabel = document.getElementById("booking-bcv-rate");
+    if (rateLabel) rateLabel.textContent = "Actualizando tasa y desglose...";
+    const balanceVes = document.getElementById("summary-balance-ves");
+    if (balanceVes) balanceVes.textContent = "";
+    const version = ++summaryVersion;
+    if (event.detail?.held) refreshBookingAmounts(version);
+    else summaryTimer = setTimeout(() => refreshBookingAmounts(version), 200);
+  });
+  refreshBookingAmounts(++summaryVersion);
 
   function monthKey(date) {
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
@@ -28,7 +90,7 @@
 
   async function getMonthData(date) {
     const hours = state.hours;
-    const key = `${monthKey(date)}-${hours}`;
+    const key = `${monthKey(date)}-${hours}-booking`;
     if (cache.has(key)) return cache.get(key);
     if (pendingMonths.has(key)) return pendingMonths.get(key);
     const request = (async () => {
@@ -44,7 +106,7 @@
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 8000);
       try {
-        const response = await fetch(window.apiUrl(`/api/v1/calendar?month=${monthKey(date)}&hours=${hours}`), { cache:"no-store", signal:controller.signal });
+        const response = await fetch(window.apiUrl(`/api/v1/calendar?month=${monthKey(date)}&hours=${hours}&schedule=booking`), { cache:"no-store", signal:controller.signal });
         const body = await response.text();
         let result;
         try {
@@ -196,12 +258,12 @@
       return;
     }
     dateSummary.textContent = dateLabel;
-    timeSummary.textContent = intervalLabel(state.selectedTime, addHours(state.selectedTime, state.hours));
+    timeSummary.textContent = formatTime(state.selectedTime);
   }
 
   function updateSummaryContinue() {
     const ready = Boolean(state.selectedDate && state.selectedTime);
-    document.getElementById("booking-status").textContent = ready ? "Listo" : state.selectedDate ? "Falta horario" : "Falta fecha";
+    document.getElementById("booking-status").textContent = ready ? "Fecha y hora seleccionada" : state.selectedDate ? "Falta horario" : "Falta fecha";
     document.getElementById("wizard-next").disabled = !ready;
   }
 
@@ -248,7 +310,7 @@
     let previousGroup;
     day.slots.filter(slot => slot.available).forEach(slot => {
       const hour = Number(slot.timeSlot.split(":")[0]);
-      const group = hour < 12 ? "Mañana" : hour < 18 ? "Tarde" : "Noche";
+      const group = hour < 13 ? "Mañana" : "Tarde";
       if (group !== previousGroup) {
         const heading = document.createElement("h3");
         heading.textContent = group;
@@ -259,8 +321,9 @@
       const button = document.createElement("button");
       button.type = "button";
       button.setAttribute("aria-pressed", slot.timeSlot === state.selectedTime);
+      button.setAttribute("aria-label", `Horario ${label}`);
       button.dataset.time = slot.timeSlot;
-      button.textContent = label;
+      button.textContent = formatTime(slot.timeSlot);
       button.addEventListener("click", () => selectTime(slot));
       container.append(button);
     });
@@ -321,12 +384,12 @@
     state.selectedTime = "";
     document.getElementById("quick-time").value = "";
     document.getElementById("wizard-time-slots").replaceChildren();
-    document.getElementById("wizard-selected-date").textContent = "Horarios";
+    document.getElementById("wizard-selected-date").textContent = "Elige una fecha";
     document.getElementById("wizard-day-status").textContent = date ? "Consultando disponibilidad…" : "Elige un día disponible en el calendario para ver los horarios.";
     updateSummarySelection();
     updateSummaryContinue();
     if (!date) return;
-    const response = await fetch(window.apiUrl(`/api/v1/slots?date=${encodeURIComponent(date)}&hours=${state.hours}`), {cache:"no-store"});
+    const response = await fetch(window.apiUrl(`/api/v1/slots?date=${encodeURIComponent(date)}&hours=${state.hours}&schedule=booking`), {cache:"no-store"});
     const body = await response.text();
     if (request !== dailyRequest) return;
     let result;

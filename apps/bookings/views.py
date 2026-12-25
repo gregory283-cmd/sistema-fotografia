@@ -5,7 +5,7 @@ from decimal import Decimal, InvalidOperation
 from datetime import datetime, timedelta
 
 from django.conf import settings
-from django.db import transaction
+from django.db import OperationalError, transaction
 from django.http import FileResponse, JsonResponse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt, csrf_protect
@@ -14,12 +14,14 @@ from django.views.decorators.http import require_GET, require_POST
 from apps.accounts.auth import admin_required
 from apps.accounts.models import Client
 from apps.accounts.security import consume_hourly_cache_limit, is_disposable_email
-from .models import Appointment, AppointmentAuditLog, Payment
+from .models import Appointment, AppointmentAuditLog, BCVExchangeRate, Payment
 from apps.catalog.services import calculate_pricing
-from apps.catalog.services import get_cop_per_usd
+from apps.catalog.services import get_booking_amounts
+from apps.catalog.models import BCVRate
+from apps.accounts.services.whatsapp_service import WhatsAppMessageBuilder
 from apps.core.http import api_error, json_payload
 
-from .constants import PUBLIC_TIME_SLOTS
+from .constants import BOOKING_TIME_SLOTS, PUBLIC_TIME_SLOTS
 from .services import (
     create_cash_booking,
     create_appointment_with_payment_proof,
@@ -27,6 +29,7 @@ from .services import (
     public_calendar,
     public_slots,
     review_payment,
+    reserve_booking_slot,
     submit_payment_proof,
 )
 
@@ -41,6 +44,178 @@ def _requested_hours(value):
     return requested_hours
 
 
+def _booking_summary_data(amounts):
+    current = BCVRate.objects.first()
+    legacy_rate = BCVExchangeRate.objects.first() if not current else None
+    value_date = current.value_date if current else legacy_rate.value_date if legacy_rate else None
+    return {
+        "total_usd": str(amounts["total_usd"]), "total_ves": str(amounts["total_ves"]),
+        "deposit_30_usd": str(amounts["deposit_usd"]), "deposit_30_ves": str(amounts["deposit_ves"]),
+        "balance_70_usd": str(amounts["balance_usd"]), "balance_70_ves": str(amounts["balance_ves"]),
+        "bcv_rate": str(amounts["tasa_aplicada"]),
+        "rate_date": value_date.isoformat() if value_date else None,
+        "rate_source": current.source if current else legacy_rate.source if legacy_rate else "configured",
+        "rate_is_manual": bool(current and current.is_manual),
+        "rate_is_today": value_date == timezone.localdate(),
+    }
+
+
+@require_GET
+def get_booking_summary_json(request):
+    try:
+        pricing = calculate_pricing({
+            "serviceId": request.GET.get("serviceId", "portrait"),
+            "selectedHours": request.GET.get("selectedHours", "2"),
+            "addonIds": request.GET.getlist("addonIds"),
+        })
+        amounts = get_booking_amounts(pricing["total"], pago_movil_ves_rate())
+    except (ValueError, TypeError) as error:
+        return api_error(str(error), 400)
+    response = JsonResponse(_booking_summary_data(amounts))
+    response["Cache-Control"] = "no-store"
+    return response
+
+
+def _booking_owner_key(request):
+    import hashlib
+
+    if not request.session.session_key:
+        request.session.create()
+    return hashlib.sha256(request.session.session_key.encode()).hexdigest()
+
+
+@csrf_protect
+@require_POST
+def hold_booking_slot(request):
+    payload = json_payload(request)
+    if not isinstance(payload, dict):
+        return api_error("Datos de reserva no validos.", 400)
+    if not consume_hourly_cache_limit("booking-hold", request.META.get("REMOTE_ADDR", "unknown"), 20):
+        return api_error("Demasiadas solicitudes. Intenta mas tarde.", 429)
+    try:
+        day = datetime.strptime(str(payload.get("date", "")), "%Y-%m-%d").date()
+        time_slot = payload.get("timeSlot")
+        if time_slot not in set(PUBLIC_TIME_SLOTS + BOOKING_TIME_SLOTS):
+            raise ValueError("Selecciona un horario valido.")
+        start = timezone.make_aware(datetime.combine(day, datetime.strptime(time_slot, "%H:%M").time()))
+        if start < timezone.now() + timedelta(hours=24):
+            raise ValueError("Reserva con al menos 24 horas de anticipacion.")
+        pricing = calculate_pricing(payload.get("pricing", {}))
+        rate = pago_movil_ves_rate()
+        amounts = get_booking_amounts(pricing["total"], rate)
+        if settings.PAGO_MOVIL_DEMO:
+            return JsonResponse({"demo": True, "holdToken": "", "expiresAt": None,
+                                 "depositVes": str(amounts["deposit_ves"]), "summary": _booking_summary_data(amounts)})
+        hold = reserve_booking_slot(day, time_slot, pricing, _booking_owner_key(request), amounts["tasa_aplicada"])
+    except OperationalError:
+        return api_error("La agenda esta siendo actualizada. Intenta de nuevo.", 409)
+    except (ValueError, TypeError) as error:
+        return api_error(str(error), 409)
+    amounts = get_booking_amounts(hold.pricing["total"], hold.bcv_rate)
+    return JsonResponse({"holdToken": str(hold.pk), "expiresAt": hold.expires_at.isoformat(),
+                         "depositVes": str(amounts["deposit_ves"]), "summary": _booking_summary_data(amounts)})
+
+
+def _studio_whatsapp_link(appointment, payment):
+    if appointment.is_demo:
+        return ""
+    try:
+        return WhatsAppMessageBuilder.link(
+            settings.BOOKING_ALERT_WHATSAPP,
+            WhatsAppMessageBuilder.pre_reservation(appointment, payment),
+        )
+    except ValueError:
+        return ""
+
+
+@csrf_protect
+@require_POST
+@admin_required
+def register_balance_payment(request, appointment_id):
+    payload = json_payload(request) or {}
+    method = payload.get("paymentMethod", "cash")
+    if method not in {"cash", "transferencia"} or payload.get("currency", "USD") != "USD":
+        return api_error("El saldo del 70% se registra exclusivamente en USD el dia de la sesion.", 400)
+    reference = str(payload.get("reference", "")).strip()
+    if method != "cash" and not re.fullmatch(r"[0-9]{4,30}", reference):
+        return api_error("Indica una referencia bancaria valida.", 400)
+    with transaction.atomic():
+        appointment = Appointment.objects.select_for_update().filter(pk=appointment_id).first()
+        if not appointment:
+            return api_error("Reserva no encontrada.", 404)
+        if appointment.is_demo or not appointment.deposit_paid_at or appointment.balance_due_usd is None:
+            return api_error("Esta reserva no tiene un abono 30% verificado.", 409)
+        if appointment.status not in {Appointment.Status.CONFIRMED, Appointment.Status.CONFIRMED_FEMININE, Appointment.Status.IN_SESSION}:
+            return api_error("La sesion no esta disponible para registrar el saldo.", 409)
+        session_start = timezone.make_aware(datetime.combine(appointment.date, datetime.strptime(appointment.time_slot, "%H:%M").time()))
+        if session_start + timedelta(hours=appointment.selected_hours) > timezone.now():
+            return api_error("La sesion aun no ha finalizado.", 409)
+        if payload.get("sessionCompleted") is not True:
+            return api_error("Confirma que la sesion se realizo.", 400)
+        from django.db import IntegrityError
+        try:
+            with transaction.atomic():
+                payment = Payment.objects.create(
+                    appointment=appointment, payment_type=Payment.Type.BALANCE,
+                    amount=appointment.balance_due, amount_usd=appointment.balance_due_usd,
+                    amount_ves=None,
+                    payment_method=method, transaction_ref=reference or None,
+                    status=Payment.Status.SUCCEEDED, verified=True, reviewed_at=timezone.now(),
+                    currency="USD",
+                )
+        except IntegrityError:
+            return api_error("Esa referencia ya fue registrada.", 409)
+        appointment.status = Appointment.Status.COMPLETED
+        appointment.save(update_fields=["status"])
+        AppointmentAuditLog.objects.create(
+            appointment=appointment, actor=request.user, action="payment",
+            summary="Saldo 70% verificado y sesion completada.", details={"paymentId": str(payment.pk)},
+        )
+    return JsonResponse({"success": True, "paymentId": str(payment.pk), "status": appointment.status})
+
+
+@csrf_protect
+@require_POST
+def submit_deposit_payment(request):
+    if not request.user.is_authenticated:
+        return api_error("Inicia sesion para registrar un abono de una cita existente.", 401)
+    if not settings.PAGO_MOVIL_ENABLED:
+        return api_error("Pago Movil no esta disponible.", 410)
+    import uuid
+    try:
+        appointment_id = uuid.UUID(request.POST.get("appointmentId", ""))
+    except (ValueError, TypeError, AttributeError):
+        return api_error("Reserva no encontrada.", 404)
+    appointment = Appointment.objects.filter(pk=appointment_id, client__user=request.user).first()
+    if not appointment:
+        return api_error("Reserva no encontrada.", 404)
+    reference = request.POST.get("reference", "").strip()
+    bank = request.POST.get("senderBank", "").strip()
+    phone = request.POST.get("senderPhone", "").strip()
+    evidence = request.FILES.get("evidence")
+    if not re.fullmatch(r"[0-9]{4,30}", reference) or not bank or len(bank) > 80:
+        return api_error("Referencia o banco no validos.", 400)
+    method = request.POST.get("paymentMethod", "pago_movil")
+    if method not in {"pago_movil", "transferencia"}:
+        return api_error("Selecciona Pago Movil o Transferencia para el abono.", 400)
+    if not re.fullmatch(r"\+?[0-9][0-9 ()-]{5,18}", phone):
+        return api_error("Telefono emisor no valido.", 400)
+    if not evidence or not _supported_receipt(evidence):
+        return api_error("Adjunta una imagen JPG, PNG o WEBP de hasta 5 MB.", 400)
+    try:
+        amount = _parse_ves_amount(request.POST.get("amount", ""))
+        if not amount.is_finite() or not 0 < amount < Decimal("10000000000"):
+            raise ValueError("Monto no valido.")
+        payment = submit_payment_proof(appointment.pk, reference, amount, phone, bank, evidence,
+                                      is_demo=appointment.is_demo, held_rate=appointment.bcv_rate, strict_amount=True,
+                                      payment_method=method)
+    except (ValueError, InvalidOperation, LookupError) as error:
+        return api_error(str(error), 409)
+    appointment.refresh_from_db()
+    return JsonResponse({"success": True, "paymentId": str(payment.pk), "status": appointment.status,
+                         "whatsappUrl": _studio_whatsapp_link(appointment, payment)}, status=201)
+
+
 @require_GET
 def slots(request):
     date_value = request.GET.get("date", "")
@@ -51,7 +226,7 @@ def slots(request):
         requested_hours = _requested_hours(request.GET.get("hours", "2"))
     except ValueError as error:
         return api_error(str(error) if str(error) else "La fecha o la duración no son válidas.", 400)
-    return JsonResponse({"date": date_value, "slots": public_slots(requested_date, requested_hours)})
+    return JsonResponse({"date": date_value, "slots": public_slots(requested_date, requested_hours, request.GET.get("schedule") == "booking")})
 
 
 @require_GET
@@ -64,7 +239,7 @@ def calendar(request):
         requested_hours = _requested_hours(request.GET.get("hours", "2"))
     except ValueError as error:
         return api_error(str(error) if str(error) else "El mes o la duración no son válidos.", 400)
-    return JsonResponse({"month": month, "days": public_calendar(month, requested_hours)})
+    return JsonResponse({"month": month, "days": public_calendar(month, requested_hours, request.GET.get("schedule") == "booking")})
 
 
 @csrf_protect
@@ -182,11 +357,10 @@ def submit_cash_booking(request):
     if not appointment:
         return api_error("Ese horario ya no está disponible. Elige otro antes de confirmar la reserva.", 409)
 
-    cop_per_usd = get_cop_per_usd()
     return JsonResponse({
         "success": True,
         "appointment": appointment,
-        "totalCop": appointment["totalAmount"] * cop_per_usd,
+        "totalUsd": str(appointment["totalAmount"]),
         "status": Appointment.Status.PENDING_APPROVAL,
         "paymentMethod": "cash",
         "paymentDue": "session",
@@ -218,7 +392,7 @@ def payment_instructions(request):
         "configured": not missing_fields,
         "demo": settings.PAGO_MOVIL_DEMO,
         "missingFields": missing_fields,
-        "vesPerUsd": str(ves_rate) if ves_rate else None,
+        "vesPerUsd": format(ves_rate, "f") if ves_rate else None,
         **instructions,
     })
 
@@ -268,7 +442,7 @@ def _parse_ves_amount(value):
     return Decimal(normalized)
 
 
-@csrf_exempt
+@csrf_protect
 @require_POST
 def submit_payment(request):
     if not settings.PAGO_MOVIL_ENABLED:
@@ -332,7 +506,7 @@ def submit_payment(request):
         return api_error("La fecha debe usar el formato YYYY-MM-DD.", 400)
     if requested_date < timezone.localdate():
         return api_error("No se pueden reservar fechas pasadas.", 400)
-    if time_slot not in PUBLIC_TIME_SLOTS:
+    if time_slot not in set(PUBLIC_TIME_SLOTS + BOOKING_TIME_SLOTS):
         return api_error("Selecciona una franja horaria disponible.", 400)
     if location not in {"studio", "exterior"}:
         return api_error("Selecciona una ubicación válida.", 400)
@@ -371,6 +545,9 @@ def submit_payment(request):
         pricing = calculate_pricing(pricing_payload)
     except (ValueError, TypeError) as error:
         return api_error(str(error), 400)
+    payment_method = request.POST.get("paymentMethod", "pago_movil")
+    if payment_method not in {"pago_movil", "transferencia"}:
+        return api_error("Selecciona Pago Movil o Transferencia para el abono.", 400)
     try:
         result = create_appointment_with_payment_proof({
             "date": requested_date.isoformat(),
@@ -396,7 +573,12 @@ def submit_payment(request):
             evidence,
             trusted_client=trusted_client,
             is_demo=settings.PAGO_MOVIL_DEMO,
+            hold_token=request.POST.get("holdToken") or None,
+            owner_key=_booking_owner_key(request),
+            payment_method=payment_method,
         )
+    except OperationalError:
+        return api_error("La agenda esta siendo actualizada. Intenta de nuevo.", 409)
     except PermissionError as error:
         return api_error(str(error), 403)
     except ValueError as error:
@@ -404,8 +586,10 @@ def submit_payment(request):
     if not result:
         return api_error("Ese horario ya no está disponible. Elige otro antes de enviar el pago.", 409)
     payment = result["payment"]
+    appointment = Appointment.objects.select_related("service", "client").get(pk=payment.appointment_id)
     return JsonResponse({
         "success": True,
+        "whatsappUrl": _studio_whatsapp_link(appointment, payment),
         "demo": settings.PAGO_MOVIL_DEMO,
         "appointment": result["appointment"],
         "paymentId": str(payment.id),
@@ -413,7 +597,7 @@ def submit_payment(request):
         "payment": {
             "id": str(payment.id),
             "transactionRef": payment.transaction_ref,
-            "amount": payment.amount,
+            "amount": float(payment.amount_usd) if payment.amount_usd is not None else payment.amount,
             "paymentMethod": payment.payment_method,
             "status": payment.status,
             "reportedAmount": str(payment.reported_amount),
@@ -443,7 +627,15 @@ def review_payment_submission(request, payment_id):
         return api_error(str(error), 409)
     if not payment:
         return api_error("Comprobante no encontrado.", 404)
-    return JsonResponse({"success": True, "paymentId": str(payment.id), "status": payment.status})
+    appointment = payment.appointment
+    link = ""
+    if decision == "approve" and not appointment.is_demo:
+        try:
+            link = WhatsAppMessageBuilder.link(appointment.client.telefono_whatsapp or appointment.client.phone,
+                                              WhatsAppMessageBuilder.confirmation(appointment))
+        except ValueError:
+            pass
+    return JsonResponse({"success": True, "paymentId": str(payment.id), "status": payment.status, "whatsappUrl": link})
 
 
 @csrf_protect
@@ -452,8 +644,8 @@ def review_payment_submission(request, payment_id):
 def receive_cash_payment(request, payment_id):
     payload = json_payload(request) or {}
     currency = payload.get("currency")
-    if currency not in {"USD", "COP"}:
-        return api_error("Selecciona USD o COP.", 400)
+    if currency != "USD":
+        return api_error("El efectivo se registra exclusivamente en USD.", 400)
     with transaction.atomic():
         payment = Payment.objects.select_for_update().select_related("appointment").filter(pk=payment_id).first()
         if not payment:
@@ -468,24 +660,22 @@ def receive_cash_payment(request, payment_id):
         if payment.status != Payment.Status.CASH_PENDING:
             return api_error("Este pago ya fue registrado o no corresponde a efectivo.", 409)
 
-        cop_rate = get_cop_per_usd()
-        cop_amount = appointment.total_amount * cop_rate
-        received_amount = Decimal(appointment.total_amount if currency == "USD" else cop_amount)
+        received_amount = Decimal(payment.amount_usd if payment.amount_usd is not None else payment.amount)
         payment.received_currency = currency
         payment.received_amount = received_amount
-        payment.cop_rate_applied = cop_rate
-        payment.amount_cop = cop_amount
+        payment.amount_usd = received_amount
+        payment.verified = True
         payment.status = Payment.Status.CASH_PAID
         payment.reviewed_at = timezone.now()
         payment.save(update_fields=[
-            "received_currency", "received_amount", "cop_rate_applied", "amount_cop", "status", "reviewed_at",
+            "received_currency", "received_amount", "amount_usd", "verified", "status", "reviewed_at",
         ])
         AppointmentAuditLog.objects.create(
             appointment=appointment,
             actor=request.user,
             action="payment",
             summary=f"Pago en efectivo recibido en {currency}.",
-            details={"currency": currency, "receivedAmount": str(received_amount), "copRate": cop_rate},
+            details={"currency": currency, "receivedAmount": str(received_amount)},
         )
     return JsonResponse({
         "success": True,
@@ -493,8 +683,7 @@ def receive_cash_payment(request, payment_id):
         "status": payment.status,
         "receivedCurrency": currency,
         "receivedAmount": str(received_amount),
-        "amountCop": cop_amount,
-        "copRateApplied": cop_rate,
+        "amountUsd": str(received_amount),
     })
 
 

@@ -1,4 +1,5 @@
 import uuid
+from enum import nonmember
 
 from django.conf import settings
 from django.db import models
@@ -7,9 +8,9 @@ from django.utils import timezone
 
 
 ACTIVE_STATUSES = [
-    "PENDIENTE_PAGO",
+    "PENDING_DEPOSIT",
     "PENDIENTE_APROBACION",
-    "CONFIRMADO",
+    "CONFIRMED",
     "CONFIRMADA",
     "EN_SESION",
     "EN_EDICION",
@@ -19,18 +20,22 @@ ACTIVE_STATUSES = [
 
 class Appointment(models.Model):
     class Status(models.TextChoices):
-        PENDING = "PENDIENTE_PAGO", "Pendiente de pago"
+        PENDING_DEPOSIT = "PENDING_DEPOSIT", "Pendiente abono 30%"
+        PENDING = nonmember("PENDING_DEPOSIT")
         PENDING_APPROVAL = "PENDIENTE_APROBACION", "Pendiente de aprobación"
-        CONFIRMED = "CONFIRMADO", "Confirmado"
+        CONFIRMED = "CONFIRMED", "Abono verificado"
         CONFIRMED_FEMININE = "CONFIRMADA", "Confirmada"
         IN_SESSION = "EN_SESION", "En sesión"
         EDITING = "EN_EDICION", "En edición"
         DELIVERED = "ENTREGADO", "Entregado"
-        CANCELLED = "CANCELADO", "Cancelado"
+        CANCELLED = "CANCELLED", "Cancelado"
         RELEASED = "LIBERADO", "Liberado"
         REJECTED = "RECHAZADA", "Rechazada"
         EXPIRED = "EXPIRADA", "Expirada"
         NO_SHOW = "NO_SHOW", "No asistió"
+        COMPLETED = "COMPLETED", "70% pagado y sesion realizada"
+
+    Status.PENDING = Status.PENDING_DEPOSIT
 
     class Location(models.TextChoices):
         STUDIO = "studio", "Estudio"
@@ -39,6 +44,8 @@ class Appointment(models.Model):
     class BookingSource(models.TextChoices):
         PUBLIC = "public", "Reserva pública"
         ADMIN = "admin", "Agendada por el estudio"
+
+    PENDING_DEPOSIT = Status.PENDING
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     client = models.ForeignKey("accounts.Client", on_delete=models.PROTECT, related_name="appointments")
@@ -57,7 +64,21 @@ class Appointment(models.Model):
     total_amount = models.PositiveIntegerField()
     deposit_amount = models.PositiveIntegerField()
     balance_due = models.PositiveIntegerField()
+    total_usd = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    deposit_usd = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    balance_due_usd = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    bcv_rate = models.DecimalField(max_digits=12, decimal_places=4, null=True, blank=True)
+    bcv_rate_applied = models.DecimalField(max_digits=10, decimal_places=4, null=True, blank=True)
+    deposit_ves = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    balance_due_ves = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    payment_method_deposit = models.CharField(max_length=30, blank=True, choices=[
+        ("pago_movil", "Pago Movil"), ("transferencia", "Transferencia"), ("cash", "Efectivo"),
+    ])
+    payment_reference_deposit = models.CharField(max_length=180, blank=True)
+    receipt_image = models.ImageField(upload_to="payment-proofs/%Y/%m/", blank=True)
+    deposit_paid_at = models.DateTimeField(null=True, blank=True)
     expires_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    concurrency_lock_expires = models.DateTimeField(null=True, blank=True)
     assigned_staff = models.JSONField(default=dict)
     booking_source = models.CharField(max_length=12, choices=BookingSource.choices, default=BookingSource.PUBLIC)
     cash_due_at_session = models.BooleanField(default=False, db_index=True)
@@ -83,6 +104,20 @@ class Appointment(models.Model):
 
     def __str__(self):
         return f"{self.date} {self.time_slot} · {self.client}"
+
+
+class BookingSlotHold(models.Model):
+    token = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner_key = models.CharField(max_length=64, db_index=True)
+    date = models.DateField(db_index=True)
+    time_slot = models.CharField(max_length=5)
+    selected_hours = models.PositiveSmallIntegerField()
+    pricing = models.JSONField(default=dict)
+    bcv_rate = models.DecimalField(max_digits=10, decimal_places=4)
+    expires_at = models.DateTimeField(db_index=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["date", "time_slot"], name="book_unique_prepayment_hold")]
 
 
 class SlotLock(models.Model):
@@ -117,6 +152,10 @@ class AvailabilityBlock(models.Model):
 
 
 class Payment(models.Model):
+    class Type(models.TextChoices):
+        DEPOSIT = "deposit_30", "Abono 30%"
+        BALANCE = "balance_70", "Saldo 70%"
+
     class Status(models.TextChoices):
         PENDING = "pending", "Pendiente"
         CASH_PENDING = "PENDIENTE_EFECTIVO", "Pendiente de efectivo"
@@ -128,7 +167,12 @@ class Payment(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     appointment = models.ForeignKey(Appointment, on_delete=models.CASCADE, related_name="payments")
     transaction_ref = models.CharField(max_length=180, null=True, blank=True)
+    reference = models.CharField(max_length=180, unique=True, null=True, blank=True)
     amount = models.PositiveIntegerField()
+    payment_type = models.CharField(max_length=12, choices=Type.choices, default=Type.DEPOSIT)
+    amount_usd = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    amount_ves = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    verified = models.BooleanField(default=False)
     payment_method = models.CharField(max_length=30, default="manual")
     reported_amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     currency = models.CharField(max_length=3, default="USD")
@@ -140,11 +184,18 @@ class Payment(models.Model):
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
     received_amount = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
     received_currency = models.CharField(max_length=3, blank=True, default="")
-    cop_rate_applied = models.PositiveIntegerField(null=True, blank=True)
-    amount_cop = models.PositiveBigIntegerField(null=True, blank=True)
     review_note = models.CharField(max_length=240, blank=True, default="")
     reviewed_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(default=timezone.now, editable=False, db_index=True)
+
+    def save(self, *args, **kwargs):
+        if self.reference and self.transaction_ref and self.reference != self.transaction_ref:
+            raise ValueError("Las referencias de pago no coinciden.")
+        self.reference = self.transaction_ref or self.reference or None
+        self.transaction_ref = self.reference
+        if kwargs.get("update_fields") and {"reference", "transaction_ref"}.intersection(kwargs["update_fields"]):
+            kwargs["update_fields"] = set(kwargs["update_fields"]) | {"reference", "transaction_ref"}
+        super().save(*args, **kwargs)
 
     class Meta:
         ordering = ["-created_at"]
@@ -153,6 +204,16 @@ class Payment(models.Model):
             condition=Q(transaction_ref__isnull=False) & ~Q(transaction_ref=""),
             name="book_unique_payment_reference",
         )]
+
+
+class BCVExchangeRate(models.Model):
+    value_date = models.DateField(unique=True)
+    rate = models.DecimalField(max_digits=14, decimal_places=4)
+    fetched_at = models.DateTimeField(auto_now=True)
+    source = models.CharField(max_length=50, default="bcv.org.ve")
+
+    class Meta:
+        ordering = ["-value_date"]
 
 
 class StaffAssignment(models.Model):

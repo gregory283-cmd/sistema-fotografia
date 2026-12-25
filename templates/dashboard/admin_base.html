@@ -20,9 +20,10 @@
   <link rel="stylesheet" href="{% static 'css/admin-experience.css' %}?v=20261202-1">
   <link rel="stylesheet" href="{% static 'css/admin-navigation.css' %}?v=20261222-1">
   <link rel="stylesheet" href="{% static 'css/site-switch.css' %}?v=20261208-6">
+  <link rel="stylesheet" href="{% static 'css/admin-workspace.css' %}?v=20261224-2">
   {% block extra_head %}{% endblock %}
 </head>
-<body class="admin-module-page">
+<body class="admin-module-page admin-workspace" data-admin-module="{{ module }}">
   {% include 'catalog/site_switch.html' with switch_to_admin=False %}
   <div class="seasonal-snowfall" aria-hidden="true"></div>
   <div id="admin-view" class="admin-layout">
@@ -36,7 +37,7 @@
       <div class="admin-drawer-heading"><div><p>Centro de control</p><strong>Administración</strong></div><span class="admin-drawer-season-mark" aria-hidden="true"><img data-drawer-season-art="classic" src="{% static 'images/classic-camera.svg' %}" alt=""><img data-drawer-season-art="halloween" src="{% static 'images/halloween-pumpkins.svg' %}" alt=""><img data-drawer-season-art="christmas" src="{% static 'images/christmas-tree.svg' %}" alt=""><img data-drawer-season-art="easter" src="{% static 'images/easter-calvary.svg' %}" alt=""><img data-drawer-season-art="amor-amistad" src="{% static 'images/valentines-hearts.svg' %}" alt=""></span></div>
       <nav id="admin-module-nav" aria-label="Módulos de administración">
         <a class="{% if module == 'summary' %}active{% endif %}" href="{% url 'admin-summary' %}"><i data-lucide="layout-dashboard"></i>Resumen</a>
-        <a class="{% if module == 'payments' %}active{% endif %}" href="{% url 'admin-payments' %}"><i data-lucide="wallet-cards"></i>Pagos</a>
+        <a class="{% if module == 'payments' %}active{% endif %}" href="{% url 'admin-payments' %}"><i data-lucide="wallet-cards"></i>Pagos<span class="summary-sidebar-count" data-summary="paymentsToReview" data-summary-badge="payments"{% if not admin_pending_payments %} hidden{% endif %}>{{ admin_pending_payments }}</span></a>
         <a class="{% if module == 'agenda' %}active{% endif %}" href="{% url 'admin-agenda' %}"><i data-lucide="calendar-days"></i>Agenda</a>
         <a class="{% if module == 'albums' %}active{% endif %}" href="{% url 'admin-albums' %}"><i data-lucide="images"></i>Álbumes privados</a>
         <a class="{% if module == 'experience' %}active{% endif %}" href="{% url 'admin-experience' %}"><i data-lucide="book-open-text"></i>Edición de página</a>
@@ -44,6 +45,7 @@
         <a class="{% if module == 'portfolio' %}active{% endif %}" href="{% url 'admin-portfolio' %}"><i data-lucide="instagram"></i>Portafolio</a>
         <a class="{% if module == 'pricing' %}active{% endif %}" href="{% url 'admin-pricing' %}"><i data-lucide="circle-dollar-sign"></i>Presupuesto</a>
       </nav>
+      {% block sidebar_footer %}<a class="workspace-rate-footer" href="{% url 'admin-settings' %}"><i data-lucide="activity" aria-hidden="true"></i><span>Tasa BCV <strong>{% if admin_bcv_rate %}{{ admin_bcv_rate.rate|floatformat:4 }} Bs. VES{% else %}Sin tasa{% endif %}</strong></span></a>{% endblock %}
       <div class="admin-profile"><span class="admin-profile-mark">E</span><div><b>{{ request.user.get_full_name|default:request.user.get_username }}</b><span>Administración</span></div></div>
     </aside>
     <section class="admin-content">
@@ -68,7 +70,7 @@
   </script>
   <script src="{% static 'js/field-requirements.js' %}"></script>
   <script src="{% static 'js/themes.js' %}?v=20261206-3" defer></script>
-  <script src="{% static 'js/admin-modules.js' %}" defer></script>
+  <script src="{% static 'js/admin-modules.js' %}?v=20261224-summary-3" defer></script>
   <script src="{% static 'js/admin-navigation.js' %}?v=20261218-1" defer></script>
   {% block extra_scripts %}{% endblock %}
 </body>

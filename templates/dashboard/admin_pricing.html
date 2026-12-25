@@ -1,15 +1,16 @@
 {% extends 'dashboard/admin_base.html' %}
 {% load static %}
 {% block title %}Presupuesto{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/admin-pricing.css' %}?v=20261224-2">{% endblock %}
 {% block page_heading %}Presupuesto{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'css/admin-pricing.css' %}">{% endblock %}
 {% block header_actions %}<button class="today-button" type="submit" form="pricing-form"><i data-lucide="save"></i> Guardar montos</button>{% endblock %}
 {% block module_content %}
   <form id="pricing-form" method="post" class="admin-pricing-form">
     {% csrf_token %}
     {% if saved %}<p class="admin-module-message" role="status">Los montos se actualizaron correctamente.</p>{% endif %}
+    <div class="workspace-stats"><article class="workspace-stat"><span><i data-lucide="briefcase-business"></i>Servicios activos</span><strong>{{ service_formset|length }}</strong><small>Tarifas del catálogo</small></article><article class="workspace-stat"><span><i data-lucide="circle-dollar-sign"></i>Moneda</span><strong>USD</strong><small>Precios base y adicionales</small></article><article class="workspace-stat"><span><i data-lucide="activity"></i>Abono inicial</span><strong>30%</strong><small>Calculado en VES</small></article><article class="workspace-stat"><span><i data-lucide="calendar-check"></i>Saldo al citar</span><strong>70%</strong><small>Pagado el día de la sesión</small></article></div>
     <section class="admin-module-section admin-pricing-section">
-      <header class="admin-section-heading"><div><p class="admin-eyebrow">Catálogo de servicios</p><h2>Tarifas de sesión</h2><p>Los cambios se aplican al cotizador del sitio y a las nuevas reservas.</p></div></header>
+      <header class="admin-section-heading"><div><p class="admin-eyebrow">Catálogo de servicios</p><h2>Tarifas de sesión</h2><p>Los cambios se aplican al cotizador del sitio y a las nuevas reservas.</p></div><span class="workspace-section-count">Moneda: USD</span></header>
       {{ service_formset.management_form }}
       <div class="admin-price-table-wrap">
         <table class="admin-price-table">

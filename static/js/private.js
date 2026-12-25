@@ -54,6 +54,7 @@
   let reservations = loadReservations();
   let calendarDate = new Date();
   let calendarFilter = "ALL";
+  let agendaDisplay = "month";
   let activeAppointmentId = null;
   let activeEvidenceUrl = null;
   let draggedPaymentId = null;
@@ -148,9 +149,16 @@
     }
   }
 
+  let assistedBodyOverflow = null;
+  let assistedReturnFocus = null;
+
   function closeAssistedBooking() {
     assistedBookingModal.classList.add("hidden");
     assistedBookingModal.classList.remove("flex");
+    if (assistedBodyOverflow !== null) document.body.style.overflow = assistedBodyOverflow;
+    assistedBodyOverflow = null;
+    if (assistedReturnFocus?.isConnected) assistedReturnFocus.focus();
+    assistedReturnFocus = null;
   }
 
   async function loadAssistedCatalog() {
@@ -228,6 +236,11 @@
   }
 
   async function openAssistedBooking() {
+    if (assistedBookingModal.classList.contains("hidden")) {
+      assistedBodyOverflow = document.body.style.overflow;
+      assistedReturnFocus = document.activeElement;
+    }
+    document.body.style.overflow = "hidden";
     assistedBookingForm.reset();
     document.getElementById("assisted-booking-error").textContent = "";
     const localTomorrow = new Date();
@@ -241,7 +254,7 @@
     try {
       await loadAssistedCatalog();
       await updateAssistedSlots();
-      document.getElementById("assisted-name").focus();
+      if (!assistedBookingModal.classList.contains("hidden")) document.getElementById("assisted-name").focus();
     } catch (error) {
       document.getElementById("assisted-booking-error").textContent = error.message;
     }
@@ -252,6 +265,25 @@
   document.getElementById("cancel-assisted-booking").addEventListener("click", closeAssistedBooking);
   assistedBookingModal.addEventListener("click", event => {
     if (event.target === assistedBookingModal) closeAssistedBooking();
+  });
+  assistedBookingModal.addEventListener("keydown", event => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeAssistedBooking();
+      return;
+    }
+    if (event.key !== "Tab") return;
+    const fields = [...assistedBookingModal.querySelectorAll('button:not(:disabled), input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled)')]
+      .filter(field => field.getClientRects().length);
+    const first = fields[0];
+    const last = fields.at(-1);
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last?.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first?.focus();
+    }
   });
   document.getElementById("assisted-date").addEventListener("change", updateAssistedSlots);
   document.getElementById("assisted-hours").addEventListener("change", () => {
@@ -502,6 +534,12 @@
     renderCalendar();
   });
 
+  document.querySelectorAll("[data-agenda-view]").forEach(button => button.addEventListener("click", () => {
+    agendaDisplay = button.dataset.agendaView;
+    document.querySelectorAll("[data-agenda-view]").forEach(control => control.setAttribute("aria-pressed", String(control === button)));
+    renderCalendar();
+  }));
+
   function parseLocalDate(dateString) {
     const [year, month, day] = dateString.split("-").map(Number);
     return new Date(year, month - 1, day);
@@ -536,7 +574,7 @@
       const end = new Date(start); end.setDate(end.getDate() + 7);
       return date >= start && date < end;
     }
-    if (calendarFilter === "ARCHIVE") return item.status === "ENTREGADO";
+    if (calendarFilter === "ARCHIVE") return ["ENTREGADO", "COMPLETED"].includes(item.status);
     return true;
   }
 
@@ -552,16 +590,22 @@
     const mondayOffset = (first.getDay() + 6) % 7;
     const gridStart = new Date(year, month, 1 - mondayOffset);
     const filtered = reservations.filter(filterReservationsForCalendar);
+    calendar.classList.toggle("is-list", agendaDisplay === "list");
+    document.querySelector(".calendar-weekdays").hidden = agendaDisplay === "list";
+    const dayCount = new Date(year, month + 1, 0).getDate();
+    const visibleDays = Math.ceil((mondayOffset + dayCount) / 7) * 7;
     let html = "";
 
-    for (let index = 0; index < 42; index++) {
+    for (let index = 0; index < visibleDays; index++) {
       const date = new Date(gridStart);
       date.setDate(gridStart.getDate() + index);
       const dateKey = `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`;
       const isToday = date.toDateString() === new Date().toDateString();
       const otherMonth = date.getMonth() !== month;
       const events = filtered.filter(item => item.date === dateKey);
-      html += `<div class="calendar-day${otherMonth ? " other-month" : ""}${isToday ? " today" : ""}"><span class="day-number">${date.getDate()}</span>`;
+      if (agendaDisplay === "list" && (!events.length || otherMonth)) continue;
+      const label = agendaDisplay === "list" ? date.toLocaleDateString("es-VE", {weekday: "short", day: "numeric", month: "short"}) : date.getDate();
+      html += `<div class="calendar-day${otherMonth ? " other-month" : ""}${isToday ? " today" : ""}"><span class="day-number">${label}</span>`;
       html += events.map(item => {
         const paymentState = item.payments?.some(payment => payment.status === "PENDIENTE_EFECTIVO")
           ? { label:"Efectivo pendiente", className:"payment-review" }
@@ -578,14 +622,14 @@
         const demoLabel = item.isDemo ? " · DEMO" : "";
         const reviewLabel = item.status === "PENDIENTE_APROBACION" ? " · En revisión" : "";
         const usd = Number(item.totalAmount) || 0;
-        const cop = new Intl.NumberFormat("es-CO", { maximumFractionDigits:0 }).format(Number(item.totalAmountCop) || 0);
         const safe = value => String(value ?? "").replace(/[&<>"']/g, character => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", "\"":"&quot;", "'":"&#39;" }[character]));
         const identity = `Cédula ${item.cedula || "sin registrar"} · ${item.whatsappVerified ? "WhatsApp verificado" : "WhatsApp sin verificar"}`;
-        return `<button class="calendar-event ${paymentState.className}" data-appointment="${safe(item.id)}"><b>${safe(item.time)} · ${safe(item.name)}${demoLabel}</b><span>${safe(item.service)}${safe(reviewLabel)} · $${usd} USD · COP ${cop}${safe(paymentLabel)}</span><span>${safe(identity)}</span></button>`;
+        const description = `${item.time} · ${item.name} · ${item.service} · $${usd} USD${paymentLabel} · ${identity}`;
+        return `<button class="calendar-event ${paymentState.className}" data-appointment="${safe(item.id)}" title="${safe(description)}" aria-label="${safe(description)}"><b>${safe(item.time)} · ${safe(item.name)}${demoLabel}</b><span>${safe(item.service)}${safe(reviewLabel)} · $${usd} USD${safe(paymentLabel)}</span></button>`;
       }).join("");
       html += "</div>";
     }
-    calendar.innerHTML = html;
+    calendar.innerHTML = html || '<p class="workspace-empty">No hay citas para los filtros de este mes.</p>';
 
     calendar.querySelectorAll(".calendar-event").forEach(button => {
       button.addEventListener("click", () => openAppointmentDetail(button.dataset.appointment));
@@ -638,8 +682,7 @@
     document.getElementById("detail-datetime").textContent = `${item.date} · ${item.time}`;
     document.getElementById("detail-hours").textContent = `${item.hours} horas`;
     document.getElementById("detail-addons").textContent = item.addons?.length ? item.addons.join(", ") : "Ninguno";
-    const copTotal = new Intl.NumberFormat("es-CO", { maximumFractionDigits:0 }).format(Number(item.totalAmountCop) || 0);
-    document.getElementById("detail-total").textContent = `$${item.totalAmount} USD · COP ${copTotal}`;
+    document.getElementById("detail-total").textContent = `$${item.totalAmount} USD`;
     document.getElementById("detail-deposit-label").textContent = item.cashDueAtSession ? "Abono" : "Abono 30%";
     document.getElementById("detail-deposit").textContent = item.cashDueAtSession ? "No aplica" : `$${item.depositAmount}`;
     document.getElementById("detail-balance-label").textContent = item.cashDueAtSession ? "Pago total en efectivo" : "Saldo pendiente";
@@ -655,21 +698,21 @@
     ]) {
       if (![...statusSelect.options].some(option => option.value === value)) statusSelect.add(new Option(label, value));
     }
-    statusSelect.value = item.status === "PENDIENTE_PAGO" ? "PENDIENTE" : item.status;
+    statusSelect.value = item.status === "PENDING_DEPOSIT" ? "PENDIENTE" : item.status;
 
     const quickActions = document.getElementById("detail-quick-actions");
     const isPendingApproval = item.status === "PENDIENTE_APROBACION";
     const sessionEnd = new Date(`${item.date}T${item.time}:00`);
     sessionEnd.setHours(sessionEnd.getHours() + item.hours);
-    const canMarkNoShow = ["CONFIRMADO", "CONFIRMADA", "EN_SESION"].includes(item.status) && sessionEnd < new Date();
-    quickActions.querySelector('[data-quick-status="CONFIRMADO"]').hidden = !isPendingApproval;
+    const canMarkNoShow = ["CONFIRMED", "CONFIRMADA", "EN_SESION"].includes(item.status) && sessionEnd < new Date();
+    quickActions.querySelector('[data-quick-status="CONFIRMED"]').hidden = !isPendingApproval;
     quickActions.querySelector('[data-quick-status="RECHAZADA"]').hidden = !isPendingApproval;
     quickActions.querySelector('[data-quick-status="NO_SHOW"]').hidden = !canMarkNoShow;
     quickActions.hidden = !isPendingApproval && !canMarkNoShow;
     document.getElementById("quick-action-error").textContent = "";
 
     const phone = (item.whatsappPhone || item.phone || "").replace(/[^0-9]/g, "");
-    const message = `Hola ${item.name}, recibí tu solicitud de sesión en Eusnolia Roa Fotografía para el ${item.date} a las ${item.time}. Servicio: ${item.service}. Total: $${item.totalAmount} USD / COP ${copTotal}. Te confirmaré la disponibilidad por este medio.`;
+    const message = `Hola ${item.name}, recibí tu solicitud de sesión en Estudio Eusnolia para el ${item.date} a las ${item.time}. Servicio: ${item.service}. Total: $${item.totalAmount} USD. Te confirmaré la disponibilidad por este medio.`;
     document.getElementById("detail-whatsapp").href = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
 
     appointmentModal.classList.remove("hidden");
@@ -775,6 +818,16 @@
     const payments = item.payments || [];
     panel.hidden = payments.length === 0;
     container.replaceChildren();
+    for (const [kind, url] of Object.entries(item.whatsappLinks || {})) {
+      if (!/^https:\/\/wa\.me\/[1-9]\d{6,14}\?text=/.test(url)) continue;
+      const contact = document.createElement("a");
+      contact.href = url;
+      contact.target = "_blank";
+      contact.rel = "noopener noreferrer";
+      contact.className = "today-button";
+      contact.textContent = kind === "confirmation" ? "Confirmacion por WhatsApp" : "Recordatorio por WhatsApp";
+      container.append(contact);
+    }
     document.getElementById("detail-payment-error").textContent = "";
     if (activeEvidenceUrl) {
       URL.revokeObjectURL(activeEvidenceUrl);
@@ -981,7 +1034,7 @@
     const index = reservations.findIndex(item => item.id === activeAppointmentId);
     if (index < 0) return;
     const requestedStatus = event.target.value;
-    const backendStatus = requestedStatus === "PENDIENTE" ? "PENDIENTE_PAGO" : requestedStatus;
+    const backendStatus = requestedStatus === "PENDIENTE" ? "PENDING_DEPOSIT" : requestedStatus;
     try {
       const response = await fetch(window.apiUrl(`/api/v1/admin/appointments/${encodeURIComponent(activeAppointmentId)}/status`), {
         method:"PATCH",
@@ -1093,10 +1146,10 @@
       history:item.history || [],
       addons:(item.addonIds || []).map(id => ({makeup:"Maquillaje profesional",drone:"Drone 4K",express:"Entrega express",raw:"Licencia RAW"}[id] || id)),
       totalAmount:item.totalAmount,
-      totalAmountCop:item.totalAmountCop,
+      totalAmountVes:item.totalAmountVes,
       depositAmount:item.depositAmount,
       balanceDue:item.balanceDue,
-      status:item.status === "PENDIENTE_PAGO" ? "PENDIENTE" : item.status,
+      status:item.status === "PENDING_DEPOSIT" ? "PENDIENTE" : item.status,
       expiresAt:item.expiresAt,
       payments:item.payments || []
     }));
@@ -1315,6 +1368,12 @@
   });
 
   if (window.ADMIN_AUTHENTICATED) {
+    if (new URLSearchParams(window.location.search).get("new") === "1") {
+      openAssistedBooking().catch(error => {document.getElementById("assisted-booking-error").textContent = error.message;});
+      const url = new URL(window.location.href);
+      url.searchParams.delete("new");
+      history.replaceState(history.state, "", url);
+    }
     loadAdminData().catch(error => {
       const notice = document.getElementById("admin-agenda-notice");
       if (!notice) return;

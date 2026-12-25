@@ -43,7 +43,8 @@
             <p class="admin-albums-summary">El cliente podrá iniciar sesión en Mi cuenta usando este correo; las fotos aparecerán en Mis álbumes.</p>
           </div>
           <label for="admin-albums-title">Nombre del álbum<input id="admin-albums-title" class="client-field" name="albumTitle" type="text" maxlength="120" placeholder="Nombre del álbum"></label>
-          <label class="admin-albums-file-label" for="admin-albums-images">Fotografías de la sesión<input id="admin-albums-images" name="images" type="file" accept="image/jpeg,image/png,image/webp" multiple required></label>
+          <label class="admin-albums-file-label workspace-dropzone" for="admin-albums-images"><i data-lucide="camera" aria-hidden="true"></i><strong>Fotografías de la sesión</strong><span>JPG, PNG o WEBP · originales</span><input id="admin-albums-images" name="images" type="file" accept="image/jpeg,image/png,image/webp" multiple required></label>
+          <div id="workspace-album-preview" class="workspace-upload-previews" aria-label="Fotografías seleccionadas"></div><p id="workspace-album-files" class="admin-module-message" role="status"></p>
           <div class="admin-albums-upload-footer">
             <span class="admin-albums-permanent"><i data-lucide="infinity"></i> Acceso permanente</span>
             <button id="admin-albums-submit" class="primary-button" type="submit"><i data-lucide="upload"></i> Publicar álbum</button>
@@ -79,4 +80,4 @@
     </section>
   </div>
 {% endblock %}
-{% block extra_scripts %}<script src="{% static 'js/admin-albums.js' %}?v=20261219-1" defer></script>{% endblock %}
+{% block extra_scripts %}<script src="{% static 'js/admin-albums.js' %}?v=20261219-1" defer></script><script src="{% static 'js/admin-workspace.js' %}?v=20261224-1" defer></script>{% endblock %}

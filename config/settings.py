@@ -71,6 +71,9 @@ PAGO_MOVIL_ID = os.getenv("PAGO_MOVIL_ID", "").strip()
 PAGO_MOVIL_HOLDER = os.getenv("PAGO_MOVIL_HOLDER", "").strip()
 PAGO_MOVIL_ACCOUNT_TYPE = os.getenv("PAGO_MOVIL_ACCOUNT_TYPE", "").strip()
 PAGO_MOVIL_VES_PER_USD = os.getenv("PAGO_MOVIL_VES_PER_USD", "").strip()
+BCV_AUTO_SYNC = os.getenv("BCV_AUTO_SYNC", "true").lower() in {"true", "1", "yes"}
+BCV_CA_BUNDLE = os.getenv("BCV_CA_BUNDLE", "").strip()
+BCV_USE_SYSTEM_CA = os.getenv("BCV_USE_SYSTEM_CA", "true").lower() in {"true", "1", "yes"}
 PAGO_MOVIL_ENABLED = os.getenv("PAGO_MOVIL_ENABLED", "true").strip().lower() in {"1", "true", "yes", "on"}
 PAGO_MOVIL_DEMO = DEBUG and not all((PAGO_MOVIL_BANK, PAGO_MOVIL_PHONE, PAGO_MOVIL_ID, PAGO_MOVIL_HOLDER))
 if PAGO_MOVIL_DEMO:
@@ -81,6 +84,7 @@ if PAGO_MOVIL_DEMO:
     PAGO_MOVIL_ACCOUNT_TYPE = "Cuenta de prueba"
     PAGO_MOVIL_VES_PER_USD = PAGO_MOVIL_VES_PER_USD or "1"
 EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "django.core.mail.backends.smtp.EmailBackend")
+ANYMAIL = {"RESEND_API_KEY": os.getenv("RESEND_API_KEY", "").strip(), "REQUESTS_TIMEOUT": 10}
 EMAIL_HOST = os.getenv("EMAIL_HOST", "")
 EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
 EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
@@ -92,6 +96,9 @@ if EMAIL_USE_TLS and EMAIL_USE_SSL:
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "Eusnolia Fotografía <noreply@eusnolia.com>")
 EMAIL_TIMEOUT = 10
 WHATSAPP_ACCESS_TOKEN = os.getenv("WHATSAPP_ACCESS_TOKEN", "")
+WHATSAPP_DELIVERY_MODE = os.getenv("WHATSAPP_DELIVERY_MODE", "link")
+WHATSAPP_FREE_SERVICE_URL = os.getenv("WHATSAPP_FREE_SERVICE_URL", "").strip()
+WHATSAPP_FREE_SERVICE_TOKEN = os.getenv("WHATSAPP_FREE_SERVICE_TOKEN", "")
 WHATSAPP_PHONE_NUMBER_ID = os.getenv("WHATSAPP_PHONE_NUMBER_ID", "")
 WHATSAPP_API_VERSION = os.getenv("WHATSAPP_API_VERSION", "v23.0")
 WHATSAPP_TEMPLATE_NAME = os.getenv("WHATSAPP_TEMPLATE_NAME", "appointment_update")
@@ -150,6 +157,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "anymail",
     "apps.accounts.apps.AccountsConfig",
     "apps.bookings.apps.BookingsConfig",
     "apps.catalog.apps.CatalogConfig",

@@ -1,4 +1,17 @@
 services:
+  whatsapp-free:
+    profiles: ["whatsapp"]
+    build: ./services/whatsapp-free
+    restart: unless-stopped
+    environment:
+      WHATSAPP_FREE_SERVICE_TOKEN: ${WHATSAPP_FREE_SERVICE_TOKEN:-}
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - whatsapp_session:/home/node/whatsapp-data
+    shm_size: "256mb"
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
   db:
     image: postgres:16-alpine
     restart: unless-stopped
@@ -65,5 +78,6 @@ services:
         condition: service_healthy
     command: python manage.py sync_instagram_media --loop
 volumes:
+  whatsapp_session:
   postgres_data:
   payment_media:

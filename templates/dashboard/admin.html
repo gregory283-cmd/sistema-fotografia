@@ -15,12 +15,13 @@
   <link rel="stylesheet" href="{% static 'css/styles.css' %}">
   <link rel="stylesheet" href="{% static 'css/field-requirements.css' %}">
   <link rel="stylesheet" href="{% static 'css/private.css' %}">
-  <link rel="stylesheet" href="{% static 'css/admin-agenda-detail.css' %}">
+  <link rel="stylesheet" href="{% static 'css/admin-agenda-detail.css' %}?v=20261224-assisted-2">
   <link rel="stylesheet" href="{% static 'css/interactions.css' %}">
   <link rel="stylesheet" href="{% static 'css/admin-experience.css' %}?v=20261130-4">
   <link rel="stylesheet" href="{% static 'css/admin-navigation.css' %}?v=20261206-4">
   <link rel="stylesheet" href="{% static 'css/site-switch.css' %}?v=20261208-6">
   <link rel="stylesheet" href="{% static 'css/admin-albums.css' %}?v=20261130-5">
+  <link rel="stylesheet" href="{% static 'css/admin-workspace.css' %}?v=20261224-2">
   <style>
     .modal-backdrop { display: flex; align-items: center; justify-content: center; padding: 20px; overflow-y: auto; }
     .form-error { min-height: 16px; margin: 0 0 8px; color: #e69da5; font-size: 11px; line-height: 1.4; }
@@ -99,7 +100,7 @@
   </style>
   <link rel="stylesheet" href="{% static 'css/themes.css' %}?v=20261222-1">
 </head>
-<body class="admin-agenda-page">
+<body class="admin-agenda-page admin-workspace" data-admin-module="agenda">
   {% include 'catalog/site_switch.html' with switch_to_admin=False %}
   <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
   <main id="admin-view" class="{% if not admin_authenticated %}hidden{% endif %}">
@@ -112,14 +113,15 @@
       <a class="brand admin-brand" href="{% url 'home' %}" aria-label="Volver al sitio público"><img class="brand-logo" src="{% static 'images/logo dorado.png' %}" data-light-src="{% static 'images/negro.png' %}" data-dark-src="{% static 'images/logo dorado.png' %}" alt="Eusnolia Fotografía"></a>
       <div class="admin-drawer-heading"><div><p>Centro de control</p><strong>Administración</strong></div><span class="admin-drawer-season-mark" aria-hidden="true"><img data-drawer-season-art="classic" src="{% static 'images/classic-camera.svg' %}" alt=""><img data-drawer-season-art="halloween" src="{% static 'images/halloween-pumpkins.svg' %}" alt=""><img data-drawer-season-art="christmas" src="{% static 'images/christmas-tree.svg' %}" alt=""><img data-drawer-season-art="easter" src="{% static 'images/easter-calvary.svg' %}" alt=""><img data-drawer-season-art="amor-amistad" src="{% static 'images/valentines-hearts.svg' %}" alt=""></span></div>
       <nav id="admin-module-nav" aria-label="Navegación administrativa"><a href="{% url 'admin-summary' %}"><i data-lucide="layout-dashboard"></i>Resumen</a><a href="{% url 'admin-payments' %}"><i data-lucide="wallet-cards"></i>Pagos</a><a class="active" href="{% url 'admin-agenda' %}"><i data-lucide="calendar-days"></i>Agenda</a><a href="{% url 'admin-albums' %}"><i data-lucide="images"></i>Álbumes privados</a><a href="{% url 'admin-settings' %}"><i data-lucide="settings-2"></i>Ajustes</a><a href="{% url 'admin-portfolio' %}"><i data-lucide="instagram"></i>Portafolio</a><a href="{% url 'admin-pricing' %}"><i data-lucide="circle-dollar-sign"></i>Presupuesto</a></nav>
-      <div class="admin-profile"><img src="{% static 'images/eusnolia.jpg' %}" alt="Eusnolia, fotógrafa"><div><b>Eusnolia</b><span>Administración</span></div><i data-lucide="chevrons-up-down"></i></div>
+      <a class="workspace-rate-footer" href="{% url 'admin-settings' %}"><i data-lucide="activity" aria-hidden="true"></i><span>Tasa BCV <strong>{% if admin_bcv_rate %}{{ admin_bcv_rate.rate|floatformat:4 }} Bs. VES{% else %}Sin tasa{% endif %}</strong></span></a>
+      <div class="admin-profile"><img src="{% static 'images/eusnolia.jpg' %}" alt="Eusnolia, fotógrafa"><div><b>{{ request.user.get_full_name|default:request.user.get_username }}</b><span>Administración</span></div><i data-lucide="chevrons-up-down"></i></div>
     </aside>
     <section class="admin-content">
       <div class="admin-header" id="admin-overview"><div><p>Centro de control</p><h1><i class="season-ornament" data-site-season-icon aria-hidden="true"></i>Agenda de sesiones</h1></div><div class="admin-header-actions"><button id="admin-logout" class="today-button" type="button"><i data-lucide="log-out"></i><span>Cerrar sesión</span></button><button class="theme-toggle" type="button" data-theme-toggle aria-label="Cambiar tema" title="Cambiar tema"><i data-lucide="sun"></i></button><button id="open-assisted-booking" class="primary-button" type="button"><i data-lucide="user-round-plus"></i> Agendar para un cliente</button><button id="open-availability-block" class="today-button" type="button"><i data-lucide="calendar-x"></i> Bloquear horario</button></div></div>
       <div id="admin-agenda-notice" class="payment-board-notice" role="status" hidden></div>
       <section class="glass master-calendar-panel" id="master-calendar-panel">
-        <div class="calendar-toolbar"><div><p class="calendar-kicker">Agenda privada</p><h2 id="calendar-title">Calendario de sesiones</h2></div><div class="calendar-controls"><button class="icon-button" id="calendar-prev" aria-label="Mes anterior"><i data-lucide="chevron-left"></i></button><button class="today-button" id="calendar-today">Hoy</button><button class="icon-button" id="calendar-next" aria-label="Mes siguiente"><i data-lucide="chevron-right"></i></button></div></div>
-        <div class="admin-appointment-filters"><label for="appointment-search">Buscar cita<input id="appointment-search" class="client-field" type="search" placeholder="Cliente, correo, cédula o WhatsApp" autocomplete="off"></label><label for="calendar-status-filter">Estado<select id="calendar-status-filter" class="client-field"><option value="">Todos los estados</option><option value="PENDIENTE_APROBACION">En revisión</option><option value="PENDIENTE_PAGO">Pendiente de pago</option><option value="CONFIRMADO">Confirmado</option><option value="EN_SESION">En sesión</option><option value="EN_EDICION">En edición</option><option value="ENTREGADO">Entregado</option><option value="RECHAZADA">Rechazada</option><option value="EXPIRADA">Expirada</option><option value="NO_SHOW">No-Show</option><option value="CANCELADO">Cancelado</option><option value="LIBERADO">Liberado</option></select></label></div>
+        <div class="calendar-toolbar"><div><p class="calendar-kicker">Calendario del estudio</p><h2 id="calendar-title">Calendario de sesiones</h2></div><div class="calendar-controls"><button class="icon-button" id="calendar-prev" aria-label="Mes anterior"><i data-lucide="chevron-left"></i></button><button class="today-button" id="calendar-today">Hoy</button><button class="icon-button" id="calendar-next" aria-label="Mes siguiente"><i data-lucide="chevron-right"></i></button><div class="workspace-segmented" role="group" aria-label="Vista de agenda"><button type="button" data-agenda-view="month" aria-pressed="true">Mes</button><button type="button" data-agenda-view="list" aria-pressed="false">Lista</button></div></div></div>
+        <div class="admin-appointment-filters"><label for="appointment-search">Buscar cita<input id="appointment-search" class="client-field" type="search" placeholder="Cliente, correo, cédula o WhatsApp" autocomplete="off"></label><label for="calendar-status-filter">Estado<select id="calendar-status-filter" class="client-field"><option value="">Todos los estados</option><option value="PENDIENTE_APROBACION">En revisión</option><option value="PENDING_DEPOSIT">Abono pendiente</option><option value="CONFIRMED">Confirmado</option><option value="EN_SESION">En sesión</option><option value="EN_EDICION">En edición</option><option value="ENTREGADO">Entregado</option><option value="COMPLETED">Completado</option><option value="RECHAZADA">Rechazada</option><option value="EXPIRADA">Expirada</option><option value="NO_SHOW">No-Show</option><option value="CANCELLED">Cancelado</option><option value="LIBERADO">Liberado</option></select></label></div>
         <div class="calendar-filters" id="calendar-filters"><button class="active" data-filter="ALL">Todas</button><button data-filter="EXPIRING">Por vencer 24h</button><button data-filter="48H">Siguientes 48h</button><button data-filter="WEEK">Esta semana</button><button data-filter="NEXT_WEEK">Siguiente semana</button><button data-filter="ARCHIVE">Completadas</button></div>
         <div class="calendar-weekdays"><span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span></div>
         <div class="master-calendar" id="master-calendar"></div>
@@ -128,29 +130,45 @@
   </main>
   <div class="modal-backdrop hidden" id="assisted-booking-modal" aria-modal="true" role="dialog" aria-labelledby="assisted-booking-title">
     <section class="modal glass assisted-booking-modal">
-      <div class="modal-heading"><div><p>Agenda del estudio</p><h2 id="assisted-booking-title">Agendar para un cliente</h2></div><button class="icon-button" id="close-assisted-booking" type="button" aria-label="Cerrar"><i data-lucide="x"></i></button></div>
-      <p class="calendar-day-message">Registra la cita desde el estudio. El cliente podrá consultar sus datos desde Mi cuenta.</p>
+      <div class="modal-heading"><div><p>Agenda del estudio · Nueva reserva</p><h2 id="assisted-booking-title">Agendar para un cliente</h2></div><button class="icon-button" id="close-assisted-booking" type="button" aria-label="Cerrar"><i data-lucide="x"></i></button></div>
       <form id="assisted-booking-form" class="assisted-booking-form">
         {% csrf_token %}
-        <div class="assisted-booking-grid">
-          <label>Nombre del cliente<input id="assisted-name" class="client-field" name="name" type="text" autocomplete="name" minlength="2" maxlength="120" required></label>
-          <label>Correo electrónico<input class="client-field" name="email" type="email" autocomplete="email" maxlength="254" required></label>
-          <label>WhatsApp con código de país<input class="client-field" name="phone" type="tel" autocomplete="tel" maxlength="30" required></label>
-          <div class="notification-consents assisted-booking-full">
-            <label><input name="emailConsent" type="checkbox"> El cliente autorizó actualizaciones por correo.</label>
-            <label><input name="whatsappConsent" type="checkbox"> El cliente autorizó actualizaciones por WhatsApp.</label>
-          </div>
-          <label>Servicio<select class="client-field" id="assisted-service" name="serviceId" required></select></label>
-          <label>Fecha<input class="client-field" id="assisted-date" name="date" type="date" required></label>
-          <label>Horario disponible<select class="client-field" id="assisted-time" name="timeSlot" required disabled><option value="">Elige primero fecha y duración</option></select></label>
-          <label>Duración<select class="client-field" id="assisted-hours" name="selectedHours" required><option value="1">1 hora</option><option value="2" selected>2 horas</option><option value="3">3 horas</option><option value="4">4 horas</option><option value="5">5 horas</option><option value="6">6 horas</option><option value="7">7 horas</option><option value="8">8 horas</option></select></label>
-          <label>Ubicación<select class="client-field" id="assisted-location" name="location"><option value="studio">Estudio Eusnolia</option><option value="exterior">Exterior / locación privada</option></select></label>
-          <div class="assisted-booking-full"><span class="field-label">Adicionales</span><div class="assisted-addon-list" id="assisted-addon-list"></div></div>
-          <div class="assisted-quote assisted-booking-full" aria-live="polite"><span>Total <b id="assisted-total">Calculando…</b></span><span>Abono de referencia <b id="assisted-deposit">—</b></span><span>Saldo <b id="assisted-balance">—</b></span></div>
-          <label class="assisted-booking-full">Nota interna<textarea class="client-field" name="internalNotes" maxlength="2000" placeholder="Contexto del contacto, detalles acordados... "></textarea></label>
+        <div class="assisted-booking-layout">
+          <section class="assisted-client-section" aria-labelledby="assisted-client-title">
+            <h3 id="assisted-client-title"><i data-lucide="user-round" aria-hidden="true"></i>Datos del cliente</h3>
+            <div class="assisted-client-fields">
+              <label>Nombre del cliente<input id="assisted-name" class="client-field" name="name" type="text" autocomplete="name" minlength="2" maxlength="120" placeholder="Nombre y apellido" required></label>
+              <label>Correo electrónico<input class="client-field" name="email" type="email" autocomplete="email" maxlength="254" placeholder="cliente@correo.com" required></label>
+              <label>WhatsApp con código de país<input class="client-field" name="phone" type="tel" autocomplete="tel" maxlength="30" placeholder="+58 412 1234567" required></label>
+            </div>
+            <div class="notification-consents assisted-consents">
+              <label><input name="emailConsent" type="checkbox"><span>El cliente autorizó actualizaciones por correo.</span></label>
+              <label><input name="whatsappConsent" type="checkbox"><span>El cliente autorizó actualizaciones por WhatsApp.</span></label>
+            </div>
+            <label class="assisted-internal-notes">Nota interna<textarea class="client-field" name="internalNotes" maxlength="2000" placeholder="Detalles acordados con el cliente..."></textarea></label>
+          </section>
+          <section class="assisted-session-section" aria-labelledby="assisted-session-title">
+            <h3 id="assisted-session-title"><i data-lucide="calendar-days" aria-hidden="true"></i>Detalles de la sesión</h3>
+            <div class="assisted-booking-grid">
+              <label class="assisted-booking-full">Servicio<select class="client-field" id="assisted-service" name="serviceId" required></select></label>
+              <label>Fecha<input class="client-field" id="assisted-date" name="date" type="date" required></label>
+              <label>Horario disponible<select class="client-field" id="assisted-time" name="timeSlot" required disabled><option value="">Elige primero fecha y duración</option></select></label>
+              <label>Duración<select class="client-field" id="assisted-hours" name="selectedHours" required><option value="1">1 hora</option><option value="2" selected>2 horas</option><option value="3">3 horas</option><option value="4">4 horas</option><option value="5">5 horas</option><option value="6">6 horas</option><option value="7">7 horas</option><option value="8">8 horas</option></select></label>
+              <label>Ubicación<select class="client-field" id="assisted-location" name="location"><option value="studio">Estudio Eusnolia</option><option value="exterior">Exterior / locación privada</option></select></label>
+            </div>
+            <div class="assisted-extras"><h4>Adicionales</h4><div class="assisted-addon-list" id="assisted-addon-list"></div></div>
+          </section>
+          <aside class="assisted-summary-section" aria-labelledby="assisted-summary-title">
+            <h3 id="assisted-summary-title"><i data-lucide="receipt-text" aria-hidden="true"></i>Resumen de la cita</h3>
+            <img class="assisted-summary-image" src="{% static 'images/eusnolia.jpg' %}" alt="Eusnolia con su cámara en el estudio">
+            <div class="assisted-quote" aria-live="polite">
+              <div class="assisted-quote-total"><span>Total de la sesión</span><b id="assisted-total">Calculando…</b></div>
+              <div><span>Abono de referencia · 30%</span><b id="assisted-deposit">—</b></div>
+              <div><span>Saldo de referencia · 70%</span><b id="assisted-balance">—</b></div>
+            </div>
+          </aside>
         </div>
-        <p id="assisted-booking-error" class="form-error" role="alert" aria-live="polite"></p>
-        <div class="assisted-booking-actions"><button id="cancel-assisted-booking" class="today-button" type="button">Cancelar</button><button id="submit-assisted-booking" class="primary-button" type="submit">Confirmar cita</button></div>
+        <div class="assisted-booking-actions"><p id="assisted-booking-error" class="form-error" role="alert" aria-live="polite"></p><div class="assisted-action-buttons"><button id="cancel-assisted-booking" class="today-button" type="button">Cancelar</button><button id="submit-assisted-booking" class="primary-button" type="submit"><i data-lucide="calendar-check" aria-hidden="true"></i>Confirmar cita</button></div></div>
       </form>
     </section>
   </div>
@@ -173,9 +191,9 @@
   <div class="modal-backdrop hidden" id="appointment-detail-modal" aria-modal="true" role="dialog" aria-labelledby="detail-title">
     <div class="modal appointment-detail glass"><div class="modal-heading"><div><p>Ficha privada de cita</p><h2 id="detail-title">Detalle de reserva</h2></div><button class="icon-button" id="close-appointment-detail" aria-label="Cerrar"><i data-lucide="x"></i></button></div>
       <div class="appointment-detail-grid"><section class="detail-contact"><div class="detail-avatar" id="detail-avatar"><span id="detail-avatar-initial">E</span><img id="detail-avatar-image" alt="" referrerpolicy="no-referrer" hidden></div><h3 id="detail-name"></h3><p id="detail-email"></p><p id="detail-phone"></p><a id="detail-whatsapp" class="primary-button detail-whatsapp" href="#" target="_blank" rel="noopener"><i data-lucide="message-circle"></i> WhatsApp</a></section>
-        <section class="detail-info"><div class="detail-row"><span>Servicio</span><b id="detail-service"></b></div><div class="detail-row"><span>Ubicación</span><b id="detail-location"></b></div><div class="detail-row"><span>Fecha y hora</span><b id="detail-datetime"></b></div><div class="detail-row"><span>Duración</span><b id="detail-hours"></b></div><div class="detail-row"><span>Adicionales</span><b id="detail-addons"></b></div><div class="detail-row"><span>Origen</span><b id="detail-source"></b></div><div class="detail-row"><span>Agendado por</span><b id="detail-created-by"></b></div><div class="detail-finance"><div><span>Monto total</span><b id="detail-total"></b></div><div><span id="detail-deposit-label">Abono 30%</span><b id="detail-deposit"></b></div><div><span id="detail-balance-label">Saldo pendiente</span><b id="detail-balance"></b></div></div><label class="status-label" for="detail-status">Estado de la reserva</label><select id="detail-status" class="detail-status"><option>PENDIENTE</option><option>CONFIRMADO</option><option>EN_SESION</option><option>EN_EDICION</option><option>ENTREGADO</option><option>CANCELADO</option></select><p id="detail-status-error" class="form-error" role="alert" aria-live="polite"></p></section></div>
+        <section class="detail-info"><div class="detail-row"><span>Servicio</span><b id="detail-service"></b></div><div class="detail-row"><span>Ubicación</span><b id="detail-location"></b></div><div class="detail-row"><span>Fecha y hora</span><b id="detail-datetime"></b></div><div class="detail-row"><span>Duración</span><b id="detail-hours"></b></div><div class="detail-row"><span>Adicionales</span><b id="detail-addons"></b></div><div class="detail-row"><span>Origen</span><b id="detail-source"></b></div><div class="detail-row"><span>Agendado por</span><b id="detail-created-by"></b></div><div class="detail-finance"><div><span>Monto total</span><b id="detail-total"></b></div><div><span id="detail-deposit-label">Abono 30%</span><b id="detail-deposit"></b></div><div><span id="detail-balance-label">Saldo pendiente</span><b id="detail-balance"></b></div></div><label class="status-label" for="detail-status">Estado de la reserva</label><select id="detail-status" class="detail-status"><option>PENDIENTE</option><option>CONFIRMED</option><option>EN_SESION</option><option>EN_EDICION</option><option>ENTREGADO</option><option>COMPLETED</option><option>CANCELLED</option></select><p id="detail-status-error" class="form-error" role="alert" aria-live="polite"></p></section></div>
       <section class="appointment-identity-strip" aria-label="Identidad y reputación del cliente"><div><span>Cédula</span><strong id="detail-cedula">Sin registrar</strong></div><span id="detail-whatsapp-status" class="identity-status"></span><div><span>Inasistencias</span><strong id="detail-strikes">0</strong></div></section>
-      <div id="detail-quick-actions" class="appointment-operation-actions appointment-quick-actions" hidden><button class="primary-button" type="button" data-quick-status="CONFIRMADO">Aprobar cita</button><button class="today-button" type="button" data-quick-status="RECHAZADA">Rechazar y liberar</button><button class="today-button" type="button" data-quick-status="NO_SHOW">Marcar No-Show</button><p id="quick-action-error" class="form-error" role="alert" aria-live="polite"></p></div>
+      <div id="detail-quick-actions" class="appointment-operation-actions appointment-quick-actions" hidden><button class="primary-button" type="button" data-quick-status="CONFIRMED">Aprobar cita</button><button class="today-button" type="button" data-quick-status="RECHAZADA">Rechazar y liberar</button><button class="today-button" type="button" data-quick-status="NO_SHOW">Marcar No-Show</button><p id="quick-action-error" class="form-error" role="alert" aria-live="polite"></p></div>
       <section class="appointment-operations" aria-labelledby="appointment-team-title"><h3 id="appointment-team-title">Equipo asignado</h3><div class="appointment-operation-grid"><label for="detail-photographer">Fotógrafo<input id="detail-photographer" class="client-field" maxlength="120"></label><label for="detail-assistant">Asistente<input id="detail-assistant" class="client-field" maxlength="120"></label><label for="detail-editor">Editor<input id="detail-editor" class="client-field" maxlength="120"></label></div><div class="appointment-operation-actions"><button id="save-team-assignment" class="today-button" type="button">Guardar equipo</button><p id="team-assignment-error" class="form-error" role="alert" aria-live="polite"></p></div></section>
       <section class="appointment-notes"><label for="detail-internal-notes">Nota interna</label><textarea id="detail-internal-notes" class="client-field" maxlength="2000"></textarea><div class="appointment-operation-actions"><button id="save-internal-notes" class="today-button" type="button">Guardar nota</button><p id="internal-notes-error" class="form-error" role="alert" aria-live="polite"></p></div></section>
       <section class="appointment-galleries" aria-labelledby="detail-gallery-title"><h3 id="detail-gallery-title">Galerías privadas</h3>
@@ -195,7 +213,7 @@
   <script>window.apiUrl = path => `${window.API_BASE_URL || ""}${path}`; window.ADMIN_AUTHENTICATED = {{ admin_authenticated|yesno:"true,false" }}; lucide.createIcons();</script>
   <script src="{% static 'js/field-requirements.js' %}"></script>
   <script src="{% static 'js/themes.js' %}?v=20261206-3"></script>
-  <script src="{% static 'js/private.js' %}?v=20261222-1"></script>
+  <script src="{% static 'js/private.js' %}?v=20261224-workspace-1"></script>
   <script src="{% static 'js/admin-navigation.js' %}?v=20261206-2"></script>
 </body>
 </html>

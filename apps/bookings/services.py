@@ -1,7 +1,8 @@
 import calendar
 import hashlib
+import uuid
 from datetime import date, datetime, timedelta
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_HALF_EVEN
 
 from django.conf import settings
 from django.db import IntegrityError, connection, transaction
@@ -9,14 +10,17 @@ from django.db.models import Q
 from django.utils import timezone
 
 from apps.accounts.models import Client, CodigoVerificacionWhatsApp, EmailVerification
-from apps.catalog.models import PortfolioSettings, Service
+from apps.catalog.models import BCVRate, PortfolioSettings, Service
+from apps.catalog.services import get_booking_amounts
 
-from .constants import PUBLIC_TIME_SLOTS
+from .constants import BOOKING_TIME_SLOTS, PUBLIC_TIME_SLOTS
 from .models import (
     ACTIVE_STATUSES,
     Appointment,
     AppointmentAuditLog,
     AvailabilityBlock,
+    BookingSlotHold,
+    BCVExchangeRate,
     NotificationDelivery,
     Payment,
     SlotLock,
@@ -42,6 +46,14 @@ def _record_appointment_event(appointment, action, summary, actor=None, details=
 
 
 def pago_movil_ves_rate():
+    catalog_rate = BCVRate.get_current_rate()
+    if catalog_rate:
+        return catalog_rate
+    current_rate = BCVExchangeRate.objects.first()
+    if current_rate:
+        if current_rate.value_date < timezone.localdate() - timedelta(days=10):
+            return None
+        return current_rate.rate
     try:
         rate = Decimal(str(settings.PAGO_MOVIL_VES_PER_USD))
     except (AttributeError, InvalidOperation, TypeError, ValueError):
@@ -78,7 +90,7 @@ def get_booking_buffer_minutes():
     return record.booking_buffer_minutes if record else 0
 
 
-def _public_day(day, appointments, requested_hours, availability_blocks=(), buffer_minutes=0):
+def _public_day(day, appointments, requested_hours, availability_blocks=(), buffer_minutes=0, time_slots=None):
     buffer_minutes = max(0, int(buffer_minutes))
     ranges = []
     for appointment in appointments:
@@ -107,7 +119,7 @@ def _public_day(day, appointments, requested_hours, availability_blocks=(), buff
         })
 
     slots = []
-    for time_slot in PUBLIC_TIME_SLOTS:
+    for time_slot in time_slots if time_slots is not None else PUBLIC_TIME_SLOTS:
         start = _minutes_from_time(time_slot)
         end = start + requested_hours * 60
         conflicts = [
@@ -166,15 +178,56 @@ def cleanup_expired_locks():
         SlotLock.objects.filter(expires_at__lte=now).delete()
 
 
-def public_slots(day, requested_hours=2):
+def _active_hold_rows(start, end):
+    return [{"date": hold.date, "time_slot": hold.time_slot, "selected_hours": hold.selected_hours,
+             "status": Appointment.Status.PENDING}
+            for hold in BookingSlotHold.objects.filter(date__gte=start, date__lt=end, expires_at__gt=timezone.now())]
+
+
+def _lock_booking_day(day):
+    if connection.vendor == "postgresql":
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_try_advisory_xact_lock(hashtext(%s)::bigint)", [day.isoformat()])
+            if not cursor.fetchone()[0]:
+                raise ValueError("La agenda esta siendo actualizada. Intenta de nuevo.")
+
+
+@transaction.atomic
+def reserve_booking_slot(day, time_slot, pricing, owner_key, rate):
+    _lock_booking_day(day)
+    BookingSlotHold.objects.filter(expires_at__lte=timezone.now()).delete()
+    start = _minutes_from_time(time_slot)
+    end = start + pricing["selectedHours"] * 60
+    buffer_minutes = get_booking_buffer_minutes()
+    active = list(Appointment.objects.filter(date=day, status__in=ACTIVE_STATUSES, is_demo=False).select_for_update(nowait=True))
+    holds = list(BookingSlotHold.objects.filter(date=day, expires_at__gt=timezone.now()).select_for_update(nowait=True))
+    occupied = active + [hold for hold in holds if hold.owner_key != owner_key]
+    if _block_conflicts(day, start, end) or any(
+        start < _minutes_from_time(item.time_slot) + item.selected_hours * 60 + buffer_minutes
+        and _minutes_from_time(item.time_slot) - buffer_minutes < end for item in occupied
+    ):
+        raise ValueError("Ese horario ya no esta disponible. Elige otro antes de realizar el pago.")
+    existing = next((hold for hold in holds if hold.owner_key == owner_key and hold.time_slot == time_slot
+                     and hold.selected_hours == pricing["selectedHours"] and hold.pricing == pricing), None)
+    if existing:
+        return existing
+    BookingSlotHold.objects.filter(owner_key=owner_key).delete()
+    return BookingSlotHold.objects.create(owner_key=owner_key, date=day, time_slot=time_slot,
+                                         selected_hours=pricing["selectedHours"], pricing=pricing, bcv_rate=rate,
+                                         expires_at=timezone.now() + timedelta(minutes=15))
+
+
+def public_slots(day, requested_hours=2, booking_schedule=False):
     cleanup_expired_locks()
     rows = list(Appointment.objects.filter(
         date=day,
         status__in=ACTIVE_STATUSES,
         is_demo=False,
     ).values("time_slot", "selected_hours", "status"))
+    rows.extend(_active_hold_rows(day, day + timedelta(days=1)))
     blocks = list(AvailabilityBlock.objects.filter(date=day).values("time_slot", "duration_hours", "all_day"))
-    slots = _public_day(day, rows, requested_hours, blocks, get_booking_buffer_minutes())["slots"]
+    slots = _public_day(day, rows, requested_hours, blocks, get_booking_buffer_minutes(),
+                        BOOKING_TIME_SLOTS if booking_schedule else None)["slots"]
     minimum_start = timezone.now() + timedelta(hours=24)
     for slot in slots:
         if _slot_start_datetime(day, slot["timeSlot"]) < minimum_start:
@@ -182,7 +235,7 @@ def public_slots(day, requested_hours=2):
     return slots
 
 
-def public_calendar(month, requested_hours=2):
+def public_calendar(month, requested_hours=2, booking_schedule=False):
     cleanup_expired_locks()
     start = datetime.strptime(f"{month}-01", "%Y-%m-%d").date()
     day_count = calendar.monthrange(start.year, start.month)[1]
@@ -199,6 +252,8 @@ def public_calendar(month, requested_hours=2):
     by_date = {}
     for appointment in appointments:
         by_date.setdefault(appointment["date"], []).append(appointment)
+    for hold in _active_hold_rows(start, end):
+        by_date.setdefault(hold["date"], []).append(hold)
 
     blocks_by_date = {}
     for block in availability_blocks:
@@ -216,6 +271,7 @@ def public_calendar(month, requested_hours=2):
             requested_hours,
             blocks_by_date.get(current, []),
             buffer_minutes,
+            BOOKING_TIME_SLOTS if booking_schedule else None,
         )
         if current < today:
             day["status"] = "Cerrado"
@@ -236,7 +292,25 @@ def public_calendar(month, requested_hours=2):
 
 
 def serialize_appointment(appointment):
+    from apps.accounts.services.whatsapp_service import WhatsAppMessageBuilder
+
+    links = {}
+    if not appointment.is_demo:
+        try:
+            phone = appointment.client.telefono_whatsapp or appointment.client.phone
+            links["reminder"] = WhatsAppMessageBuilder.link(phone, WhatsAppMessageBuilder.reminder(appointment))
+            if appointment.deposit_paid_at:
+                links["confirmation"] = WhatsAppMessageBuilder.link(phone, WhatsAppMessageBuilder.confirmation(appointment))
+        except ValueError:
+            pass
     return {
+        "whatsappLinks": links,
+        "totalUsd": str(appointment.total_usd) if appointment.total_usd is not None else None,
+        "depositUsd": str(appointment.deposit_usd) if appointment.deposit_usd is not None else None,
+        "balanceDueUsd": str(appointment.balance_due_usd) if appointment.balance_due_usd is not None else None,
+        "depositVes": str(appointment.deposit_ves) if appointment.deposit_ves is not None else None,
+        "balanceDueVes": str(appointment.balance_due_ves) if appointment.balance_due_ves is not None else None,
+        "bcvRate": str(appointment.bcv_rate) if appointment.bcv_rate is not None else None,
         "id": str(appointment.id),
         "clientId": str(appointment.client_id),
         "client": {
@@ -263,8 +337,8 @@ def serialize_appointment(appointment):
         "addonIds": appointment.addon_ids,
         "status": appointment.status,
         "totalAmount": appointment.total_amount,
-        "depositAmount": appointment.deposit_amount,
-        "balanceDue": appointment.balance_due,
+        "depositAmount": float(appointment.deposit_usd) if appointment.deposit_usd is not None else appointment.deposit_amount,
+        "balanceDue": float(appointment.balance_due_usd) if appointment.balance_due_usd is not None else appointment.balance_due,
         "isDemo": appointment.is_demo,
         "expiresAt": appointment.expires_at.timestamp() if appointment.expires_at else None,
         "assignedStaff": appointment.assigned_staff,
@@ -278,19 +352,21 @@ def serialize_appointment(appointment):
 @transaction.atomic
 def create_appointment(
     payload, pricing, created_by=None, booking_source=Appointment.BookingSource.PUBLIC, is_demo=False,
-    confirm_immediately=False, pending_approval=False,
+    confirm_immediately=False, pending_approval=False, hold=None,
 ):
     cleanup_expired_locks()
     requested_date = date.fromisoformat(payload["date"])
-    if connection.vendor == "postgresql":
-        with connection.cursor() as cursor:
-            cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s)::bigint)", [requested_date.isoformat()])
+    _lock_booking_day(requested_date)
 
     active = Appointment.objects.filter(
         date=requested_date,
         status__in=ACTIVE_STATUSES,
         is_demo=False,
-    ).select_for_update()
+    ).select_for_update(nowait=True)
+    holds = BookingSlotHold.objects.filter(date=requested_date, expires_at__gt=timezone.now()).select_for_update(nowait=True)
+    if hold:
+        holds = holds.exclude(pk=hold.pk)
+    active = list(active) + list(holds)
     candidate_start = _minutes_from_time(payload["timeSlot"])
     candidate_end = candidate_start + pricing["selectedHours"] * 60
     buffer_minutes = get_booking_buffer_minutes()
@@ -380,7 +456,7 @@ def create_appointment(
     service = Service.objects.get(pk=pricing["service"]["id"])
     expires_at = None if confirm_immediately else timezone.now() + timedelta(
         hours=24 if pending_approval else 0,
-        minutes=0 if pending_approval else 30,
+        minutes=0 if pending_approval else 15,
     )
     try:
         with transaction.atomic():
@@ -408,12 +484,15 @@ def create_appointment(
                 deposit_amount=0 if confirm_immediately or pending_approval else pricing["deposit"],
                 balance_due=pricing["total"] if confirm_immediately or pending_approval else pricing["remainingBalance"],
                 expires_at=expires_at,
+                concurrency_lock_expires=hold.expires_at if hold else expires_at,
                 booking_source=booking_source,
                 cash_due_at_session=confirm_immediately or pending_approval,
                 is_demo=is_demo,
                 internal_notes="DEMO: reserva de prueba; no afecta la disponibilidad ni genera notificaciones." if is_demo else "",
                 created_by=created_by,
             )
+            if hold:
+                hold.delete()
             if not is_demo and not confirm_immediately:
                 SlotLock.objects.create(
                     date=requested_date,
@@ -496,6 +575,12 @@ def update_status(appointment_id, status, actor=None):
         return None
     previous_status = appointment.status
     previous_status_label = appointment.get_status_display()
+    if status == Appointment.Status.COMPLETED:
+        appointment_end = timezone.make_aware(datetime.combine(appointment.date, datetime.strptime(appointment.time_slot, "%H:%M").time()))
+        if appointment_end + timedelta(hours=appointment.selected_hours) > timezone.now() or not Payment.objects.filter(
+            appointment=appointment, payment_type=Payment.Type.BALANCE, verified=True, status=Payment.Status.SUCCEEDED,
+        ).exists():
+            raise ValueError("Registra primero el saldo del 70% y confirma que la sesion finalizo.")
     payable_workflow_statuses = {
         Appointment.Status.CONFIRMED,
         Appointment.Status.IN_SESSION,
@@ -630,7 +715,8 @@ def update_internal_notes(appointment_id, notes, actor=None):
 
 
 @transaction.atomic
-def submit_payment_proof(appointment_id, reference, reported_amount, sender_phone, sender_bank, evidence, is_demo=False):
+def submit_payment_proof(appointment_id, reference, reported_amount, sender_phone, sender_bank, evidence, is_demo=False,
+                         held_rate=None, strict_amount=False, payment_method="pago_movil"):
     cleanup_expired_locks()
     appointment = Appointment.objects.select_for_update().filter(pk=appointment_id).first()
     if not appointment:
@@ -643,18 +729,23 @@ def submit_payment_proof(appointment_id, reference, reported_amount, sender_phon
         raise ValueError("Ya recibimos un comprobante para esta reserva y está pendiente de revisión.")
     if Payment.objects.filter(transaction_ref=reference).exists():
         raise ValueError("Ese número de referencia ya fue enviado.")
-    ves_rate = pago_movil_ves_rate()
+    ves_rate = held_rate if held_rate is not None else pago_movil_ves_rate()
     if not ves_rate:
         raise ValueError("El pago en bolívares no está configurado. Contacta al estudio.")
 
+    amounts = get_booking_amounts(appointment.total_amount, ves_rate)
+    if strict_amount and reported_amount != amounts["deposit_ves"]:
+        raise ValueError(f"El abono debe ser exactamente {amounts['deposit_ves']} VES.")
     payment = Payment(
         appointment=appointment,
         transaction_ref=reference,
         amount=appointment.deposit_amount,
-        payment_method="pago_movil_demo" if is_demo else "pago_movil",
+        amount_usd=amounts["deposit_usd"],
+        amount_ves=reported_amount,
+        payment_method="pago_movil_demo" if is_demo else payment_method,
         reported_amount=reported_amount,
         currency="VES",
-        expected_amount_ves=(Decimal(appointment.deposit_amount) * ves_rate).quantize(Decimal("0.01")),
+        expected_amount_ves=amounts["deposit_ves"],
         ves_rate_applied=ves_rate,
         sender_phone=sender_phone,
         sender_bank=sender_bank,
@@ -670,7 +761,21 @@ def submit_payment_proof(appointment_id, reference, reported_amount, sender_phon
 
     review_expires_at = timezone.now() + timedelta(hours=48)
     appointment.expires_at = review_expires_at
-    appointment.save(update_fields=["expires_at"])
+    appointment.total_usd = amounts["total_usd"]
+    appointment.deposit_usd = amounts["deposit_usd"]
+    appointment.balance_due_usd = amounts["balance_usd"]
+    appointment.bcv_rate = ves_rate
+    appointment.bcv_rate_applied = ves_rate
+    appointment.deposit_ves = amounts["deposit_ves"]
+    appointment.balance_due_ves = amounts["balance_ves"]
+    appointment.payment_method_deposit = payment_method
+    appointment.payment_reference_deposit = reference
+    appointment.receipt_image = payment.evidence.name
+    appointment.save(update_fields=[
+        "expires_at", "total_usd", "deposit_usd", "balance_due_usd", "bcv_rate", "bcv_rate_applied",
+        "deposit_ves", "balance_due_ves", "payment_method_deposit",
+        "payment_reference_deposit", "receipt_image",
+    ])
     if not is_demo:
         SlotLock.objects.update_or_create(
             appointment=appointment,
@@ -784,8 +889,21 @@ def create_cash_booking(reservation, pricing, verification_token, whatsapp_token
 @transaction.atomic
 def create_appointment_with_payment_proof(
     reservation, pricing, verification_token, reference, reported_amount, sender_phone, sender_bank, evidence,
-    trusted_client=None, is_demo=False,
+    trusted_client=None, is_demo=False, hold_token=None, owner_key="", payment_method="pago_movil",
 ):
+    hold = None
+    if hold_token and not is_demo:
+        try:
+            hold_token = uuid.UUID(str(hold_token))
+        except (ValueError, TypeError, AttributeError) as error:
+            raise ValueError("La retencion del horario no es valida.") from error
+        hold = BookingSlotHold.objects.select_for_update(nowait=True).filter(
+            pk=hold_token, owner_key=owner_key, date=reservation["date"], time_slot=reservation["timeSlot"],
+            expires_at__gt=timezone.now(), selected_hours=pricing["selectedHours"],
+        ).first()
+        if not hold or hold.pricing["service"]["id"] != pricing["service"]["id"] or hold.pricing["addons"] != pricing["addons"]:
+            raise ValueError("La retencion del horario vencio o cambio la sesion. Selecciona de nuevo fecha y hora.")
+        pricing = hold.pricing
     verification = None
     if trusted_client:
         reservation = {
@@ -812,7 +930,7 @@ def create_appointment_with_payment_proof(
         if not verification:
             raise PermissionError("Verifica tu correo antes de enviar el comprobante.")
 
-    appointment = create_appointment(reservation, pricing, is_demo=is_demo)
+    appointment = create_appointment(reservation, pricing, is_demo=is_demo, hold=hold)
     if not appointment:
         return None
     payment = submit_payment_proof(
@@ -823,11 +941,14 @@ def create_appointment_with_payment_proof(
         sender_bank,
         evidence,
         is_demo=is_demo,
+        held_rate=hold.bcv_rate if hold else None,
+        strict_amount=bool(hold),
+        payment_method=payment_method,
     )
     if verification:
         verification.consumed_at = timezone.now()
         verification.save(update_fields=["consumed_at"])
-    return {"appointment": appointment, "payment": payment}
+    return {"appointment": serialize_appointment(payment.appointment), "payment": payment}
 
 
 @transaction.atomic
@@ -850,12 +971,14 @@ def review_payment(payment_id, decision, note=""):
     payment.status = Payment.Status.SUCCEEDED if decision == "approve" else Payment.Status.FAILED
     payment.review_note = note[:240]
     payment.reviewed_at = now
-    payment.save(update_fields=["status", "review_note", "reviewed_at"])
+    payment.verified = decision == "approve"
+    payment.save(update_fields=["status", "review_note", "reviewed_at", "verified"])
 
     if decision == "approve":
         appointment.status = Appointment.Status.CONFIRMED
         appointment.expires_at = None
-        appointment.save(update_fields=["status", "expires_at"])
+        appointment.deposit_paid_at = now
+        appointment.save(update_fields=["status", "expires_at", "deposit_paid_at"])
         SlotLock.objects.filter(appointment=appointment).delete()
     else:
         retry_expires_at = now + timedelta(minutes=30)

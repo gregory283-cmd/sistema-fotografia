@@ -1,10 +1,11 @@
+{% load static %}
 <main id="client-view">
     <form id="booking-csrf-form" hidden>{% csrf_token %}</form>
     <input id="booking-website" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px">
     <input id="client-cedula" type="hidden" value="{% if client_account %}{{ client_account.cedula|default:'' }}{% endif %}">
     <input id="client-whatsapp-verified" type="hidden" value="{% if client_account and client_account.whatsapp_verificado %}true{% else %}false{% endif %}">
-  <section class="booking-section" id="booking" data-current-step="1" data-cop-per-usd="{{ site_catalog.copPerUsd }}">
-    <div class="booking-layout">
+  <section class="booking-section" id="booking" data-current-step="1">
+    <div class="booking-layout booking-container">
       <div class="booking-options">
         <nav class="booking-steps" aria-label="Progreso de reserva">
           <button type="button" data-step-jump="1"><span class="booking-step-number">01</span><span>Sesión</span></button>
@@ -15,18 +16,19 @@
         <section class="glass config-block wizard-panel active" data-wizard-step="1">
           <h1>Elige tu sesión</h1>
           <div class="service-grid" id="service-grid">
-            {% for service in site_catalog.services %}<button class="service-card{% if forloop.first %} active{% endif %}" data-service="{{ service.id }}" data-base="{{ service.basePrice }}" data-base-hours="{{ service.baseHours }}" data-hourly-rate="{{ service.hourlyRate }}" data-name="{{ service.title }}"><i data-lucide="{% if service.id == 'wedding' %}heart{% elif service.id == 'commercial' %}sparkles{% elif service.id == 'editorial' %}scan-eye{% else %}aperture{% endif %}"></i><b>{{ service.title }}</b><span>Desde ${{ service.basePrice }} USD · Incluye {{ service.baseHours }} h</span><small class="service-card-cop" data-cop-amount="{{ service.basePrice }}">COP</small></button>{% endfor %}
+            {% for service in site_catalog.services %}<button class="service-card{% if forloop.first %} active{% endif %}" data-service="{{ service.id }}" data-base="{{ service.basePrice }}" data-base-hours="{{ service.baseHours }}" data-hourly-rate="{{ service.hourlyRate }}" data-name="{{ service.title }}"><i data-lucide="{% if service.id == 'wedding' %}heart{% elif service.id == 'commercial' %}sparkles{% elif service.id == 'editorial' %}scan-eye{% else %}aperture{% endif %}"></i><b>{{ service.title }}</b><span>Desde ${{ service.basePrice }} USD · Incluye {{ service.baseHours }} h</span></button>{% endfor %}
           </div>
         </section>
         <section class="booking-agenda-card wizard-panel" data-wizard-step="2" aria-label="Fecha y hora">
           <div class="agenda-controls">
             <div class="agenda-duration" role="group" aria-label="Duración">
-              Duración <button id="hours-less" aria-label="Reducir duración">−</button><output id="hours-display"></output><button id="hours-more" aria-label="Aumentar duración">+</button>
+              <span class="agenda-control-label">Duración</span>
+              <div class="agenda-duration-picker"><button id="hours-less" aria-label="Reducir duración">−</button><output id="hours-display"></output><button id="hours-more" aria-label="Aumentar duración">+</button></div>
               <small id="hours-detail"></small>
             </div>
-            <div class="agenda-location" role="group" aria-label="Lugar">Lugar
-              <button class="location-option active" data-location="studio" aria-pressed="true">Estudio Eusnolia</button>
-              <button class="location-option" data-location="exterior" aria-pressed="false">Exterior / Locación</button>
+            <div class="agenda-location" role="group" aria-label="Lugar"><span class="agenda-control-label">Lugar</span>
+              <div class="agenda-location-picker"><button class="location-option active" data-location="studio" aria-pressed="true"><i data-lucide="landmark" aria-hidden="true"></i>Estudio Eusnolia</button>
+              <button class="location-option" data-location="exterior" aria-pressed="false"><i data-lucide="map-pin" aria-hidden="true"></i>Exterior / Locación</button></div>
             </div>
           </div>
           <div class="agenda-body">
@@ -36,7 +38,7 @@
           <div class="agenda-legend"><span>Disponible</span><span>Pocos cupos</span><span>Cerrado</span></div>
           </div>
           <section class="agenda-slots" aria-labelledby="wizard-selected-date">
-            <header aria-live="polite"><h2 id="wizard-selected-date">Horarios</h2><span id="wizard-day-status">Elige un día disponible en el calendario para ver los horarios.</span></header>
+            <header aria-live="polite"><p class="agenda-slots-label">Horarios disponibles</p><h2 id="wizard-selected-date">Elige una fecha</h2><span id="wizard-day-status">Elige un día disponible en el calendario para ver los horarios.</span></header>
             <div id="wizard-time-slots"></div>
           </section>
           </div>
@@ -44,7 +46,7 @@
         <section class="glass config-block wizard-panel booking-extras-panel" data-wizard-step="3" aria-labelledby="booking-extras-title">
           <header class="booking-step-heading"><p class="booking-step-kicker">EL TOQUE FINAL</p><h2 id="booking-extras-title">Adicionales para tu sesión</h2></header>
           {% if site_catalog.addons %}
-            <div class="booking-extras">{% for addon in site_catalog.addons %}<label><input type="checkbox" class="addon-checkbox" data-addon="{{ addon.id }}" data-price="{{ addon.price }}" data-title="{{ addon.name }}"><b>{{ addon.name }}</b><strong><span>+${{ addon.price }} USD</span><small class="addon-cop-price" data-cop-amount="{{ addon.price }}">COP</small></strong></label>{% endfor %}</div>
+            <div class="booking-extras">{% for addon in site_catalog.addons %}<label><input type="checkbox" class="addon-checkbox" value="{{ addon.id }}" data-addon="{{ addon.id }}" data-price="{{ addon.price }}" data-title="{{ addon.name }}"><b>{{ addon.name }}</b><strong>+${{ addon.price }} USD</strong></label>{% endfor %}</div>
           {% else %}
             <p class="booking-empty-extras">No hay adicionales disponibles para esta sesión.</p>
           {% endif %}
@@ -65,48 +67,50 @@
             <div id="email-verification-panel" class="email-verification-panel" hidden><label for="email-verification-code">Código de 6 dígitos</label><div class="email-verification-code-row"><input id="email-verification-code" class="client-field" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required><button id="verify-email-code" class="primary-button email-verification-verify-button" type="button"><i data-lucide="shield-check" aria-hidden="true"></i> Verificar correo</button></div></div>
             <div class="notification-consents"><label><input id="email-notifications-consent" type="checkbox" checked> Acepto recibir por correo actualizaciones sobre mi reserva, pagos y galería.</label><label><input id="whatsapp-notifications-consent" type="checkbox" checked> Acepto recibir por WhatsApp actualizaciones sobre mi reserva y pagos.</label></div>
           {% endif %}
-          <div class="booking-production-details">
-            <label for="session-location-detail">Tipo / lugar de sesión</label>
-            <input id="session-location-detail" class="client-field" type="text" maxlength="240" placeholder="Ej.: Estudio, Playa El Agua o locación a convenir">
-            <div class="booking-detail-grid">
-              <label for="session-people">Cantidad aproximada de personas<input id="session-people" class="client-field" type="number" min="0" max="99" inputmode="numeric"></label>
-              <label for="session-wardrobe">Cambios de vestuario<input id="session-wardrobe" class="client-field" type="number" min="0" max="99" inputmode="numeric"></label>
-            </div>
-            <label for="session-creative-note">Nota creativa / referencias</label>
-            <textarea id="session-creative-note" class="client-field" maxlength="2000" rows="3" placeholder="Idea, ocasión especial, preferencias de luz o estilo"></textarea>
-            <label class="booking-policy-check"><input id="booking-policy-accepted" type="checkbox"><span>Acepto la política de reserva y reagendamiento: <span id="deposit-policy" hidden>el abono no es reembolsable, </span>debo avisar con el mínimo establecido por el estudio y la galería privada se entrega según el plazo indicado.</span></label>
-            <small class="booking-timezone-note">Hora local del estudio.</small>
-          </div>
+          <label class="booking-policy-check"><input id="booking-policy-accepted" type="checkbox"><span>Acepto la política de reserva y reagendamiento: <span id="deposit-policy" hidden>el abono no es reembolsable, </span>debo avisar con el mínimo establecido por el estudio y la galería privada se entrega según el plazo indicado.</span></label>
         </section>
         <a class="booking-chat" target="_blank" rel="noopener noreferrer" hidden><i data-lucide="message-circle" aria-hidden="true"></i>Consultar por WhatsApp</a>
       </div>
       <aside class="booking-summary" aria-label="Resumen de reserva">
         <header><h2>Resumen de reserva</h2><span id="booking-status">Falta fecha</span></header>
-        <div><strong id="summary-category"></strong><small id="summary-session"></small></div>
-        <div class="booking-costs" aria-live="polite">
-          <div>Servicio <b id="summary-base"></b></div>
-          <div id="summary-hours-row"><span>Horas adicionales (<span id="summary-hours-count"></span>)</span><b id="summary-hours-cost"></b></div>
-          <div id="summary-addons-row">Adicionales <b id="summary-addons-cost"></b></div>
-          <div id="season-row" hidden>Temporada <b id="season-cost"></b></div>
-          <div class="booking-total">Total <div><strong id="total-price"></strong><small id="total-price-cop"></small></div></div>
-        </div>
-        <div class="booking-when"><i data-lucide="calendar-days"></i><div><b id="wizard-selected-date-summary"></b><small id="wizard-selected-time"></small></div></div>
-        <div class="booking-payment" id="payment-status" role="status">Consultando forma de pago…</div>
-        <div class="booking-payment" id="payment-deposit" hidden>
-          <b id="payment-label">Pago Móvil</b>
-          <div>Abono hoy (30%): <strong id="summary-deposit-usd"></strong> · <span id="summary-deposit-cop"></span></div>
-          <b id="summary-deposit-ves" hidden></b>
-          <div>Saldo el día (70%): <strong id="summary-balance-usd"></strong></div>
-          <small>Se confirma al validar tu comprobante.</small>
-        </div>
-        <div class="booking-actions">
-          <p id="booking-error" class="form-error" role="alert"></p>
-          <div class="booking-forward">
-            <div class="booking-mobile-price">Total<strong id="mobile-wizard-total"></strong></div>
-            <button id="resume-payment" type="button" hidden>Reservar sesión</button>
-            <button id="wizard-next" type="button" disabled>Continuar →</button>
-          </div>
-          <button id="wizard-back" type="button">← Volver a servicios</button>
+        <div class="booking-summary-columns">
+          <section class="booking-specifications" aria-label="Especificaciones">
+            <h3>Especificaciones</h3>
+            <div class="booking-summary-cover"><img src="{% static 'images/eusnolia.jpg' %}" data-fallback-src="{% static 'images/eusnolia.jpg' %}" alt="Eusnolia con su cámara en el estudio"><span id="summary-image-label">Sesión</span></div>
+            <div class="booking-session-title"><strong id="summary-category"></strong><small id="summary-session"></small></div>
+            <dl class="booking-spec-list">
+              <div><dt><i data-lucide="map-pin"></i>Lugar</dt><dd id="summary-location">Estudio Eusnolia · Interior</dd></div>
+              <div><dt><i data-lucide="calendar-days"></i>Fecha</dt><dd id="wizard-selected-date-summary">Sin seleccionar</dd></div>
+              <div><dt><i data-lucide="clock-3"></i>Hora</dt><dd id="wizard-selected-time">Sin seleccionar</dd></div>
+            </dl>
+            <div class="booking-costs" aria-live="polite">
+              <div>Servicio base <b id="summary-base"></b></div>
+              <div id="summary-hours-row"><span>Horas adicionales (<span id="summary-hours-count"></span>)</span><b id="summary-hours-cost"></b></div>
+              <div id="summary-addons-row">Adicionales <b id="summary-addons-cost"></b></div>
+              <div id="season-row" hidden>Temporada <b id="season-cost"></b></div>
+            </div>
+            <div class="booking-rate-detail"><span>Tasa Oficial BCV</span><p id="booking-bcv-rate" role="status" aria-live="polite">Consultando tasa oficial…</p><small id="booking-rate-freshness"></small></div>
+            <div class="booking-spec-total"><span>Total en Bs.</span><b id="summary-total-ves">—</b></div>
+          </section>
+          <section class="booking-payment-column" aria-label="Desglose de pago">
+            <h3>Desglose de pago</h3>
+            <div class="booking-total"><span>Total:</span><div><strong id="total-price"></strong><small id="summary-total-ves-payment">—</small></div></div>
+            <div class="booking-payment" id="payment-status" role="status">Consultando forma de pago…</div>
+            <div id="payment-deposit" hidden>
+              <div class="booking-pay-today"><span>Pagar hoy (30% abono)</span><strong id="summary-deposit-usd"></strong><small id="summary-deposit-ves"></small><p>Para reservar y congelar fecha</p></div>
+              <div class="booking-pay-balance"><span>Saldo el día de la cita (70%)</span><strong id="summary-balance-usd"></strong><small id="summary-balance-ves"></small><p>A pagar en divisas en la sesión</p></div>
+              <p class="booking-payment-method"><i data-lucide="check"></i><span id="payment-label">Pago Móvil / Transferencia en Bolívares (VES)</span></p>
+            </div>
+            <div class="booking-actions">
+              <p id="booking-error" class="form-error" role="alert"></p>
+              <div class="booking-forward">
+                <div class="booking-mobile-price">Total<strong id="mobile-wizard-total"></strong></div>
+                <button id="resume-payment" type="button" hidden>Reservar sesión</button>
+                <button id="wizard-next" type="button" disabled>Continuar →</button>
+              </div>
+              <button id="wizard-back" type="button">← Volver a servicios</button>
+            </div>
+          </section>
         </div>
         <input id="event-date" type="hidden" required><select id="quick-time" hidden aria-label="Horario preferido"><option value="">Elige un horario disponible</option></select>
       </aside>

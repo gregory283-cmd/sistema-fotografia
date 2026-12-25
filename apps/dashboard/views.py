@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import connection, transaction
-from django.db.models import Count, Q, Sum
+from django.db.models import Count, DecimalField, Q, Sum
 from django.db.models.functions import Coalesce, ExtractMonth, ExtractYear, TruncMonth
 from django.http import JsonResponse
 from django.urls import reverse
@@ -15,7 +15,8 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from apps.accounts.auth import admin_required, client_required
 from apps.core.http import api_error, json_payload
-from apps.bookings.models import Appointment, AppointmentAuditLog, AvailabilityBlock, Payment
+from apps.bookings.models import Appointment, AppointmentAuditLog, AvailabilityBlock, BCVExchangeRate, NotificationDelivery, Payment
+from apps.catalog.models import BCVRate
 from apps.bookings.constants import PUBLIC_TIME_SLOTS
 from apps.bookings.services import (
     assign_staff,
@@ -29,6 +30,17 @@ from apps.catalog.services import get_cop_per_usd
 from apps.galleries.models import Gallery
 from apps.galleries.services import delete_gallery_files
 
+def get_operational_counts():
+    return {
+        "payments_to_review": Payment.objects.filter(status=Payment.Status.REVIEW, appointment__is_demo=False).count(),
+        "sessions_editing": Appointment.objects.filter(status=Appointment.Status.EDITING, is_demo=False).count(),
+        "notifications_sent": NotificationDelivery.objects.filter(status=NotificationDelivery.Status.SENT, appointment__is_demo=False).count(),
+        "notifications_failed": NotificationDelivery.objects.filter(status=NotificationDelivery.Status.FAILED).count(),
+        "notifications_overdue": NotificationDelivery.objects.filter(status=NotificationDelivery.Status.QUEUED,
+            next_attempt_at__lte=timezone.now() - timedelta(minutes=10)).count(),
+    }
+
+
 @require_GET
 @admin_required
 def kpis(request):
@@ -38,6 +50,7 @@ def kpis(request):
         Appointment.Status.IN_SESSION,
         Appointment.Status.EDITING,
         Appointment.Status.DELIVERED,
+        Appointment.Status.COMPLETED,
     ]
     terminal_statuses = [
         Appointment.Status.CANCELLED,
@@ -45,6 +58,7 @@ def kpis(request):
         Appointment.Status.REJECTED,
         Appointment.Status.EXPIRED,
         Appointment.Status.NO_SHOW,
+        Appointment.Status.COMPLETED,
     ]
     appointments = Appointment.objects.filter(is_demo=False).aggregate(
         count=Count("id"),
@@ -64,7 +78,7 @@ def kpis(request):
     aware_end = timezone.make_aware(datetime.combine(period_end, datetime.min.time()))
 
     payment_totals = {
-        (item["month"].year, item["month"].month): item["total"] or 0
+        (item["month"].year, item["month"].month): float(item["total"] or 0)
         for item in Payment.objects.filter(
             status__in=[Payment.Status.SUCCEEDED, Payment.Status.CASH_PAID],
             appointment__is_demo=False,
@@ -73,7 +87,7 @@ def kpis(request):
             | Q(reviewed_at__isnull=True, created_at__gte=aware_start, created_at__lt=aware_end)
         ).annotate(month=TruncMonth(Coalesce("reviewed_at", "created_at")))
         .values("month")
-        .annotate(total=Sum("amount"))
+        .annotate(total=Sum(Coalesce("amount_usd", "amount", output_field=DecimalField(max_digits=14, decimal_places=2))))
     }
     appointment_totals = {
         (item["year"], item["month"]): item["total"]
@@ -98,7 +112,10 @@ def kpis(request):
 
     count = appointments["count"] or 0
     confirmed = appointments["confirmed"] or 0
+    rate = BCVRate.objects.first() or BCVExchangeRate.objects.first()
     return JsonResponse({
+        "bcv": {"rate": str(rate.rate), "valueDate": rate.value_date.isoformat(), "source": rate.source} if rate else None,
+        "operations": get_operational_counts(),
         "monthlyIncome": monthly_income,
         "projectedIncome": appointments["projected"] or 0,
         "activeAppointments": appointments["active"] or 0,
@@ -371,8 +388,8 @@ def client_dashboard(request):
             "status": appointment.status,
             "statusLabel": appointment.get_status_display(),
             "totalAmount": appointment.total_amount,
-            "depositAmount": appointment.deposit_amount,
-            "balanceDue": appointment.balance_due,
+            "depositAmount": float(appointment.deposit_usd) if appointment.deposit_usd is not None else appointment.deposit_amount,
+            "balanceDue": float(appointment.balance_due_usd) if appointment.balance_due_usd is not None else appointment.balance_due,
             "payments": [{
                 "id": str(payment.id),
                 "status": payment.status,
@@ -474,9 +491,9 @@ def _appointment_payload(item, cop_per_usd):
         "addonIds": item.addon_ids,
         "status": item.status,
         "totalAmount": item.total_amount,
-        "totalAmountCop": item.total_amount * cop_per_usd,
-        "depositAmount": item.deposit_amount,
-        "balanceDue": item.balance_due,
+        "totalAmountVes": str(item.deposit_ves + item.balance_due_ves) if item.deposit_ves is not None and item.balance_due_ves is not None else None,
+        "depositAmount": float(item.deposit_usd) if item.deposit_usd is not None else item.deposit_amount,
+        "balanceDue": float(item.balance_due_usd) if item.balance_due_usd is not None else item.balance_due,
         "expiresAt": item.expires_at.timestamp() if item.expires_at else None,
         "expiresAt": item.expires_at.timestamp() if item.expires_at else None,
         "assignedStaff": item.assigned_staff,
@@ -507,7 +524,7 @@ def _appointment_payload(item, cop_per_usd):
         "payments": [{
             "id": str(payment.id),
             "transactionRef": payment.transaction_ref,
-            "amount": payment.amount,
+            "amount": float(payment.amount_usd) if payment.amount_usd is not None else payment.amount,
             "paymentMethod": payment.payment_method,
             "status": payment.status,
             "reportedAmount": str(payment.reported_amount) if payment.reported_amount is not None else None,
@@ -520,8 +537,8 @@ def _appointment_payload(item, cop_per_usd):
             "reviewNote": payment.review_note,
             "receivedAmount": str(payment.received_amount) if payment.received_amount is not None else None,
             "receivedCurrency": payment.received_currency,
-            "amountCop": payment.amount_cop or payment.amount * cop_per_usd,
-            "copRateApplied": payment.cop_rate_applied,
+            "amountUsd": str(payment.amount_usd) if payment.amount_usd is not None else str(payment.amount),
+            "amountVes": str(payment.amount_ves) if payment.amount_ves is not None else None,
             "createdAt": payment.created_at.isoformat(),
             "reviewedAt": payment.reviewed_at.isoformat() if payment.reviewed_at else None,
         } for payment in item.payments.all()],

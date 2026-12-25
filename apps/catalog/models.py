@@ -1,6 +1,52 @@
+import logging
+from decimal import Decimal
+
+from django.core.cache import cache
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
+
+logger = logging.getLogger(__name__)
+
+
+class BCVRate(models.Model):
+    rate = models.DecimalField(max_digits=10, decimal_places=4, validators=[MinValueValidator(Decimal("0.0001"))])
+    date = models.DateField(unique=True, auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    is_manual = models.BooleanField(default=False)
+    source = models.CharField(max_length=100, default="Banco Central de Venezuela (bcv.org.ve)")
+    value_date = models.DateField(default=timezone.localdate)
+
+    class Meta:
+        ordering = ["-value_date", "-updated_at"]
+        constraints = [models.CheckConstraint(condition=models.Q(rate__gt=0), name="catalog_bcv_positive")]
+
+    @classmethod
+    def get_current_rate(cls):
+        from django.conf import settings
+        from .services import fetch_bcv_rate
+
+        key = f"bcv:current:{timezone.localdate()}"
+        current = cache.get(key)
+        if current is not None:
+            latest = cls.objects.values_list("pk", "updated_at").first()
+            if latest != (current.pk, current.updated_at):
+                current = None
+        if current is None:
+            if getattr(settings, "BCV_AUTO_SYNC", True) and not cls.objects.filter(date=timezone.localdate()).exists():
+                if cache.add(f"{key}:sync", True, 60):
+                    try:
+                        fetch_bcv_rate()
+                    except ValueError:
+                        logger.error("No hay tasa BCV del dia; se conserva el ultimo registro verificable.")
+            current = cls.objects.first()
+            if current:
+                cache.set(key, current, 12 * 60 * 60)
+        return current.rate if current else None
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        cache.delete(f"bcv:current:{timezone.localdate()}")
 
 
 class Service(models.Model):

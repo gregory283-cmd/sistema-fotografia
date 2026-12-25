@@ -1,8 +1,76 @@
-from django.conf import settings
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from typing import TypedDict
 
-from .models import AddOn, PortfolioSettings, Service
+from django.conf import settings
+from django.db import transaction
+from django.utils import timezone
+
+from .models import AddOn, BCVRate, PortfolioSettings, Service
 
 DEFAULT_COP_PER_USD = 3500
+
+
+class BookingPaymentAmounts(TypedDict):
+    total_usd: Decimal
+    total_ves: Decimal
+    deposit_usd: Decimal
+    deposit_ves: Decimal
+    balance_usd: Decimal
+    balance_ves: Decimal
+    tasa_aplicada: Decimal
+
+
+def fetch_bcv_rate():
+    from apps.bookings.bcv import fetch_bcv_rate as fetch
+
+    today = timezone.localdate()
+    manual = BCVRate.objects.filter(date=today, is_manual=True).first()
+    if manual:
+        return manual
+    try:
+        fetched = fetch()
+    except ValueError:
+        previous = BCVRate.objects.first()
+        if previous:
+            return previous
+        raise
+    with transaction.atomic():
+        record, _ = BCVRate.objects.get_or_create(
+            date=today, defaults={"rate": fetched.rate, "value_date": fetched.value_date, "source": fetched.source},
+        )
+        record = BCVRate.objects.select_for_update().get(pk=record.pk)
+        if record.is_manual or record.value_date > fetched.value_date:
+            return record
+        record.rate = fetched.rate
+        record.value_date = fetched.value_date
+        record.source = fetched.source
+        record.save()
+        return record
+
+
+def calculate_booking_payment(price_usd, rate_bcv) -> BookingPaymentAmounts:
+    try:
+        total = Decimal(str(price_usd))
+        applied = Decimal(str(rate_bcv))
+        if not total.is_finite() or total <= 0 or not applied.is_finite() or applied <= 0:
+            raise ValueError("Importe o tasa no validos.")
+        total = total.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        deposit = (total * Decimal("0.30")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        balance = total - deposit
+        total_ves = (total * applied).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        deposit_ves = (deposit * applied).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    except (InvalidOperation, TypeError) as error:
+        raise ValueError("No hay una tasa BCV valida disponible.") from error
+    return {
+        "total_usd": total, "total_ves": total_ves,
+        "deposit_usd": deposit, "deposit_ves": deposit_ves,
+        "balance_usd": balance, "balance_ves": (balance * applied).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP),
+        "tasa_aplicada": applied,
+    }
+
+
+def get_booking_amounts(total_usd, rate=None):
+    return calculate_booking_payment(total_usd, rate if rate is not None else BCVRate.get_current_rate())
 
 
 def get_cop_per_usd():

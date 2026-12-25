@@ -14,7 +14,7 @@ from django.conf import settings
 from django.core.paginator import Paginator
 from django.core.cache import cache
 from django.core.exceptions import ImproperlyConfigured
-from django.db import transaction
+from django.db import DatabaseError, connection, transaction
 from django.db.models import Case, Count, IntegerField, Q, Value, When
 from django.http import HttpResponse, JsonResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -26,7 +26,10 @@ from PIL import Image, UnidentifiedImageError
 
 from apps.accounts.auth import admin_required, has_admin_access
 from apps.accounts.models import AdminPasskey, Client, EmailVerification
-from apps.bookings.models import Appointment
+from apps.bookings.models import Appointment, BCVExchangeRate, NotificationDelivery, Payment
+from apps.bookings.bcv import BCVRateError
+from apps.catalog.models import BCVRate
+from apps.catalog.services import fetch_bcv_rate as sync_bcv_rate
 from apps.galleries.models import Gallery, GalleryImage
 from apps.bookings.notifications import process_due_notifications
 from apps.catalog.instagram import (
@@ -622,7 +625,12 @@ def _admin_module(request, module, template):
         "module": module,
         "season_mode": active_season(portfolio_settings.season_mode if portfolio_settings else "auto"),
     }
-    if module == "agenda":
+    if module == "summary":
+        from apps.dashboard.views import get_operational_counts
+
+        context.update(get_operational_counts())
+        context["summary_bcv_rate"] = BCVRate.objects.first() or BCVExchangeRate.objects.first()
+    elif module == "agenda":
         context.update({
             "admin_authenticated": True,
             "instagram_connected": InstagramAccessToken.objects.filter(pk=1).exists(),
@@ -782,6 +790,9 @@ def admin_settings(request):
         "admin_passkeys": AdminPasskey.objects.filter(user=request.user),
         "saved": request.GET.get("saved") == "1",
         "instagram_connected": InstagramAccessToken.objects.filter(pk=1).exists(),
+        "bcv_current_rate": BCVExchangeRate.objects.filter(value_date__lte=timezone.localdate()).first(),
+        "bcv_future_rate": BCVExchangeRate.objects.filter(value_date__gt=timezone.localdate()).order_by("value_date").first(),
+        "bcv_oldest_accepted_date": timezone.localdate() - timedelta(days=10),
     })
 
 
@@ -1032,6 +1043,18 @@ def health(request):
     })
 
 
+@require_GET
+def readiness(request):
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+            cursor.fetchone()
+    except DatabaseError:
+        logger.exception("La base de datos no está disponible")
+        return JsonResponse({"ok": False}, status=503)
+    return JsonResponse({"ok": True})
+
+
 def _cron_authorized(request):
     expected_token = settings.CRON_SECRET_TOKEN
     authorization = request.headers.get("Authorization", "")
@@ -1046,6 +1069,19 @@ def dispatch_notifications_task(request):
     if not request.headers.get("Authorization", "").lower().startswith("bearer ") or not _cron_authorized(request):
         return JsonResponse({"ok": False, "error": "Forbidden"}, status=403)
     return JsonResponse({"ok": True, "notifications_processed": process_due_notifications()})
+
+
+@csrf_exempt
+@require_http_methods(["POST"])
+def sync_bcv_task(request):
+    if not request.headers.get("Authorization", "").lower().startswith("bearer ") or not _cron_authorized(request):
+        return JsonResponse({"ok": False, "error": "Forbidden"}, status=403)
+    try:
+        rate = sync_bcv_rate()
+    except BCVRateError:
+        logger.exception("No se pudo actualizar la tasa BCV")
+        return JsonResponse({"ok": False, "error": "No se pudo actualizar la tasa BCV."}, status=502)
+    return JsonResponse({"ok": True, "rate": str(rate.rate), "value_date": rate.value_date.isoformat()})
 
 
 @csrf_exempt

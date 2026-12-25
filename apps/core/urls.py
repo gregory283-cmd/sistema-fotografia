@@ -22,8 +22,10 @@ urlpatterns = [
     path("instagram/callback/", views.instagram_oauth_callback, name="instagram-oauth-callback"),
     path("instagram/media/<int:media_id>/<int:item_index>/", views.instagram_media_proxy, name="instagram-media-proxy"),
     path("api/v1/health", views.health, name="health"),
+    path("api/v1/readiness", views.readiness, name="readiness"),
     path("api/tasks/sync-instagram/", views.sync_instagram_task, name="sync-instagram-task"),
     path("api/tasks/notifications/", views.dispatch_notifications_task, name="dispatch-notifications-task"),
+    path("api/tasks/sync-bcv/", views.sync_bcv_task, name="sync-bcv-task"),
     path("api/v1/site-season", views.public_season, name="public-season"),
     path("api/v1/notifications/whatsapp", views.whatsapp_link, name="whatsapp-link"),
 ]
