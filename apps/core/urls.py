@@ -26,6 +26,7 @@ urlpatterns = [
     path("api/tasks/sync-instagram/", views.sync_instagram_task, name="sync-instagram-task"),
     path("api/tasks/notifications/", views.dispatch_notifications_task, name="dispatch-notifications-task"),
     path("api/tasks/sync-bcv/", views.sync_bcv_task, name="sync-bcv-task"),
+    path("api/admin/bcv-status", views.bcv_status, name="bcv-status"),
     path("api/v1/site-season", views.public_season, name="public-season"),
     path("api/v1/notifications/whatsapp", views.whatsapp_link, name="whatsapp-link"),
 ]

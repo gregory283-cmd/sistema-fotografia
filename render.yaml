@@ -38,6 +38,10 @@ services:
         sync: false
       - key: CRON_SECRET_TOKEN
         generateValue: true
+      - key: BCV_AUTO_SYNC
+        value: "True"
+      - key: BCV_USE_SYSTEM_CA
+        value: "True"
       - key: AWS_ACCESS_KEY_ID
         sync: false
       - key: AWS_SECRET_ACCESS_KEY

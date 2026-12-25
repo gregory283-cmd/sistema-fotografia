@@ -33,7 +33,7 @@ class BCVRate(models.Model):
             if latest != (current.pk, current.updated_at):
                 current = None
         if current is None:
-            if getattr(settings, "BCV_AUTO_SYNC", True) and not cls.objects.filter(date=timezone.localdate()).exists():
+            if getattr(settings, "BCV_AUTO_SYNC", True):
                 if cache.add(f"{key}:sync", True, 60):
                     try:
                         fetch_bcv_rate()

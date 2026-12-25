@@ -35,11 +35,23 @@ def fetch_bcv_rate():
             return previous
         raise
     with transaction.atomic():
+        # Keep a synchronized value in both models during migrations and older integrations.
+        from apps.bookings.models import BCVExchangeRate
+
+        if getattr(fetched, "value_date", None) and getattr(fetched, "rate", None):
+            BCVExchangeRate.objects.update_or_create(
+                value_date=fetched.value_date,
+                defaults={"rate": fetched.rate, "source": fetched.source},
+            )
         record, _ = BCVRate.objects.get_or_create(
             date=today, defaults={"rate": fetched.rate, "value_date": fetched.value_date, "source": fetched.source},
         )
         record = BCVRate.objects.select_for_update().get(pk=record.pk)
-        if record.is_manual or record.value_date > fetched.value_date:
+        if record.is_manual:
+            return record
+        if record.value_date > fetched.value_date:
+            return record
+        if record.value_date == fetched.value_date and record.rate == fetched.rate:
             return record
         record.rate = fetched.rate
         record.value_date = fetched.value_date

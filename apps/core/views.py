@@ -630,6 +630,14 @@ def _admin_module(request, module, template):
 
         context.update(get_operational_counts())
         context["summary_bcv_rate"] = BCVRate.objects.first() or BCVExchangeRate.objects.first()
+        if not context["summary_bcv_rate"]:
+            try:
+                from apps.catalog.services import fetch_bcv_rate
+
+                fetch_bcv_rate()
+                context["summary_bcv_rate"] = BCVRate.objects.first() or BCVExchangeRate.objects.first()
+            except Exception:
+                context["summary_bcv_rate"] = None
     elif module == "agenda":
         context.update({
             "admin_authenticated": True,
@@ -1073,6 +1081,21 @@ def dispatch_notifications_task(request):
 
 @csrf_exempt
 @require_http_methods(["POST"])
+@require_GET
+@admin_required
+def bcv_status(request):
+    catalog = BCVRate.objects.first()
+    legacy = BCVExchangeRate.objects.first()
+    return JsonResponse({
+        "available": bool(catalog or legacy),
+        "catalog": {"rate": str(catalog.rate), "value_date": catalog.value_date.isoformat(), "source": catalog.source,
+                     "is_manual": catalog.is_manual} if catalog else None,
+        "legacy": {"rate": str(legacy.rate), "value_date": legacy.value_date.isoformat(), "source": legacy.source}
+                   if legacy else None,
+        "automatic_sync": getattr(settings, "BCV_AUTO_SYNC", False),
+    })
+
+
 def sync_bcv_task(request):
     if not request.headers.get("Authorization", "").lower().startswith("bearer ") or not _cron_authorized(request):
         return JsonResponse({"ok": False, "error": "Forbidden"}, status=403)
@@ -1081,7 +1104,8 @@ def sync_bcv_task(request):
     except BCVRateError:
         logger.exception("No se pudo actualizar la tasa BCV")
         return JsonResponse({"ok": False, "error": "No se pudo actualizar la tasa BCV."}, status=502)
-    return JsonResponse({"ok": True, "rate": str(rate.rate), "value_date": rate.value_date.isoformat()})
+    return JsonResponse({"ok": True, "rate": str(rate.rate), "value_date": rate.value_date.isoformat(),
+                         "catalog_saved": BCVRate.objects.filter(value_date=rate.value_date).exists()})
 
 
 @csrf_exempt

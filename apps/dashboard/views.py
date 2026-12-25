@@ -113,6 +113,14 @@ def kpis(request):
     count = appointments["count"] or 0
     confirmed = appointments["confirmed"] or 0
     rate = BCVRate.objects.first() or BCVExchangeRate.objects.first()
+    if not rate:
+        try:
+            from apps.catalog.services import fetch_bcv_rate
+
+            fetch_bcv_rate()
+            rate = BCVRate.objects.first() or BCVExchangeRate.objects.first()
+        except Exception:
+            rate = None
     return JsonResponse({
         "bcv": {"rate": str(rate.rate), "valueDate": rate.value_date.isoformat(), "source": rate.source} if rate else None,
         "operations": get_operational_counts(),
