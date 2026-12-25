@@ -445,6 +445,13 @@ html[data-theme] body.booking-page #booking-modal :is(.payment-instructions p, .
 #booking-modal .payment-instructions dd { display: flex; align-items: center; justify-content: flex-end; gap: 8px; text-align: right; }
 #booking-modal .payment-copy { flex: 0 0 32px; width: 32px; height: 32px; color: var(--pay-text); border-color: var(--pay-border); }
 #booking-modal .payment-copy svg { width: 15px; height: 15px; }
+#booking-modal .payment-instructions:has(.payment-qr:not([hidden])) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(150px, 190px); column-gap: 20px; align-items: start; }
+#booking-modal .payment-instructions:has(.payment-qr:not([hidden])) > :not(.payment-qr) { grid-column: 1; }
+#booking-modal .payment-qr { grid-column: 2; grid-row: 1 / span 8; align-self: center; display: grid; justify-items: center; gap: 8px; padding: 14px; border: 1px solid var(--pay-border); border-radius: 6px; text-align: center; }
+#booking-modal .payment-qr[hidden] { display: none; }
+#booking-modal .payment-qr h4 { margin: 0; color: var(--pay-text); font-size: 13px; }
+#booking-modal .payment-qr img { display: block; width: min(100%, 180px); height: auto; aspect-ratio: 1; background: #fff; }
+html[data-theme] body.booking-page #booking-modal .payment-qr p { margin: 0; color: var(--pay-muted); font-size: 11px; line-height: 1.4; }
 html[data-theme] body.booking-page #booking-modal .payment-proof-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 html[data-theme] body.booking-page #booking-modal .payment-proof-form label { color: var(--pay-text); }
 html[data-theme] body.booking-page #booking-modal .payment-proof-form .client-field { min-width: 0; min-height: 44px; border-color: var(--pay-border); background: var(--pay-bg); color: var(--pay-text); }
@@ -473,6 +480,8 @@ html[data-theme] body.booking-page #booking-modal :is(.file-upload-copy strong, 
   #booking-modal .payment-modal-actions { flex-wrap: wrap; margin: 0 -16px; padding: 12px 16px; }
   #booking-modal .payment-modal-actions .form-error { flex-basis: 100%; }
   #booking-modal .payment-proof-submit { flex: 1 1 auto; }
+  #booking-modal .payment-instructions:has(.payment-qr:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
+  #booking-modal .payment-qr { grid-column: 1; grid-row: auto; margin-top: 12px; }
 }
 html[data-theme="light"] .booking-page #booking.booking-section :is(.agenda-controls, .agenda-body, .booking-summary) {
   background: var(--panel); color: var(--text); border-color: var(--rule);

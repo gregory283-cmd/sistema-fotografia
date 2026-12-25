@@ -1,4 +1,11 @@
 {% load static %}
+<template id="payment-qr-template">
+  <section class="payment-qr" hidden aria-label="QR informativo de pago">
+    <h4>QR con datos de pago</h4>
+    <img id="qr-pago-movil" alt="Código QR informativo con los datos y el monto de pago" width="180" height="180">
+    <p>QR informativo. La aplicación de tu banco podría no reconocer este formato.</p>
+  </section>
+</template>
 <main id="client-view">
     <form id="booking-csrf-form" hidden>{% csrf_token %}</form>
     <input id="booking-website" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px">

@@ -449,6 +449,11 @@ bookingModal.addEventListener("click", event => { if (event.target === bookingMo
 function closeBooking() {
   if (bookingHoldTimer) window.clearInterval(bookingHoldTimer);
   bookingHoldTimer = null;
+  const paymentQr = document.querySelector("#booking-modal .payment-qr");
+  if (paymentQr) {
+    paymentQr.hidden = true;
+    paymentQr.querySelector("img").removeAttribute("src");
+  }
   const proofForm = document.getElementById("payment-proof-form");
   if (!proofForm.hidden) {
     proofForm.reset();
@@ -903,6 +908,8 @@ function configurePaymentModalLayout() {
   evidenceHeading.id = "payment-evidence-title";
   evidenceHeading.textContent = "3. Comprobante de pago";
   paymentInstructions.querySelector("h3").textContent = "1. Datos para Pago Móvil";
+  const qrTemplate = document.getElementById("payment-qr-template");
+  if (qrTemplate) paymentInstructions.append(qrTemplate.content.cloneNode(true));
 
   const fieldOrder = ["senderBank", "reference", "amount", "senderPhone"];
   const labels = [...paymentProofForm.querySelectorAll("label")].sort((first, second) => {
@@ -1022,6 +1029,11 @@ async function loadPagoMovilInstructions() {
   const status = document.getElementById("pago-movil-status");
   const details = document.getElementById("pago-movil-details");
   const submit = document.getElementById("payment-proof-submit");
+  const qrSection = document.querySelector("#booking-modal .payment-qr");
+  if (qrSection) {
+    qrSection.hidden = true;
+    qrSection.querySelector("img").removeAttribute("src");
+  }
   try {
     const response = await fetch(window.apiUrl("/api/v1/payment-instructions"));
     const result = await readJsonResponse(response, "cargar los datos de Pago Móvil");
@@ -1095,6 +1107,15 @@ async function loadPagoMovilInstructions() {
     submit.dataset.demo = result.demo ? "true" : "false";
     submit.disabled = !result.configured;
     submit.textContent = result.demo ? "Enviar" : result.configured ? "Registrar pago y enviar por WhatsApp" : "Pago Móvil no configurado";
+    const hold = state.bookingHold;
+    const qrDetails = hold?.qr_pago_movil_datos;
+    const validHold = state.pendingReservation && (!hold?.expiresAt || Date.parse(hold.expiresAt) > Date.now());
+    if (qrSection && validHold && result.configured && qrDetails
+        && ["bank", "phone", "identity", "holder"].every(key => qrDetails[key] === result[key])
+        && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(hold.qr_pago_movil_base64 || "")) {
+      qrSection.querySelector("img").src = hold.qr_pago_movil_base64;
+      qrSection.hidden = false;
+    }
   } catch (error) {
     status.textContent = error.message;
     status.classList.remove("is-unconfigured");
@@ -1310,6 +1331,8 @@ async function submitBooking(button) {
           window.clearInterval(bookingHoldTimer);
           bookingHoldTimer = null;
           document.getElementById("payment-proof-submit").disabled = true;
+          const paymentQr = document.querySelector("#booking-modal .payment-qr");
+          if (paymentQr) paymentQr.hidden = true;
         }
       };
       updateHoldTimer();

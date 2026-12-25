@@ -1,9 +1,13 @@
+import base64
 import calendar
 import hashlib
+import re
 import uuid
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation, ROUND_HALF_EVEN
+from io import BytesIO
 
+import qrcode
 from django.conf import settings
 from django.db import IntegrityError, connection, transaction
 from django.db.models import Q
@@ -33,6 +37,31 @@ from .notifications import (
     schedule_appointment_reminders,
     schedule_deposit_reminder,
 )
+
+
+def generar_qr_pago_movil(banco, telefono, cedula, monto_ves, titular):
+    bank_match = re.match(r"^\s*(\d{4})(?:\D|$)", str(banco))
+    phone = re.sub(r"\D", "", str(telefono))
+    identity = re.sub(r"[^A-Za-z0-9]", "", str(cedula)).upper()
+    holder = str(titular).strip()
+    try:
+        amount = Decimal(str(monto_ves))
+        if not amount.is_finite() or amount <= 0:
+            raise ValueError("El monto debe ser positivo.")
+        amount = amount.quantize(Decimal("0.01"))
+        if amount <= 0:
+            raise ValueError("El monto debe ser positivo.")
+    except (InvalidOperation, TypeError) as error:
+        raise ValueError("Monto de Pago Móvil inválido.") from error
+    if (not bank_match or not re.fullmatch(r"\d{7,15}", phone)
+            or not re.fullmatch(r"[VEJG]?\d{6,10}", identity)
+            or not holder or len(holder) > 120 or ";" in holder or "\n" in holder or "\r" in holder):
+        raise ValueError("Datos de Pago Móvil incompletos o inválidos.")
+    payload = f"PAGOMOVIL;{bank_match.group(1)};{phone};{identity};{amount:.2f};{holder}"
+    image = qrcode.make(payload)
+    output = BytesIO()
+    image.save(output, format="PNG")
+    return "data:image/png;base64," + base64.b64encode(output.getvalue()).decode("ascii")
 
 
 def _record_appointment_event(appointment, action, summary, actor=None, details=None):

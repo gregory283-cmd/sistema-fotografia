@@ -25,6 +25,7 @@ from .constants import BOOKING_TIME_SLOTS, PUBLIC_TIME_SLOTS
 from .services import (
     create_cash_booking,
     create_appointment_with_payment_proof,
+    generar_qr_pago_movil,
     pago_movil_ves_rate,
     public_calendar,
     public_slots,
@@ -84,6 +85,22 @@ def _booking_owner_key(request):
     return hashlib.sha256(request.session.session_key.encode()).hexdigest()
 
 
+def _booking_payment_qr(amount):
+    details = {
+        "bank": settings.PAGO_MOVIL_BANK,
+        "phone": settings.PAGO_MOVIL_PHONE,
+        "identity": settings.PAGO_MOVIL_ID,
+        "holder": settings.PAGO_MOVIL_HOLDER,
+    }
+    if not settings.PAGO_MOVIL_ENABLED or not all(details.values()):
+        return None, None
+    try:
+        image = generar_qr_pago_movil(details["bank"], details["phone"], details["identity"], amount, details["holder"])
+    except ValueError:
+        return None, None
+    return image, details
+
+
 @csrf_protect
 @require_POST
 def hold_booking_slot(request):
@@ -104,16 +121,20 @@ def hold_booking_slot(request):
         rate = pago_movil_ves_rate()
         amounts = get_booking_amounts(pricing["total"], rate)
         if settings.PAGO_MOVIL_DEMO:
+            qr_image, qr_details = _booking_payment_qr(amounts["deposit_ves"])
             return JsonResponse({"demo": True, "holdToken": "", "expiresAt": None,
-                                 "depositVes": str(amounts["deposit_ves"]), "summary": _booking_summary_data(amounts)})
+                                 "depositVes": str(amounts["deposit_ves"]), "summary": _booking_summary_data(amounts),
+                                 "qr_pago_movil_base64": qr_image, "qr_pago_movil_datos": qr_details})
         hold = reserve_booking_slot(day, time_slot, pricing, _booking_owner_key(request), amounts["tasa_aplicada"])
     except OperationalError:
         return api_error("La agenda esta siendo actualizada. Intenta de nuevo.", 409)
     except (ValueError, TypeError) as error:
         return api_error(str(error), 409)
     amounts = get_booking_amounts(hold.pricing["total"], hold.bcv_rate)
+    qr_image, qr_details = _booking_payment_qr(amounts["deposit_ves"])
     return JsonResponse({"holdToken": str(hold.pk), "expiresAt": hold.expires_at.isoformat(),
-                         "depositVes": str(amounts["deposit_ves"]), "summary": _booking_summary_data(amounts)})
+                         "depositVes": str(amounts["deposit_ves"]), "summary": _booking_summary_data(amounts),
+                         "qr_pago_movil_base64": qr_image, "qr_pago_movil_datos": qr_details})
 
 
 def _studio_whatsapp_link(appointment, payment):

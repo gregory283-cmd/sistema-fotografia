@@ -5,6 +5,7 @@ psycopg2-binary>=2.9.10,<3
 python-dotenv>=1.0,<2
 whitenoise>=6.9,<7
 Pillow>=11,<13
+qrcode[pil]>=8.0,<9
 django-storages>=1.14.6,<2
 boto3>=1.38,<2
 gunicorn>=23,<24
