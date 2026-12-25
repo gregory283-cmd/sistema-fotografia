@@ -636,6 +636,18 @@
     });
   }
 
+  document.getElementById("detail-edit-toggle")?.addEventListener("click", event => {
+    const button = event.currentTarget;
+    const editing = button.getAttribute("aria-pressed") !== "true";
+    button.setAttribute("aria-pressed", String(editing));
+    button.querySelector("span").textContent = editing ? "Cerrar edición" : "Editar";
+    const modal = document.getElementById("appointment-detail-modal");
+    modal.classList.toggle("is-editing", editing);
+    if (editing) {
+      document.getElementById("detail-status")?.focus();
+    }
+  });
+
   function openAppointmentDetail(id) {
     const item = reservations.find(reservation => reservation.id === id);
     if (!item) return;
@@ -722,6 +734,10 @@
     const message = `Hola ${item.name}, recibí tu solicitud de sesión en Estudio Eusnolia para el ${item.date} a las ${item.time}. Servicio: ${item.service}. Total: $${item.totalAmount} USD. Te confirmaré la disponibilidad por este medio.`;
     document.getElementById("detail-whatsapp").href = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
 
+    const editButton = document.getElementById("detail-edit-toggle");
+    editButton?.setAttribute("aria-pressed", "false");
+    editButton?.querySelector("span")?.replaceChildren("Editar");
+    document.getElementById("appointment-detail-modal")?.classList.remove("is-editing");
     appointmentModal.classList.remove("hidden");
     appointmentModal.classList.add("flex");
   }
