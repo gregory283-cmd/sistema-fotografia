@@ -2,7 +2,7 @@ services:
   - type: web
     name: fotografia
     runtime: python
-    plan: free
+    plan: 0.5c-512mb
     autoDeploy: true
     healthCheckPath: /api/v1/health
     buildCommand: bash build.sh
