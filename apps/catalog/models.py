@@ -39,6 +39,11 @@ class BCVRate(models.Model):
         return catalog or legacy
 
     @classmethod
+    def clear_current_cache(cls):
+        cache.delete(f"bcv:current:{timezone.localdate()}")
+        cache.delete(f"bcv:current:{timezone.localdate()}:sync")
+
+    @classmethod
     def get_current_rate(cls):
         from django.conf import settings
         from .services import fetch_bcv_rate
@@ -50,6 +55,7 @@ class BCVRate(models.Model):
             if latest != (current.pk, current.updated_at):
                 current = None
         if current is None:
+            cls.clear_current_cache()
             if getattr(settings, "BCV_AUTO_SYNC", True):
                 if cache.add(f"{key}:sync", True, 60):
                     try:

@@ -57,6 +57,11 @@ def fetch_bcv_rate():
         record.value_date = fetched.value_date
         record.source = fetched.source
         record.save()
+        from django.core.cache import cache
+
+        cache.delete(f"bcv:current:{timezone.localdate()}")
+        cache.delete(f"bcv:current:{timezone.localdate()}:sync")
+        cache.set(f"bcv:current:{timezone.localdate()}", record, 12 * 60 * 60)
         return record
 
 
