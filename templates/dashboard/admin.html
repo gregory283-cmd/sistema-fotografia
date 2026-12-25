@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="{% static 'css/styles.css' %}">
   <link rel="stylesheet" href="{% static 'css/field-requirements.css' %}">
   <link rel="stylesheet" href="{% static 'css/private.css' %}">
-  <link rel="stylesheet" href="{% static 'css/admin-agenda-detail.css' %}?v=20261224-private-detail-1">
+  <link rel="stylesheet" href="{% static 'css/admin-agenda-detail.css' %}?v=20261224-private-detail-2">
   <link rel="stylesheet" href="{% static 'css/interactions.css' %}">
   <link rel="stylesheet" href="{% static 'css/admin-experience.css' %}?v=20261130-4">
   <link rel="stylesheet" href="{% static 'css/admin-navigation.css' %}?v=20261206-4">
@@ -192,28 +192,36 @@
     <div class="modal appointment-detail glass"><div class="modal-heading"><div><p>Ficha privada de reserva</p><h2 id="detail-title">Detalle de reserva</h2></div><div class="detail-modal-heading-actions"><span id="detail-status-chip" class="detail-status-chip">Reserva</span><button class="icon-button" id="close-appointment-detail" aria-label="Cerrar"><i data-lucide="x"></i></button></div></div>
       <div class="appointment-detail-grid"><section class="detail-contact"><div class="detail-avatar" id="detail-avatar"><span id="detail-avatar-initial">E</span><img id="detail-avatar-image" alt="" referrerpolicy="no-referrer" hidden></div><h3 id="detail-name"></h3><p id="detail-email"></p><p id="detail-phone"></p><a id="detail-whatsapp" class="primary-button detail-whatsapp" href="#" target="_blank" rel="noopener"><i data-lucide="message-circle"></i> WhatsApp</a></section>
         <section class="detail-info"><div class="detail-row"><span>Servicio</span><b id="detail-service"></b></div><div class="detail-row"><span>Ubicación</span><b id="detail-location"></b></div><div class="detail-row"><span>Fecha y hora</span><b id="detail-datetime"></b></div><div class="detail-row"><span>Duración</span><b id="detail-hours"></b></div><div class="detail-row"><span>Adicionales</span><b id="detail-addons"></b></div><div class="detail-row"><span>Origen</span><b id="detail-source"></b></div><div class="detail-row"><span>Agendado por</span><b id="detail-created-by"></b></div><div class="detail-finance"><div><span>Monto total</span><b id="detail-total"></b></div><div><span id="detail-deposit-label">Abono 30%</span><b id="detail-deposit"></b></div><div><span id="detail-balance-label">Saldo pendiente</span><b id="detail-balance"></b></div></div><label class="status-label" for="detail-status">Estado de la reserva</label><select id="detail-status" class="detail-status"><option>PENDIENTE</option><option>CONFIRMED</option><option>EN_SESION</option><option>EN_EDICION</option><option>ENTREGADO</option><option>COMPLETED</option><option>CANCELLED</option></select><p id="detail-status-error" class="form-error" role="alert" aria-live="polite"></p></section></div>
-      <section class="appointment-identity-strip" aria-label="Identidad y reputación del cliente"><div><span>Cédula</span><strong id="detail-cedula">Sin registrar</strong></div><span id="detail-whatsapp-status" class="identity-status"></span><div><span>Inasistencias</span><strong id="detail-strikes">0</strong></div></section>
-      <div id="detail-quick-actions" class="appointment-operation-actions appointment-quick-actions" hidden><button class="primary-button" type="button" data-quick-status="CONFIRMED">Aprobar cita</button><button class="today-button" type="button" data-quick-status="RECHAZADA">Rechazar y liberar</button><button class="today-button" type="button" data-quick-status="NO_SHOW">Marcar No-Show</button><p id="quick-action-error" class="form-error" role="alert" aria-live="polite"></p></div>
-      <section class="appointment-operations" aria-labelledby="appointment-team-title"><h3 id="appointment-team-title">Equipo asignado</h3><div class="appointment-operation-grid"><label for="detail-photographer">Fotógrafo<input id="detail-photographer" class="client-field" maxlength="120"></label><label for="detail-assistant">Asistente<input id="detail-assistant" class="client-field" maxlength="120"></label><label for="detail-editor">Editor<input id="detail-editor" class="client-field" maxlength="120"></label></div><div class="appointment-operation-actions"><button id="save-team-assignment" class="primary-button" type="button"><i data-lucide="save"></i>Guardar equipo</button><p id="team-assignment-error" class="form-error" role="alert" aria-live="polite"></p></div></section>
-      <section class="appointment-notes"><label for="detail-internal-notes">Nota interna</label><textarea id="detail-internal-notes" class="client-field" maxlength="2000"></textarea><div class="appointment-operation-actions"><button id="save-internal-notes" class="primary-button" type="button"><i data-lucide="save"></i>Guardar nota</button><p id="internal-notes-error" class="form-error" role="alert" aria-live="polite"></p></div></section>
-      <section class="appointment-galleries" aria-labelledby="detail-gallery-title"><h3 id="detail-gallery-title">Galerías privadas</h3>
-        <form id="detail-gallery-upload-form" class="gallery-upload-form">
-          <label>Imágenes JPG, PNG o WEBP<input name="images" type="file" accept="image/jpeg,image/png,image/webp" multiple required></label>
-          <label>Nombre del álbum<input class="client-field" name="albumTitle" type="text" maxlength="120" placeholder="Sesión de retrato"></label>
-          <button id="detail-gallery-upload-submit" class="today-button" type="submit"><i data-lucide="upload"></i> Publicar galería</button>
-        </form>
-        <p>Acceso permanente desde Mis álbumes del cliente.</p>
-        <p id="detail-gallery-message" class="form-error" role="status" aria-live="polite"></p>
-        <div id="detail-gallery-list" class="gallery-list"></div>
-      </section>
-      <section class="appointment-history" aria-labelledby="appointment-history-title"><h3 id="appointment-history-title">Historial de cambios</h3><div class="appointment-history-list" id="appointment-history-list"></div></section>
-      <section id="detail-payment-review" class="payment-review-panel" hidden><h3>Comprobantes de Pago Móvil</h3><div id="detail-payment-items"></div><p id="detail-payment-error" class="form-error" role="alert" aria-live="polite"></p></section>
+      <div class="appointment-detail-body">
+        <aside class="appointment-detail-side">
+          <section class="appointment-identity-strip" aria-label="Identidad y reputación del cliente"><div><span>Cédula</span><strong id="detail-cedula">Sin registrar</strong></div><span id="detail-whatsapp-status" class="identity-status"></span><div><span>Inasistencias</span><strong id="detail-strikes">0</strong></div></section>
+          <div id="detail-quick-actions" class="appointment-operation-actions appointment-quick-actions" hidden><button class="primary-button" type="button" data-quick-status="CONFIRMED">Aprobar cita</button><button class="today-button" type="button" data-quick-status="RECHAZADA">Rechazar y liberar</button><button class="today-button" type="button" data-quick-status="NO_SHOW">Marcar No-Show</button><p id="quick-action-error" class="form-error" role="alert" aria-live="polite"></p></div>
+          <section id="detail-payment-review" class="payment-review-panel" hidden><h3>Comprobantes de Pago Móvil</h3><div id="detail-payment-items"></div><p id="detail-payment-error" class="form-error" role="alert" aria-live="polite"></p></section>
+          <section class="appointment-history appointment-history-side" aria-labelledby="appointment-history-title"><h3 id="appointment-history-title">Historial</h3><div class="appointment-history-list" id="appointment-history-list"></div></section>
+        </aside>
+        <div class="appointment-detail-main">
+          <div class="appointment-detail-edit-grid">
+            <section class="appointment-operations" aria-labelledby="appointment-team-title"><h3 id="appointment-team-title">Equipo asignado</h3><div class="appointment-operation-grid"><label for="detail-photographer">Fotógrafo<input id="detail-photographer" class="client-field" maxlength="120"></label><label for="detail-assistant">Asistente<input id="detail-assistant" class="client-field" maxlength="120"></label><label for="detail-editor">Editor<input id="detail-editor" class="client-field" maxlength="120"></label></div><div class="appointment-operation-actions"><button id="save-team-assignment" class="primary-button" type="button"><i data-lucide="save"></i>Guardar equipo</button><p id="team-assignment-error" class="form-error" role="alert" aria-live="polite"></p></div></section>
+            <section class="appointment-notes"><label for="detail-internal-notes">Nota interna</label><textarea id="detail-internal-notes" class="client-field" maxlength="2000"></textarea><div class="appointment-operation-actions"><button id="save-internal-notes" class="primary-button" type="button"><i data-lucide="save"></i>Guardar nota</button><p id="internal-notes-error" class="form-error" role="alert" aria-live="polite"></p></div></section>
+          </div>
+          <section class="appointment-galleries" aria-labelledby="detail-gallery-title"><h3 id="detail-gallery-title">Galerías privadas</h3>
+            <form id="detail-gallery-upload-form" class="gallery-upload-form">
+              <label>Imágenes JPG, PNG o WEBP<input name="images" type="file" accept="image/jpeg,image/png,image/webp" multiple required></label>
+              <label>Nombre del álbum<input class="client-field" name="albumTitle" type="text" maxlength="120" placeholder="Sesión de retrato"></label>
+              <button id="detail-gallery-upload-submit" class="today-button" type="submit"><i data-lucide="upload"></i> Publicar galería</button>
+            </form>
+            <p>Acceso permanente desde Mis álbumes del cliente.</p>
+            <p id="detail-gallery-message" class="form-error" role="status" aria-live="polite"></p>
+            <div id="detail-gallery-list" class="gallery-list"></div>
+          </section>
+        </div>
+      </div>
     </div>
   </div>
   <script>window.apiUrl = path => `${window.API_BASE_URL || ""}${path}`; window.ADMIN_AUTHENTICATED = {{ admin_authenticated|yesno:"true,false" }}; lucide.createIcons();</script>
   <script src="{% static 'js/field-requirements.js' %}"></script>
   <script src="{% static 'js/themes.js' %}?v=20261206-3"></script>
-  <script src="{% static 'js/private.js' %}?v=20261224-private-detail-1"></script>
+  <script src="{% static 'js/private.js' %}?v=20261224-private-detail-2"></script>
   <script src="{% static 'js/admin-navigation.js' %}?v=20261206-2"></script>
 </body>
 </html>
