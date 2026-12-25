@@ -1,6 +1,7 @@
 body.admin-workspace { --workspace-text:#eef3ee; --workspace-muted:#aebdb2; --workspace-gold:#e8c885; --workspace-rule:rgba(182,203,185,.18); --workspace-panel:rgba(22,33,27,.9); color:var(--workspace-text); }
 body.admin-workspace #admin-view { min-height:100dvh; }
-body.admin-workspace #admin-view .admin-sidebar { display:flex; flex-direction:column; height:100dvh; overflow:hidden; background:rgba(11,21,16,.97); border-right:1px solid var(--workspace-rule); }
+body.admin-workspace #admin-view { grid-template-columns:230px minmax(0,1fr); }
+body.admin-workspace #admin-view .admin-sidebar { position:sticky; inset-block-start:0; z-index:40; display:flex; flex-direction:column; height:100dvh; max-height:100dvh; align-self:start; overflow:hidden; background:rgba(11,21,16,.97); border-right:1px solid var(--workspace-rule); }
 body.admin-workspace #admin-view .admin-sidebar > .admin-brand { flex-shrink:0; }
 body.admin-workspace #admin-view .admin-sidebar > nav { flex:1; min-height:0; overflow-y:auto; overflow-x:hidden; }
 body.admin-workspace #admin-view .admin-sidebar .admin-profile { position:static; flex-shrink:0; margin-top:0; border-top:1px solid var(--workspace-rule); }
@@ -171,5 +172,5 @@ body.admin-workspace .workspace-portfolio-module { display:grid; }
   body.admin-workspace .admin-price-table td::before { color:var(--workspace-muted); font-size:9px; }
 }
 @media(max-width:1100px) { .workspace-stats { grid-template-columns:repeat(2,minmax(0,1fr)); } }
-@media(max-width:760px) { body.admin-workspace #admin-view .admin-sidebar { height:auto; } body.admin-workspace .admin-section-heading, .workspace-toolbar { flex-wrap:wrap; } body.admin-workspace .admin-module-section { padding:16px; } body.admin-workspace #admin-view .admin-header h1 { font-size:25px; } }
+@media(max-width:760px) { body.admin-workspace #admin-view { grid-template-columns:minmax(0,1fr); } body.admin-workspace #admin-view .admin-sidebar { position:fixed; height:auto; max-height:none; } body.admin-workspace #admin-view .admin-content { width:100%; max-width:100%; min-width:0; overflow-x:hidden; } body.admin-workspace .admin-section-heading, .workspace-toolbar { flex-wrap:wrap; } body.admin-workspace .admin-module-section { padding:16px; } body.admin-workspace #admin-view .admin-header h1 { font-size:25px; } }
 @media(max-width:420px) { .workspace-stats { grid-template-columns:minmax(0,1fr); } .workspace-toolbar label { min-width:0; flex-basis:100%; } }
