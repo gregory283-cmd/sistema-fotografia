@@ -16,7 +16,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from apps.accounts.auth import admin_required, client_required
 from apps.core.http import api_error, json_payload
 from apps.bookings.models import Appointment, AppointmentAuditLog, AvailabilityBlock, BCVExchangeRate, NotificationDelivery, Payment
-from apps.catalog.models import BCVRate
+from apps.catalog.models import AddOn, BCVRate
 from apps.bookings.constants import PUBLIC_TIME_SLOTS
 from apps.bookings.services import (
     assign_staff,
@@ -159,7 +159,8 @@ def appointments(request):
             | Q(service__title__icontains=search)
         )
     cop_per_usd = get_cop_per_usd()
-    return JsonResponse({"items": [_appointment_payload(item, cop_per_usd) for item in queryset]})
+    addon_names = dict(AddOn.objects.values_list("pk", "name"))
+    return JsonResponse({"items": [_appointment_payload(item, cop_per_usd, addon_names) for item in queryset]})
 
 
 @require_GET
@@ -475,7 +476,7 @@ def client_demo_data_delete(request):
     })
 
 
-def _appointment_payload(item, cop_per_usd):
+def _appointment_payload(item, cop_per_usd, addon_names):
     return {
         "id": str(item.id),
         "clientId": str(item.client_id),
@@ -496,7 +497,12 @@ def _appointment_payload(item, cop_per_usd):
         "timeSlot": item.time_slot,
         "selectedHours": item.selected_hours,
         "location": item.location,
+        "locationDetail": item.location_detail,
+        "peopleCount": item.people_count,
+        "wardrobeChanges": item.wardrobe_changes,
+        "creativeNote": item.creative_note,
         "addonIds": item.addon_ids,
+        "addonNames": [addon_names.get(addon_id, addon_id) for addon_id in item.addon_ids],
         "status": item.status,
         "totalAmount": item.total_amount,
         "totalAmountVes": str(item.deposit_ves + item.balance_due_ves) if item.deposit_ves is not None and item.balance_due_ves is not None else None,

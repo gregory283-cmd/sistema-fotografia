@@ -118,6 +118,28 @@ body.admin-workspace .workspace-client-avatar { position:relative; width:32px; h
 body.admin-workspace .workspace-client-avatar img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
 body.admin-workspace .admin-payment-card p { margin:0; color:var(--workspace-muted); font-size:10px; line-height:1.5; overflow-wrap:anywhere; }
 body.admin-workspace .admin-payment-card a { color:var(--workspace-gold); font-size:11px; }
+body.admin-workspace .admin-payment-card .payment-view { justify-self:start; }
+body.admin-workspace .admin-payment-detail { width:min(1040px, 94vw); max-width:94vw; max-height:90dvh; padding:0; border:1px solid var(--workspace-rule); border-radius:8px; background:var(--workspace-panel); color:var(--workspace-text); overflow:auto; }
+body.admin-workspace .admin-payment-detail::backdrop { background:rgba(0,0,0,.68); }
+body.admin-workspace .payment-detail-header, body.admin-workspace .payment-detail-footer { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:18px 22px; border-bottom:1px solid var(--workspace-rule); }
+body.admin-workspace .payment-detail-header p { margin:0 0 4px; color:var(--workspace-gold); font-size:10px; font-weight:700; }
+body.admin-workspace .payment-detail-header h2 { margin:0; font:600 25px/1.2 'Cormorant Garamond',serif; }
+body.admin-workspace .payment-detail-header .payment-detail-close { width:38px; min-width:38px; padding:0; }
+body.admin-workspace .payment-detail-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:24px; padding:22px; }
+body.admin-workspace .payment-detail-layout h3 { margin:0 0 14px; font-size:13px; }
+body.admin-workspace .payment-detail-info dl { display:grid; grid-template-columns:minmax(100px,.7fr) minmax(0,1fr); gap:0 12px; margin:0; font-size:12px; }
+body.admin-workspace .payment-detail-info :is(dt,dd) { min-width:0; margin:0; padding:9px 0; border-bottom:1px solid var(--workspace-rule); overflow-wrap:anywhere; }
+body.admin-workspace .payment-detail-info dt { color:var(--workspace-muted); }
+body.admin-workspace .payment-detail-preview { display:grid; min-height:260px; place-items:center; padding:12px; border:1px solid var(--workspace-rule); border-radius:6px; background:rgba(0,0,0,.12); }
+body.admin-workspace .payment-detail-preview img { display:block; max-width:100%; max-height:60dvh; object-fit:contain; }
+body.admin-workspace .payment-detail-preview img[hidden] { display:none; }
+body.admin-workspace .payment-detail-preview p { color:var(--workspace-muted); font-size:12px; text-align:center; }
+body.admin-workspace .payment-detail-footer { justify-content:flex-end; border-top:1px solid var(--workspace-rule); border-bottom:0; }
+body.admin-workspace #payment-detail-error:not(:empty) { margin:0 22px 14px; color:#d75b55; }
+body.admin-workspace .payment-toast { position:fixed; right:22px; bottom:22px; z-index:200; display:flex; align-items:center; gap:10px; max-width:min(420px,calc(100vw - 32px)); padding:14px 18px; border:1px solid #68aa83; border-radius:6px; background:#174732; color:#fff; box-shadow:0 10px 28px rgba(0,0,0,.24); font-size:13px; font-weight:600; }
+body.admin-workspace .payment-toast[hidden] { display:none; }
+body.admin-workspace .payment-toast svg { width:20px; height:20px; flex:none; }
+@media(max-width:700px) { body.admin-workspace .payment-detail-layout { grid-template-columns:minmax(0,1fr); gap:18px; padding:16px; } body.admin-workspace .payment-detail-header, body.admin-workspace .payment-detail-footer { padding:16px; } }
 body.admin-workspace .admin-payment-actions { display:flex; flex-wrap:wrap; gap:8px; }
 body.admin-workspace .admin-payment-actions button { min-height:32px; border:1px solid var(--workspace-rule); border-radius:5px; padding:7px 10px; background:transparent; color:var(--workspace-text); font-size:10px; }
 body.admin-workspace .admin-payment-actions [data-review="approve"] { background:#d7b562; color:#253021; }

@@ -1063,6 +1063,8 @@ class BookingApiTests(TestCase):
             WHATSAPP_PHONE_NUMBER_ID="phone-number-id",
             WHATSAPP_TEMPLATE_NAME="appointment_update",
             WHATSAPP_TEMPLATE_LANGUAGE="es",
+            WHATSAPP_TEMPLATE_URL_BUTTON_INDEX="0",
+            PUBLIC_SITE_URL="https://studio.example.com",
         ), patch("apps.bookings.notifications.urlopen", return_value=response) as urlopen_mock:
             self.assertEqual(process_due_notifications(), 1)
 
@@ -1076,6 +1078,44 @@ class BookingApiTests(TestCase):
         self.assertEqual(message["type"], "template")
         self.assertEqual(message["template"]["name"], "appointment_update")
         self.assertEqual(len(message["template"]["components"][0]["parameters"]), 4)
+        self.assertIn("https://studio.example.com/mi-cuenta/", message["template"]["components"][0]["parameters"][3]["text"])
+        self.assertEqual(message["template"]["components"][1], {
+            "type": "button", "sub_type": "url", "index": "0",
+            "parameters": [{"type": "text", "text": "mi-cuenta/"}],
+        })
+
+    def test_whatsapp_notification_uses_supplied_whatsapp_number(self):
+        client_record = Client.objects.create(
+            name="Cliente de prueba", email="number@example.com", phone="+584121111111",
+            telefono_whatsapp="+584242222222", whatsapp_verificado=True,
+            whatsapp_notifications_consented_at=timezone.now(),
+        )
+        appointment = Appointment.objects.create(
+            client=client_record, service=Service.objects.get(pk="portrait"),
+            date=timezone.localdate() + timedelta(days=4), time_slot="14:00", selected_hours=1,
+            status=Appointment.Status.CONFIRMED, total_amount=100, deposit_amount=30, balance_due=70,
+        )
+        deliveries = enqueue_notification(appointment, "payment_approved", "whatsapp-recipient-test")
+        self.assertEqual(len(deliveries), 1)
+        self.assertEqual(deliveries[0].recipient, "+584242222222")
+
+    def test_whatsapp_service_message_includes_client_portal(self):
+        reservation = self.payload()
+        reservation["client"]["notificationConsent"] = {"email": False, "whatsapp": True}
+        self.assertEqual(self.submit_payment_proof(reservation, "77770004").status_code, 201)
+        with override_settings(WHATSAPP_DELIVERY_MODE="link", PUBLIC_SITE_URL="https://studio.example.com"), patch(
+            "apps.accounts.services.whatsapp_service.send_free_whatsapp_notification",
+            return_value={"sent": True},
+        ) as send:
+            self.assertEqual(process_due_notifications(), 1)
+        self.assertIn("https://studio.example.com/mi-cuenta/", send.call_args.args[1])
+
+    def test_whatsapp_client_portal_rejects_unsafe_site_url(self):
+        from apps.accounts.services.whatsapp_service import client_portal_url
+
+        for base in ("javascript:alert(1)", "https://user:secret@studio.example.com", "https://studio.example.com?token=secret"):
+            with self.subTest(base=base), override_settings(PUBLIC_SITE_URL=base, DEBUG=False):
+                self.assertEqual(client_portal_url(), "")
 
     @override_settings(NOTIFICATION_MAX_ATTEMPTS=2)
     def test_notification_worker_retries_and_persists_terminal_error(self):
@@ -3083,6 +3123,24 @@ class BookingApiTests(TestCase):
         self.assertEqual(Appointment.objects.count(), 0)
         metrics = self.client.get("/api/v1/admin/kpis", **self.admin_headers).json()
         self.assertEqual(len(metrics["monthlySeries"]), 6)
+
+    def test_admin_appointments_include_client_booking_details(self):
+        from apps.catalog.models import AddOn
+
+        reservation = self.payload(locationDetail="Parque", peopleCount=3, wardrobeChanges=2, creativeNote="Luz natural")
+        self.assertEqual(self.submit_payment_proof(reservation, "7654321").status_code, 201)
+        result = self.client.get("/api/v1/admin/appointments").json()["items"][0]
+        self.assertEqual(result["locationDetail"], "Parque")
+        self.assertEqual(result["peopleCount"], 3)
+        self.assertEqual(result["wardrobeChanges"], 2)
+        self.assertEqual(result["creativeNote"], "Luz natural")
+        names = dict(AddOn.objects.filter(pk__in=reservation["pricing"]["addonIds"]).values_list("pk", "name"))
+        self.assertCountEqual(result["addonNames"], [names[addon_id] for addon_id in reservation["pricing"]["addonIds"]])
+        self.assertTrue(result["payments"][0]["evidenceAvailable"])
+        page = self.client.get("/gestion/pagos/")
+        self.assertContains(page, 'id="admin-payment-detail"')
+        self.assertContains(page, 'id="payment-detail-image"')
+        self.assertContains(page, 'id="payment-success-toast"')
 
     def test_admin_appointment_search_and_status_filters(self):
         service = Service.objects.get(pk="portrait")

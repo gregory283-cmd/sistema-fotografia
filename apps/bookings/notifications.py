@@ -78,7 +78,7 @@ def enqueue_notification(appointment, event_type, idempotency_key, extra=None, s
         ),
         (
             NotificationDelivery.Channel.WHATSAPP,
-            client.phone,
+            client.telefono_whatsapp or client.phone,
             client.whatsapp_notifications_consented_at,
         ),
     )
@@ -304,7 +304,7 @@ def _send_email(delivery):
 
 def _send_whatsapp(delivery):
     if getattr(settings, "WHATSAPP_DELIVERY_MODE", "link") != "cloud":
-        from apps.accounts.services.whatsapp_service import WhatsAppMessageBuilder, send_free_whatsapp_notification
+        from apps.accounts.services.whatsapp_service import WhatsAppMessageBuilder, client_portal_url, send_free_whatsapp_notification
 
         appointment = delivery.appointment
         if delivery.event_type == "payment_approved":
@@ -318,6 +318,9 @@ def _send_whatsapp(delivery):
         else:
             title, body = _message(delivery)
             text = f"{title}\n{body}"
+        portal = client_portal_url()
+        if delivery.event_type != "studio_booking_received" and portal and portal not in text:
+            text += f"\n\nVer mi cuenta: {portal}"
         result = send_free_whatsapp_notification(delivery.recipient, text, delivery.idempotency_key)
         if not result["sent"]:
             delivery.payload["whatsappUrl"] = result["url"]
@@ -350,6 +353,11 @@ def _send_whatsapp(delivery):
     )
     if delivery.event_type == "studio_booking_received" and payload.get("adminReviewUrl"):
         last_parameter += f" · Revisar: {payload['adminReviewUrl']}"
+    from apps.accounts.services.whatsapp_service import client_portal_url
+
+    portal = client_portal_url() if delivery.event_type != "studio_booking_received" else ""
+    if portal and portal not in last_parameter:
+        last_parameter = f"Mi cuenta: {portal} · {last_parameter}"
     service_parameter = payload["service"]
     if delivery.event_type == "studio_booking_received":
         service_parameter += f" · {payload.get('hours', 1)} h"
@@ -361,6 +369,23 @@ def _send_whatsapp(delivery):
         service_parameter,
         last_parameter,
     ]
+    components = [{
+        "type": "body",
+        "parameters": [{"type": "text", "text": str(value)[:1024]} for value in parameters],
+    }]
+    button_index = getattr(settings, "WHATSAPP_TEMPLATE_URL_BUTTON_INDEX", "")
+    button_target = payload.get("adminReviewUrl") if delivery.event_type == "studio_booking_received" else portal
+    if button_target and button_index:
+        if not re.fullmatch(r"[0-9]", str(button_index)):
+            raise PermanentDeliveryError("Índice de botón WhatsApp inválido.")
+        target_parts = urlsplit(button_target)
+        button_path = target_parts.path.lstrip("/")
+        if target_parts.query:
+            button_path += f"?{target_parts.query}"
+        components.append({
+            "type": "button", "sub_type": "url", "index": str(button_index),
+            "parameters": [{"type": "text", "text": button_path}],
+        })
     message = {
         "messaging_product": "whatsapp",
         "to": recipient,
@@ -368,10 +393,7 @@ def _send_whatsapp(delivery):
         "template": {
             "name": template_name,
             "language": {"code": settings.WHATSAPP_TEMPLATE_LANGUAGE},
-            "components": [{
-                "type": "body",
-                "parameters": [{"type": "text", "text": str(value)[:1024]} for value in parameters],
-            }],
+            "components": components,
         },
     }
     url = f"https://graph.facebook.com/{settings.WHATSAPP_API_VERSION}/{phone_number_id}/messages"

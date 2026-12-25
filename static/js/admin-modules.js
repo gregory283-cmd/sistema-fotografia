@@ -254,14 +254,16 @@
       bank.textContent = `${payment.senderBank || "Banco no indicado"} · ${payment.senderPhone || "Teléfono no indicado"}`;
       card.append(reference, bank);
     }
-    if (payment.evidenceAvailable) {
-      const evidence = document.createElement("a");
-      evidence.href = api(`/api/v1/admin/payments/${encodeURIComponent(payment.id)}/evidence`);
-      evidence.target = "_blank";
-      evidence.rel = "noopener noreferrer";
-      evidence.textContent = "Ver comprobante";
-      card.append(evidence);
-    }
+    const view = document.createElement("button");
+    view.type = "button";
+    view.className = "today-button payment-view";
+    view.dataset.paymentView = payment.id;
+    view.title = "Ver detalle del pago";
+    const viewIcon = document.createElement("i");
+    viewIcon.dataset.lucide = "eye";
+    viewIcon.setAttribute("aria-hidden", "true");
+    view.append(viewIcon, document.createTextNode("Ver detalle"));
+    card.append(view);
     if (payment.status === "review") {
       const actions = document.createElement("div");
       actions.className = "admin-payment-actions";
@@ -280,6 +282,61 @@
 
   let paymentRecords = [];
   let paymentMetrics = null;
+
+  function openPaymentDetail(paymentId) {
+    const record = paymentRecords.find(item => item.payment.id === paymentId);
+    const dialog = document.getElementById("admin-payment-detail");
+    if (!record || !dialog) return;
+    const {payment, appointment} = record;
+    dialog.dataset.paymentId = payment.id;
+    document.getElementById("payment-detail-error").textContent = "";
+    document.getElementById("payment-detail-approve").hidden = payment.status !== "review";
+    document.getElementById("payment-detail-reject").hidden = payment.status !== "review";
+    const fields = document.getElementById("payment-detail-fields");
+    fields.replaceChildren();
+    const values = [
+      ["Cliente", appointment.client?.name], ["Correo", appointment.client?.email],
+      ["Teléfono", appointment.client?.phone], ["Cédula", appointment.client?.cedula],
+      ["Sesión", appointment.serviceName || appointment.serviceId],
+      ["Fecha y hora", `${appointment.date} · ${appointment.timeSlot}`], ["Duración", `${appointment.selectedHours || 1} h`],
+      ["Lugar", appointment.location === "exterior" ? "Exterior" : "Estudio"],
+      ["Detalle del lugar", appointment.locationDetail], ["Personas", appointment.peopleCount],
+      ["Cambios de vestuario", appointment.wardrobeChanges], ["Notas del cliente", appointment.creativeNote],
+      ["Adicionales", (appointment.addonNames || appointment.addonIds || []).join(", ") || "Sin adicionales"],
+      ["Total de la reserva", appointment.totalAmount != null ? formatMoney(appointment.totalAmount, "USD") : null],
+      ["Saldo pendiente", appointment.balanceDue != null ? formatMoney(appointment.balanceDue, "USD") : null],
+      ["Método", payment.paymentMethod],
+      ["Referencia", payment.transactionRef], ["Banco emisor", payment.senderBank],
+      ["Teléfono emisor", payment.senderPhone], ["Monto enviado", payment.reportedAmount ? formatMoney(payment.reportedAmount, payment.currency) : "No indicado"],
+      ["Abono esperado", payment.expectedAmountVes ? formatMoney(payment.expectedAmountVes, "VES") : "No indicado"],
+      ["Tasa aplicada", payment.vesRateApplied ? `${payment.vesRateApplied} Bs. por USD` : null],
+      ["Motivo de rechazo", payment.reviewNote]
+    ];
+    for (const [label, value] of values) {
+      const term = document.createElement("dt");
+      const description = document.createElement("dd");
+      term.textContent = label;
+      description.textContent = value == null || value === "" ? "No indicado" : String(value);
+      fields.append(term, description);
+    }
+    const image = document.getElementById("payment-detail-image");
+    const status = document.getElementById("payment-detail-image-status");
+    image.hidden = true;
+    image.removeAttribute("src");
+    status.hidden = false;
+    status.textContent = payment.evidenceAvailable ? "Cargando comprobante…" : "Sin comprobante disponible.";
+    image.onload = () => { image.hidden = false; status.hidden = true; };
+    image.onerror = () => { image.hidden = true; status.hidden = false; status.textContent = "No se pudo cargar el comprobante."; };
+    if (payment.evidenceAvailable) image.src = api(`/api/v1/admin/payments/${encodeURIComponent(payment.id)}/evidence`);
+    dialog.showModal();
+  }
+
+  document.querySelectorAll(".payment-detail-close").forEach(button => button.addEventListener("click", () => {
+    document.getElementById("admin-payment-detail")?.close();
+  }));
+  document.getElementById("admin-payment-detail")?.addEventListener("close", () => {
+    document.getElementById("payment-detail-image").removeAttribute("src");
+  });
 
   function filteredPayments() {
     const query = (document.getElementById("admin-payments-search")?.value || "").trim().toLocaleLowerCase();
@@ -310,6 +367,7 @@
       verified: `${paymentRecords.filter(item => paid(item.payment)).length} aprobados`,
       cash: formatMoney(paymentRecords.filter(item => item.payment.status === "PENDIENTE_EFECTIVO").reduce((sum, item) => sum + Number(item.payment.amountUsd || item.payment.amount || 0), 0), "USD")};
     for (const [key, value] of Object.entries(values)) document.querySelector(`[data-payment-stat="${key}"]`).textContent = value;
+    window.lucide?.createIcons();
   }
 
   async function loadPayments() {
@@ -341,6 +399,7 @@
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || "No se pudo actualizar el pago.");
     await loadPayments();
+    if (decision === "approve") showPaymentToast();
     if (result.whatsappUrl && /^https:\/\/wa\.me\/[1-9]\d{6,14}\?text=/.test(result.whatsappUrl)) {
       const link = document.createElement("a");
       link.href = result.whatsappUrl;
@@ -350,6 +409,40 @@
       document.getElementById("admin-payments-message")?.append(link);
     }
   }
+
+  let paymentToastTimer;
+  function showPaymentToast() {
+    const toast = document.getElementById("payment-success-toast");
+    if (!toast) return;
+    clearTimeout(paymentToastTimer);
+    toast.hidden = false;
+    paymentToastTimer = setTimeout(() => { toast.hidden = true; }, 5500);
+  }
+
+  document.getElementById("payment-detail-approve")?.addEventListener("click", async event => {
+    const button = event.currentTarget;
+    const dialog = document.getElementById("admin-payment-detail");
+    const error = document.getElementById("payment-detail-error");
+    button.disabled = true;
+    error.textContent = "";
+    try {
+      await reviewPayment(dialog.dataset.paymentId, "approve");
+      dialog.close();
+    } catch (reviewError) {
+      error.textContent = reviewError.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+  document.getElementById("payment-detail-reject")?.addEventListener("click", () => {
+    const detail = document.getElementById("admin-payment-detail");
+    const dialog = document.getElementById("admin-reject-dialog");
+    dialog.dataset.paymentId = detail.dataset.paymentId;
+    document.getElementById("admin-reject-note").value = "";
+    document.getElementById("admin-reject-error").textContent = "";
+    detail.close();
+    dialog.showModal();
+  });
 
   const paymentLists = document.querySelector(".admin-payment-columns");
   document.getElementById("admin-payments-search")?.addEventListener("input", renderPaymentColumns);
@@ -365,6 +458,11 @@
   });
   if (paymentLists) {
     paymentLists.addEventListener("click", async event => {
+      const viewButton = event.target.closest("[data-payment-view]");
+      if (viewButton) {
+        openPaymentDetail(viewButton.dataset.paymentView);
+        return;
+      }
       const cashButton = event.target.closest("[data-cash-receive]");
       if (cashButton) {
         const currency = paymentLists.querySelector(`[data-cash-currency="${CSS.escape(cashButton.dataset.cashReceive)}"]`)?.value;

@@ -79,6 +79,8 @@ El OTP utiliza la misma WhatsApp Cloud API que el worker de notificaciones. No u
 
 No pegues tokens ni secretos en el chat, el código, capturas o el repositorio. La API puede aceptar el envío sin garantizar que el usuario lo haya recibido; consulta el estado de mensajes en WhatsApp Manager/webhooks si necesitas confirmar entrega. Los avisos operativos siguen usando su plantilla independiente `WHATSAPP_TEMPLATE_NAME`.
 
+Para un botón nativo en los avisos automáticos, aprueba una plantilla operativa con cuatro parámetros de texto y un botón URL dinámico cuya base sea la URL pública del sitio seguida de `{{1}}`. Configura `PUBLIC_SITE_URL`, `WHATSAPP_DELIVERY_MODE=cloud`, las credenciales de Cloud API y `WHATSAPP_TEMPLATE_URL_BUTTON_INDEX` con el índice del botón aprobado (por ejemplo, `0`). El botón dirige al cliente a Mi cuenta y al estudio a la reserva administrativa. Sin el índice configurado se conserva la plantilla anterior sin botón; el mensaje incluye el enlace de texto cuando existe una URL pública válida. Los enlaces manuales y el microservicio no crean botones nativos.
+
 ## Instagram API
 
 La portada usa **Instagram API with Unified Login** para conectar una cuenta profesional iniciando sesión con Instagram o Facebook. El servidor obtiene el token del negocio y consulta las cuentas compartidas y su edge `/media` en `graph.facebook.com`; guarda ID, caption, tipo, timestamp, permalink y URL de imagen en `InstagramMedia` con upsert. La sincronización pagina hasta 10.000 publicaciones recientes (límite de la API); la portada muestra las visibles y el panel permite recorrerlas por páginas de 24. Las imágenes se sirven desde el CDN de Meta; puedes asignarlas a categorías u ocultarlas desde **Gestión > Portafolio**.

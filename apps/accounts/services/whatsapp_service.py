@@ -1,11 +1,23 @@
 import logging
+import os
 import re
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 import requests
 from django.conf import settings
+from django.urls import reverse
 
 logger = logging.getLogger(__name__)
+
+
+def client_portal_url():
+    base = (settings.PUBLIC_SITE_URL or os.getenv("RENDER_EXTERNAL_URL", "")).rstrip("/")
+    parsed = urlsplit(base)
+    if not parsed.netloc or parsed.username or parsed.password or parsed.query or parsed.fragment:
+        return ""
+    if parsed.scheme != "https" and not (settings.DEBUG and parsed.scheme == "http"):
+        return ""
+    return f"{base}{reverse('client_account')}"
 
 
 class WhatsAppMessageBuilder:
@@ -32,7 +44,7 @@ class WhatsAppMessageBuilder:
 
     @staticmethod
     def confirmation(appointment):
-        return (
+        message = (
             f"Hola {appointment.client.name}! \U0001f389 Tu abono del 30% ({appointment.deposit_ves} Bs.) "
             f"ha sido verificado.\nTu sesion *{appointment.service.title}* esta *CONFIRMADA*:\n"
             f"\U0001f4c5 Fecha: {appointment.date:%d/%m/%Y}\n\u23f0 Hora: {appointment.time_slot}\n"
@@ -40,6 +52,8 @@ class WhatsAppMessageBuilder:
             f"Saldo el dia de la cita: ${appointment.balance_due_usd} USD ({appointment.balance_due_ves} Bs.).\n"
             "Nos vemos pronto en Estudio Eusnolia! \U0001f4f8"
         )
+        portal = client_portal_url()
+        return f"{message}\n\nVer mi cuenta: {portal}" if portal else message
 
     @staticmethod
     def reminder(appointment):

@@ -18,5 +18,15 @@
       <section class="admin-payment-column"><header><h3>Historial reciente</h3><span id="payment-count-rejected">0</span></header><div id="payment-list-rejected" class="admin-payment-list"></div></section>
     </div>
   </section>
+  <dialog class="admin-payment-detail" id="admin-payment-detail" aria-labelledby="admin-payment-detail-title">
+    <header class="payment-detail-header"><div><p>REVISIÓN DE PAGO</p><h2 id="admin-payment-detail-title">Detalle del pago</h2></div><button class="today-button payment-detail-close" type="button" aria-label="Cerrar detalle" title="Cerrar"><i data-lucide="x" aria-hidden="true"></i></button></header>
+    <div class="payment-detail-layout">
+      <section class="payment-detail-info" aria-label="Datos de la reserva"><h3>Reserva y operación</h3><dl id="payment-detail-fields"></dl></section>
+      <section class="payment-detail-receipt" aria-label="Comprobante de pago"><h3>Comprobante</h3><div class="payment-detail-preview"><img id="payment-detail-image" alt="Comprobante enviado por el cliente" hidden><p id="payment-detail-image-status" role="status">Sin comprobante disponible.</p></div></section>
+    </div>
+    <p id="payment-detail-error" class="admin-module-error" role="alert"></p>
+    <footer class="payment-detail-footer"><button class="today-button payment-detail-close" type="button">Cerrar</button><button id="payment-detail-reject" class="today-button" type="button" hidden>Rechazar</button><button id="payment-detail-approve" class="primary-button" type="button" hidden><i data-lucide="check" aria-hidden="true"></i>Aprobar pago</button></footer>
+  </dialog>
+  <div class="payment-toast" id="payment-success-toast" role="status" aria-live="polite" hidden><i data-lucide="circle-check" aria-hidden="true"></i><span>Pago aprobado. La cita está confirmada.</span></div>
   <dialog class="admin-reject-dialog" id="admin-reject-dialog"><form method="dialog" id="admin-reject-form"><h2>Motivo del rechazo</h2><label for="admin-reject-note">La justificación se guardará en la reserva.</label><textarea id="admin-reject-note" maxlength="240" required></textarea><p id="admin-reject-error" class="admin-module-error" role="alert"></p><div><button class="today-button" value="cancel">Cancelar</button><button class="primary-button" id="admin-reject-confirm" value="confirm">Confirmar rechazo</button></div></form></dialog>
 {% endblock %}
