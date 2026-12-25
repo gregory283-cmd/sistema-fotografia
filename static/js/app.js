@@ -928,7 +928,7 @@ function configurePaymentModalLayout() {
   evidenceColumn.append(evidenceHeading, evidenceLabel, paymentPreview);
   footer.append(modalError, cancel, submitButton);
   paymentProofForm.classList.add("checkout-modal-layout");
-  paymentProofForm.append(checkoutTotal, detailsColumn, evidenceColumn, fieldsSection, footer);
+  paymentProofForm.append(checkoutTotal, detailsColumn, fieldsSection, evidenceColumn, footer);
   window.lucide?.createIcons();
 }
 

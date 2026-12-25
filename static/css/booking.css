@@ -423,7 +423,7 @@ html[data-theme] body.booking-page #booking-modal .modal-heading h2 { margin: 0;
 html[data-theme] body.booking-page #booking-modal .payment-proof-form.checkout-modal-layout {
   display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, .9fr); gap: 16px; padding: 20px 24px 0;
 }
-#booking-modal .checkout-total, #booking-modal .payment-operation, #booking-modal .payment-modal-actions, #booking-modal #modal-bcv-rate { grid-column: 1 / -1; }
+#booking-modal .checkout-total, #booking-modal .checkout-payment-details, #booking-modal .payment-modal-actions, #booking-modal #modal-bcv-rate { grid-column: 1 / -1; }
 html[data-theme] body.booking-page #booking-modal .checkout-total { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; }
 html[data-theme] body.booking-page #booking-modal .checkout-total > div {
   min-width: 0; padding: 16px; border: 1px solid var(--pay-border); border-radius: 6px; background: var(--pay-panel); color: var(--pay-text);
@@ -445,7 +445,7 @@ html[data-theme] body.booking-page #booking-modal :is(.payment-instructions p, .
 #booking-modal .payment-instructions dd { display: flex; align-items: center; justify-content: flex-end; gap: 8px; text-align: right; }
 #booking-modal .payment-copy { flex: 0 0 32px; width: 32px; height: 32px; color: var(--pay-text); border-color: var(--pay-border); }
 #booking-modal .payment-copy svg { width: 15px; height: 15px; }
-html[data-theme] body.booking-page #booking-modal .payment-proof-fields { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+html[data-theme] body.booking-page #booking-modal .payment-proof-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 html[data-theme] body.booking-page #booking-modal .payment-proof-form label { color: var(--pay-text); }
 html[data-theme] body.booking-page #booking-modal .payment-proof-form .client-field { min-width: 0; min-height: 44px; border-color: var(--pay-border); background: var(--pay-bg); color: var(--pay-text); }
 html[data-theme] body.booking-page #booking-modal .file-upload-zone { border-color: var(--pay-border); background: var(--pay-bg); }
