@@ -50,6 +50,21 @@
       cancel_on_tap_outside: true,
       use_fedcm_for_prompt: true
     });
+    const button = document.getElementById("google-signin-button");
+    if (button) {
+      let renderedWidth = 0;
+      const renderButton = () => {
+        const width = Math.min(button.clientWidth, 400);
+        if (!width || width === renderedWidth) return;
+        renderedWidth = width;
+        button.replaceChildren();
+        window.google.accounts.id.renderButton(button, {
+          theme: "outline", size: "large", text: "continue_with", locale: "es", width
+        });
+      };
+      renderButton();
+      if (window.ResizeObserver) new ResizeObserver(renderButton).observe(button);
+    }
     if (config.dataset.oneTap === "true") {
       const requestPrompt = () => window.google.accounts.id.prompt();
       const intro = document.getElementById("site-intro");

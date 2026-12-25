@@ -255,6 +255,14 @@
               <label for="client-register-email">Correo electrónico<input id="client-register-email" class="client-field" name="email" type="email" autocomplete="email" maxlength="254" required></label>
               <button id="client-register-send" class="primary-button full" type="submit">Crear cuenta y enviar código</button>
             </form>
+            {% if google_client_id %}
+              <section class="google-signin-section" aria-label="Acceso con Google">
+                <div class="google-signin-divider">o</div>
+                <div class="google-signin" id="google-signin-button"></div>
+                <form id="google-auth-csrf" hidden>{% csrf_token %}</form>
+                <div id="google-auth-config" data-client-id="{{ google_client_id }}" hidden></div>
+              </section>
+            {% endif %}
           </div>
           <form class="account-form" id="client-login-code-form" hidden>
             <label for="client-login-code">Código de 6 dígitos<input id="client-login-code" class="client-field" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required></label>
@@ -271,6 +279,7 @@
   <script src="{% static 'js/themes.js' %}?v=20261206-3"></script>
   <script src="{% static 'js/field-requirements.js' %}"></script>
   <script src="{% static 'js/account.js' %}?v=20261222-3"></script>
+  {% if google_client_id and not client_account %}<script src="{% static 'js/google-auth.js' %}?v=20261225-client-button"></script>{% endif %}
   <script src="{% static 'js/client-account-menu.js' %}?v=20261222-2"></script>
   <script src="{% static 'js/admin-mobile-entry.js' %}?v=20261206-4"></script>
   <script src="{% static 'js/access-transition.js' %}?v=20261222-1" defer></script>

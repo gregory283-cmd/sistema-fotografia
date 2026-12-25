@@ -2871,7 +2871,8 @@ class BookingApiTests(TestCase):
         self.assertNotContains(response, "Descubre Eusnolia")
 
     def test_client_account_page_has_otp_login_and_no_admin_access(self):
-        response = HttpClient().get("/mi-cuenta/")
+        with override_settings(GOOGLE_CLIENT_ID=""):
+            response = HttpClient().get("/mi-cuenta/")
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'id="client-login-email-form"')
         self.assertContains(response, 'id="client-login-code-form"')
@@ -2882,7 +2883,13 @@ class BookingApiTests(TestCase):
         self.assertNotContains(response, 'href="/gestion/"')
         self.assertContains(response, "/static/js/admin-mobile-entry.js")
         with override_settings(GOOGLE_CLIENT_ID="public-test-client-id"):
+            account = HttpClient().get("/mi-cuenta/")
             homepage = HttpClient().get("/")
+        self.assertContains(account, 'id="google-signin-button"')
+        self.assertContains(account, 'id="google-auth-csrf"')
+        self.assertContains(account, 'data-client-id="public-test-client-id"')
+        self.assertContains(account, "/static/js/google-auth.js")
+        self.assertNotContains(account, 'data-one-tap="true"')
         self.assertNotContains(homepage, 'id="google-signin-button"')
         self.assertContains(homepage, 'data-one-tap="true"')
         self.assertContains(homepage, "/static/js/google-auth.js")
