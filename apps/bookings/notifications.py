@@ -1,16 +1,19 @@
 import json
 import logging
+import mimetypes
+import os
 import re
 from datetime import datetime, time, timedelta
-from urllib.parse import quote
+from urllib.parse import quote, urlencode, urlsplit
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from django.conf import settings
-from django.core.mail import send_mail
+from django.core.mail import EmailMultiAlternatives, send_mail
 from django.db import transaction
 from django.db.models import Q
 from django.template.loader import render_to_string
+from django.urls import reverse
 from django.utils import timezone
 
 
@@ -104,17 +107,27 @@ def enqueue_notification(appointment, event_type, idempotency_key, extra=None, s
 
 
 def enqueue_studio_booking_alert(appointment, payment):
+    from apps.catalog.models import AddOn
+
     alert_id = payment.pk if payment else f"request:{appointment.pk}"
     recipients = (
         (NotificationDelivery.Channel.EMAIL, settings.BOOKING_ALERT_EMAIL),
         (NotificationDelivery.Channel.WHATSAPP, settings.BOOKING_ALERT_WHATSAPP),
     )
+    addon_names = dict(AddOn.objects.filter(pk__in=appointment.addon_ids).values_list("pk", "name"))
     payload = _snapshot(appointment, "studio_booking_received", {
         "paymentId": str(payment.pk) if payment else None,
         "paymentReference": payment.transaction_ref if payment else "",
         "reportedAmount": str(payment.reported_amount) if payment else "",
         "clientEmail": appointment.client.email,
         "clientPhone": appointment.client.phone,
+        "hours": appointment.selected_hours,
+        "addons": [addon_names.get(addon_id, addon_id) for addon_id in appointment.addon_ids],
+        "locationDetail": appointment.location_detail,
+        "peopleCount": appointment.people_count,
+        "wardrobeChanges": appointment.wardrobe_changes,
+        "creativeNote": appointment.creative_note,
+        "adminReviewUrl": _admin_review_url(appointment),
     })
     deliveries = []
     new_deliveries = []
@@ -137,6 +150,16 @@ def enqueue_studio_booking_alert(appointment, payment):
             new_deliveries.append(delivery)
     _schedule_synchronous_delivery(new_deliveries)
     return deliveries
+
+
+def _admin_review_url(appointment):
+    base = (settings.PUBLIC_SITE_URL or os.getenv("RENDER_EXTERNAL_URL", "")).rstrip("/")
+    parsed = urlsplit(base)
+    if not parsed.netloc or parsed.username or parsed.password or parsed.query or parsed.fragment:
+        return ""
+    if parsed.scheme != "https" and not (settings.DEBUG and parsed.scheme == "http"):
+        return ""
+    return f"{base}{reverse('admin-agenda')}?{urlencode({'appointment': str(appointment.pk)})}"
 
 
 def _schedule_synchronous_delivery(deliveries):
@@ -184,12 +207,25 @@ def _message(delivery):
             f"Teléfono: {payload.get('clientPhone', '')}",
             "",
             f"Servicio: {payload['service']}",
+            f"Duración: {payload.get('hours', 1)} h",
             f"Fecha y hora: {payload['date']} a las {payload['time']}",
             f"Ubicación: {payload['location']}",
             f"Total: {payload['totalAmount']} USD",
         ]
+        if payload.get("addons"):
+            lines.append(f"Adicionales: {', '.join(payload['addons'])}")
+        if payload.get("locationDetail"):
+            lines.append(f"Detalle de ubicación: {payload['locationDetail']}")
+        if payload.get("peopleCount") is not None:
+            lines.append(f"Personas: {payload['peopleCount']}")
+        if payload.get("wardrobeChanges") is not None:
+            lines.append(f"Cambios de vestuario: {payload['wardrobeChanges']}")
+        if payload.get("creativeNote"):
+            lines.append(f"Notas del cliente: {payload['creativeNote']}")
         if payload.get("paymentId"):
             lines.extend([f"Abono declarado: {payload['reportedAmount']} VES", f"Referencia: {payload['paymentReference']}"])
+        if payload.get("adminReviewUrl"):
+            lines.extend(["", f"Revisar reserva y comprobante: {payload['adminReviewUrl']}"])
         return label, "\n".join(lines)
     detail = payload.get("detail", "")
     if event_type == "payment_rejected":
@@ -240,17 +276,28 @@ def _send_email(delivery):
     html = render_to_string("booking_email.html", {
         "subject": subject, "body": body, "contact": contact,
         "studio": delivery.event_type == "studio_booking_received",
+        "admin_review_url": delivery.payload.get("adminReviewUrl", ""),
     })
     if contact:
         body += f"\n\nWhatsApp: {contact}"
-    sent = send_mail(
-        f"{subject} · Eusnolia Fotografía",
-        body,
-        settings.DEFAULT_FROM_EMAIL,
-        [delivery.recipient],
-        html_message=html,
-        fail_silently=False,
-    )
+    if delivery.event_type == "studio_booking_received" and delivery.payload.get("paymentId"):
+        payment = delivery.appointment.payments.get(pk=delivery.payload["paymentId"])
+        if not payment.evidence:
+            raise RuntimeError("El comprobante no está disponible para la alerta del estudio.")
+        message = EmailMultiAlternatives(f"{subject} · Eusnolia Fotografía", body, settings.DEFAULT_FROM_EMAIL, [delivery.recipient])
+        message.attach_alternative(html, "text/html")
+        with payment.evidence.open("rb") as evidence:
+            content = evidence.read(5 * 1024 * 1024 + 1)
+        if len(content) > 5 * 1024 * 1024:
+            raise RuntimeError("El comprobante supera el tamaño permitido.")
+        filename = os.path.basename(payment.evidence.name)
+        message.attach(filename, content, mimetypes.guess_type(filename)[0] or "application/octet-stream")
+        sent = message.send(fail_silently=False)
+    else:
+        sent = send_mail(
+            f"{subject} · Eusnolia Fotografía", body, settings.DEFAULT_FROM_EMAIL,
+            [delivery.recipient], html_message=html, fail_silently=False,
+        )
     if not sent:
         raise RuntimeError("El servidor de correo no aceptó el mensaje.")
 
@@ -301,10 +348,17 @@ def _send_whatsapp(delivery):
         if delivery.event_type in {"gallery_ready", "gallery_expiring"}
         else f"{payload['date']} a las {payload['time']} · {payload['location']}"
     )
+    if delivery.event_type == "studio_booking_received" and payload.get("adminReviewUrl"):
+        last_parameter += f" · Revisar: {payload['adminReviewUrl']}"
+    service_parameter = payload["service"]
+    if delivery.event_type == "studio_booking_received":
+        service_parameter += f" · {payload.get('hours', 1)} h"
+        if payload.get("addons"):
+            service_parameter += f" · {', '.join(payload['addons'])}"
     parameters = [
         recipient_name,
         title,
-        payload["service"],
+        service_parameter,
         last_parameter,
     ]
     message = {

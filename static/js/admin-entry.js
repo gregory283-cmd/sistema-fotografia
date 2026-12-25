@@ -4,6 +4,12 @@
   const csrf = document.querySelector('#admin-login-form [name="csrfmiddlewaretoken"]')?.value || "";
   const isMobile = window.matchMedia("(max-width: 760px) and (pointer: coarse)").matches;
 
+  function destination(fallback) {
+    const appointment = new URLSearchParams(window.location.search).get("appointment") || "";
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(appointment)
+      ? `/gestion/agenda/?appointment=${encodeURIComponent(appointment)}` : fallback;
+  }
+
   function showValidation(detail) {
     document.getElementById("admin-validation-detail").textContent = detail;
     validationModal.hidden = false;
@@ -79,7 +85,7 @@
       });
       const result = await readJsonResponse(response);
       if (!response.ok) throw new Error(result.error || "No se pudo iniciar sesión.");
-      window.location.assign(window.ADMIN_SUMMARY_URL);
+      window.location.assign(destination(window.ADMIN_SUMMARY_URL));
     } catch (loginError) {
       error.textContent = loginError instanceof TypeError
         ? "No se pudo conectar con el servidor. Inténtalo de nuevo."
@@ -117,7 +123,7 @@
       });
       const result = await readJsonResponse(response);
       if (!response.ok) throw new Error(result.error || "No se pudo validar la passkey.");
-      window.location.assign(result.redirectUrl || window.ADMIN_SUMMARY_URL);
+      window.location.assign(destination(result.redirectUrl || window.ADMIN_SUMMARY_URL));
     } catch (passkeyError) {
       error.textContent = passkeyError.name === "NotAllowedError"
         ? "No se confirmó la identidad en el teléfono. Inténtalo otra vez o usa tu contraseña."

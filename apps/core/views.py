@@ -619,6 +619,9 @@ def admin_dashboard(request):
 
 def _admin_module(request, module, template):
     if not has_admin_access(request.user):
+        appointment_id = request.GET.get("appointment", "")
+        if module == "agenda" and re.fullmatch(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", appointment_id):
+            return redirect(f"{reverse('admin_dashboard')}?{urlencode({'appointment': appointment_id})}")
         return redirect("admin_dashboard")
     portfolio_settings = PortfolioSettings.objects.filter(pk=1).first()
     context = {

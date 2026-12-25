@@ -1397,7 +1397,22 @@
       url.searchParams.delete("new");
       history.replaceState(history.state, "", url);
     }
-    loadAdminData().catch(error => {
+    loadAdminData().then(() => {
+      const url = new URL(window.location.href);
+      const appointment = url.searchParams.get("appointment") || "";
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(appointment)) return;
+      if (reservations.some(item => item.id === appointment)) {
+        openAppointmentDetail(appointment);
+      } else {
+        const notice = document.getElementById("admin-agenda-notice");
+        if (notice) {
+          notice.textContent = "No se encontró la reserva solicitada.";
+          notice.hidden = false;
+        }
+      }
+      url.searchParams.delete("appointment");
+      history.replaceState(history.state, "", url);
+    }).catch(error => {
       const notice = document.getElementById("admin-agenda-notice");
       if (!notice) return;
       notice.textContent = error.message;

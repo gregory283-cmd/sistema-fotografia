@@ -466,6 +466,15 @@ html[data-theme] body.booking-page #booking-modal :is(.file-upload-copy strong, 
 #booking-modal .payment-cancel { min-height: 42px; padding: 0 16px; border: 1px solid var(--pay-border); border-radius: 5px; background: var(--pay-panel); color: var(--pay-text); }
 #booking-modal .payment-proof-submit { width: auto; min-height: 42px; padding: 10px 18px; background: #d3ac56; color: #201b11; }
 #booking-modal .payment-proof-submit:disabled { background: #c9c9c1; color: #4a514b; }
+#booking-modal [hidden] { display: none !important; }
+#booking-modal .modal-heading .payment-step-caption { margin: 8px 0 0; color: var(--pay-muted); font: 600 12px/1.4 'DM Sans', sans-serif; }
+#booking-modal .modal-heading #booking-hold-status { margin: 6px 0 0; color: var(--pay-accent); font: 600 12px/1.4 'DM Sans', sans-serif; }
+#booking-modal .payment-proof-form[data-payment-step="2"] .payment-operation { grid-column: 1; }
+#booking-modal .payment-proof-form[data-payment-step="2"] .payment-evidence-column { grid-column: 2; }
+#booking-modal .payment-proof-form[data-payment-step="2"] #modal-bcv-rate { display: none; }
+#booking-modal #payment-proof-success { margin: 24px; color: var(--pay-text); font-size: 15px; line-height: 1.6; }
+#booking-modal .payment-finish { margin: 0 24px 24px; padding: 10px 24px; min-height: 42px; }
+#booking-modal .payment-step-next { min-height: 42px; padding: 10px 18px; }
 @media (max-width: 900px) {
   html[data-theme] body.booking-page #booking-modal .payment-proof-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -480,6 +489,7 @@ html[data-theme] body.booking-page #booking-modal :is(.file-upload-copy strong, 
   #booking-modal .payment-modal-actions { flex-wrap: wrap; margin: 0 -16px; padding: 12px 16px; }
   #booking-modal .payment-modal-actions .form-error { flex-basis: 100%; }
   #booking-modal .payment-proof-submit { flex: 1 1 auto; }
+  #booking-modal .payment-proof-form[data-payment-step="2"] .payment-evidence-column { grid-column: 1; }
   #booking-modal .payment-instructions:has(.payment-qr:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
   #booking-modal .payment-qr { grid-column: 1; grid-row: auto; margin-top: 12px; }
 }

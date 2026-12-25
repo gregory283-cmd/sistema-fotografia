@@ -449,15 +449,19 @@ bookingModal.addEventListener("click", event => { if (event.target === bookingMo
 function closeBooking() {
   if (bookingHoldTimer) window.clearInterval(bookingHoldTimer);
   bookingHoldTimer = null;
+  document.getElementById("booking-hold-status")?.remove();
+  setPaymentStep(1);
   const paymentQr = document.querySelector("#booking-modal .payment-qr");
   if (paymentQr) {
     paymentQr.hidden = true;
     paymentQr.querySelector("img").removeAttribute("src");
   }
   const proofForm = document.getElementById("payment-proof-form");
-  if (!proofForm.hidden) {
+  if (proofForm) {
     proofForm.reset();
     proofForm.hidden = false;
+    state.appointmentId = null;
+    state.bookingHold = null;
     state.pendingReservation = null;
     state.emailVerificationToken = null;
     state.verifiedEmail = "";
@@ -480,10 +484,12 @@ function closeBooking() {
     }
     document.getElementById("booking-modal-error").textContent = "";
     document.getElementById("payment-proof-success").hidden = true;
+    const finish = document.getElementById("payment-finish");
+    if (finish) finish.hidden = true;
     document.getElementById("resume-payment").hidden = true;
     document.getElementById("resume-payment").disabled = false;
     document.getElementById("send-whatsapp").removeAttribute("data-url");
-    document.getElementById("send-whatsapp").hidden = false;
+    document.getElementById("send-whatsapp").hidden = true;
     document.getElementById("wizard-next").hidden = false;
     document.querySelectorAll(".addon-checkbox").forEach(input => { input.checked = false; });
     const firstService = document.querySelector(".service-card");
@@ -861,6 +867,33 @@ paymentPreviewMessage.textContent = "La imagen seleccionada aparecerá aquí";
 paymentPreviewPlaceholder.append(paymentPreviewIcon, paymentPreviewMessage);
 paymentPreview.append(paymentPreviewImage, paymentPreviewPlaceholder);
 
+function setPaymentStep(step) {
+  const form = document.getElementById("payment-proof-form");
+  if (!form) return;
+  form.dataset.paymentStep = String(step);
+  for (const selector of [".checkout-total", ".checkout-payment-details"]) {
+    const element = form.querySelector(selector);
+    if (element) element.hidden = step !== 1;
+  }
+  for (const selector of [".payment-operation", ".payment-evidence-column"]) {
+    const element = form.querySelector(selector);
+    if (element) element.hidden = step !== 2;
+  }
+  const next = form.querySelector(".payment-step-next");
+  const back = form.querySelector(".payment-step-back");
+  const submit = document.getElementById("payment-proof-submit");
+  if (next) {
+    next.hidden = step !== 1;
+    next.disabled = submit.disabled;
+  }
+  if (back) back.hidden = step !== 2;
+  if (submit) submit.hidden = step !== 2;
+  const caption = document.getElementById("payment-step-caption");
+  if (caption) caption.textContent = step === 1 ? "Paso 1 de 3 · Datos para pagar" : "Paso 2 de 3 · Comprobante";
+  const modal = bookingModal.querySelector(".modal");
+  if (modal) modal.scrollTop = 0;
+}
+
 function configurePaymentModalLayout() {
   const modalContent = bookingModal.querySelector(".modal");
   const checkoutTotal = modalContent.querySelector(".checkout-total");
@@ -874,6 +907,11 @@ function configurePaymentModalLayout() {
   modalHeading.id = "payment-modal-title";
   modalHeading.textContent = "Pago Móvil — Registro y confirmación de reserva";
   modalContent.querySelector(".modal-heading p").textContent = "EUSNOLIA · ESTUDIO FOTOGRÁFICO";
+  const caption = document.createElement("p");
+  caption.id = "payment-step-caption";
+  caption.className = "payment-step-caption";
+  caption.setAttribute("aria-live", "polite");
+  modalHeading.after(caption);
   bookingModal.setAttribute("role", "dialog");
   bookingModal.setAttribute("aria-modal", "true");
   bookingModal.setAttribute("aria-labelledby", modalHeading.id);
@@ -888,7 +926,7 @@ function configurePaymentModalLayout() {
   const fieldsSection = document.createElement("section");
   fieldsSection.className = "payment-operation";
   const fieldsHeading = document.createElement("h3");
-  fieldsHeading.textContent = "2. Información de la operación";
+  fieldsHeading.textContent = "Datos de la operación";
   const fieldsDescription = document.createElement("p");
   fieldsDescription.textContent = "Ingresa los datos del pago realizado.";
   const fields = document.createElement("div");
@@ -906,8 +944,8 @@ function configurePaymentModalLayout() {
   evidenceColumn.setAttribute("aria-labelledby", "payment-evidence-title");
   const evidenceHeading = document.createElement("h3");
   evidenceHeading.id = "payment-evidence-title";
-  evidenceHeading.textContent = "3. Comprobante de pago";
-  paymentInstructions.querySelector("h3").textContent = "1. Datos para Pago Móvil";
+  evidenceHeading.textContent = "Comprobante de pago";
+  paymentInstructions.querySelector("h3").textContent = "Datos para Pago Móvil";
   const qrTemplate = document.getElementById("payment-qr-template");
   if (qrTemplate) paymentInstructions.append(qrTemplate.content.cloneNode(true));
 
@@ -930,12 +968,32 @@ function configurePaymentModalLayout() {
   cancel.className = "payment-cancel";
   cancel.textContent = "Cerrar";
   cancel.addEventListener("click", closeBooking);
+  const next = document.createElement("button");
+  next.type = "button";
+  next.className = "payment-step-next primary-button";
+  next.textContent = "Ya realicé el pago";
+  next.addEventListener("click", () => setPaymentStep(2));
+  const back = document.createElement("button");
+  back.type = "button";
+  back.className = "payment-step-back payment-cancel";
+  back.textContent = "Volver";
+  back.addEventListener("click", () => setPaymentStep(1));
   fieldsSection.append(fieldsHeading, fieldsDescription, fields);
   detailsColumn.append(paymentInstructions, bookingDescription);
   evidenceColumn.append(evidenceHeading, evidenceLabel, paymentPreview);
-  footer.append(modalError, cancel, submitButton);
+  footer.append(modalError, cancel, back, next, submitButton);
   paymentProofForm.classList.add("checkout-modal-layout");
   paymentProofForm.append(checkoutTotal, detailsColumn, fieldsSection, evidenceColumn, footer);
+  document.getElementById("send-whatsapp").hidden = true;
+  const finish = document.createElement("button");
+  finish.id = "payment-finish";
+  finish.type = "button";
+  finish.className = "primary-button payment-finish";
+  finish.textContent = "Entendido";
+  finish.hidden = true;
+  finish.addEventListener("click", closeBooking);
+  document.getElementById("payment-proof-success").after(finish);
+  setPaymentStep(1);
   window.lucide?.createIcons();
 }
 
@@ -997,6 +1055,7 @@ paymentFileZone.addEventListener("drop", event => {
 document.getElementById("resume-payment").addEventListener("click", async () => {
   document.getElementById("booking-modal-error").textContent = "";
   await loadPagoMovilInstructions();
+  setPaymentStep(1);
   bookingModal.classList.remove("hidden");
   bookingModal.classList.add("flex");
   document.body.style.overflow = "hidden";
@@ -1106,7 +1165,9 @@ async function loadPagoMovilInstructions() {
     status.classList.remove("is-error");
     submit.dataset.demo = result.demo ? "true" : "false";
     submit.disabled = !result.configured;
-    submit.textContent = result.demo ? "Enviar" : result.configured ? "Registrar pago y enviar por WhatsApp" : "Pago Móvil no configurado";
+    const next = paymentProofForm.querySelector(".payment-step-next");
+    if (next) next.disabled = submit.disabled;
+    submit.textContent = result.demo ? "Enviar comprobante de prueba" : result.configured ? "Enviar comprobante" : "Pago Móvil no configurado";
     const hold = state.bookingHold;
     const qrDetails = hold?.qr_pago_movil_datos;
     const validHold = state.pendingReservation && (!hold?.expiresAt || Date.parse(hold.expiresAt) > Date.now());
@@ -1121,6 +1182,8 @@ async function loadPagoMovilInstructions() {
     status.classList.remove("is-unconfigured");
     status.classList.add("is-error");
     submit.disabled = true;
+    const next = paymentProofForm.querySelector(".payment-step-next");
+    if (next) next.disabled = true;
     submit.textContent = "Error al cargar Pago Móvil";
   }
 }
@@ -1154,8 +1217,6 @@ document.getElementById("payment-proof-form").addEventListener("submit", async e
     return;
   }
   payload.set("amount", reportedAmount.toFixed(2));
-  const whatsappWindow = state.demo ? null : window.open("about:blank", "_blank");
-  if (whatsappWindow) whatsappWindow.opener = null;
   submit.disabled = true;
   submit.textContent = "Enviando comprobante…";
   message.textContent = "Enviando el comprobante…";
@@ -1166,8 +1227,6 @@ document.getElementById("payment-proof-form").addEventListener("submit", async e
     const result = await readJsonResponse(response, "enviar el comprobante");
     const whatsappUrl = result.whatsappUrl && /^https:\/\/wa\.me\/[1-9]\d{6,14}\?text=/.test(result.whatsappUrl)
       ? result.whatsappUrl : "";
-    if (whatsappWindow && whatsappUrl) whatsappWindow.location.replace(whatsappUrl);
-    else whatsappWindow?.close();
     state.appointmentId = result.appointment.id;
     updateWhatsAppLink([...document.querySelectorAll(".addon-checkbox:checked")],result.appointment.depositAmount,result.appointment.balanceDue);
     const reservation = state.pendingReservation;
@@ -1203,6 +1262,8 @@ document.getElementById("payment-proof-form").addEventListener("submit", async e
     state.verifiedEmail = "";
     if (bookingHoldTimer) window.clearInterval(bookingHoldTimer);
     bookingHoldTimer = null;
+    const holdStatus = document.getElementById("booking-hold-status");
+    if (holdStatus) holdStatus.hidden = true;
     document.getElementById("wizard-next").hidden = true;
     const resume = document.getElementById("resume-payment");
     resume.hidden = true;
@@ -1210,13 +1271,15 @@ document.getElementById("payment-proof-form").addEventListener("submit", async e
     const success = document.getElementById("payment-proof-success");
     success.textContent = result.demo
       ? "Prueba completada. La reserva quedó marcada como DEMO; no se realizó ningún pago, no se apartó el horario ni se enviaron notificaciones."
-      : "Comprobante recibido. Revisaremos el pago y te avisaremos por los canales que autorizaste. La reserva queda retenida hasta 48 horas.";
+      : "Gracias por confiar en nosotros. Recibimos tu comprobante y la reserva está pendiente de aprobación por hasta 48 horas. Te enviaremos la confirmación por los canales que autorizaste cuando revisemos el pago.";
     success.hidden = false;
-    document.getElementById("send-whatsapp").hidden = Boolean(result.demo);
+    document.getElementById("payment-finish").hidden = false;
+    const caption = document.getElementById("payment-step-caption");
+    if (caption) caption.textContent = "Paso 3 de 3 · Comprobante recibido";
+    document.getElementById("send-whatsapp").hidden = !whatsappUrl;
     if (whatsappUrl) document.getElementById("send-whatsapp").dataset.url = whatsappUrl;
     message.textContent = "";
   } catch (error) {
-    whatsappWindow?.close();
     message.textContent = error.message;
     if (error.message.includes("Ese horario ya no está disponible")) {
       state.pendingReservation = null;
@@ -1229,7 +1292,7 @@ document.getElementById("payment-proof-form").addEventListener("submit", async e
   } finally {
     if (!form.hidden) {
       submit.disabled = false;
-      submit.textContent = submit.dataset.demo === "true" ? "Enviar" : "Registrar pago y enviar por WhatsApp";
+      submit.textContent = submit.dataset.demo === "true" ? "Enviar comprobante de prueba" : "Enviar comprobante";
     }
   }
 });
@@ -1317,8 +1380,9 @@ async function submitBooking(button) {
       holdStatus.id = "booking-hold-status";
       holdStatus.setAttribute("role", "timer");
       holdStatus.setAttribute("aria-live", "off");
-      document.getElementById("pago-movil-status").after(holdStatus);
+      bookingModal.querySelector(".modal-heading > div").append(holdStatus);
     }
+    holdStatus.hidden = false;
     if (bookingHoldTimer) window.clearInterval(bookingHoldTimer);
     bookingHoldTimer = null;
     if (state.bookingHold.expiresAt && Number.isFinite(Date.parse(state.bookingHold.expiresAt))) {
@@ -1331,6 +1395,8 @@ async function submitBooking(button) {
           window.clearInterval(bookingHoldTimer);
           bookingHoldTimer = null;
           document.getElementById("payment-proof-submit").disabled = true;
+          const next = paymentProofForm.querySelector(".payment-step-next");
+          if (next) next.disabled = true;
           const paymentQr = document.querySelector("#booking-modal .payment-qr");
           if (paymentQr) paymentQr.hidden = true;
         }
@@ -1347,6 +1413,7 @@ async function submitBooking(button) {
       expectedAmount.textContent = `Abono para reservar: $${heldSummary.deposit_30_usd} USD (30%) = ${heldSummary.deposit_30_ves} VES.`;
     }
     window.dispatchEvent(new CustomEvent("eusnolia:quote-updated", {detail: {held: true}}));
+    setPaymentStep(1);
     bookingModal.classList.remove("hidden");
     bookingModal.classList.add("flex");
     document.body.style.overflow = "hidden";

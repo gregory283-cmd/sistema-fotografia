@@ -6,6 +6,7 @@
     <div style="padding:24px;border-top:4px solid #d9ad65">
       <h1 style="font:28px/1.2 Georgia,serif;margin:0 0 18px">{{ subject }}</h1>
       <div style="overflow-wrap:anywhere">{{ body|linebreaksbr }}</div>
+      {% if studio and admin_review_url %}<p style="margin:24px 0"><a href="{{ admin_review_url }}" style="display:inline-block;padding:12px 18px;color:white;background:#115943;text-decoration:none;border-radius:6px">Revisar reserva y comprobante</a></p>{% endif %}
       {% if contact %}<p style="margin:24px 0"><a href="{{ contact }}" style="display:inline-block;padding:12px 18px;color:white;background:#115943;text-decoration:none;border-radius:6px">{% if studio %}Escribir al cliente{% else %}Consultar al estudio{% endif %} por WhatsApp</a></p>{% endif %}
       <p style="border-top:1px solid #ccd8d1;padding-top:14px;color:#52645f;font-size:14px">Horario local del estudio · Eusnolia Fotografía</p>
     </div>

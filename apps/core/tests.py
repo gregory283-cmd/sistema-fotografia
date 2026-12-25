@@ -970,6 +970,7 @@ class BookingApiTests(TestCase):
         BOOKING_ALERT_WHATSAPP="+584120000000",
         WHATSAPP_ACCESS_TOKEN="test-token",
         WHATSAPP_PHONE_NUMBER_ID="test-phone-number-id",
+        PUBLIC_SITE_URL="https://studio.example.com",
     )
     def test_booking_receipt_alerts_studio_on_configured_channels_without_client_consent(self):
         reservation = self.payload()
@@ -986,11 +987,19 @@ class BookingApiTests(TestCase):
         self.assertIsNone(email_alert.consent_recorded_at)
         self.assertIn(reservation["client"]["email"], email_alert.payload["clientEmail"])
 
-        with patch("apps.bookings.notifications.send_mail", return_value=1) as send_mail:
-            self.assertEqual(process_due_notifications(limit=1), 1)
-        send_mail.assert_called_once()
-        self.assertIn("Escribir al cliente", send_mail.call_args.kwargs["html_message"])
-        self.assertIn("https://wa.me/", send_mail.call_args.kwargs["html_message"])
+        sent_before = len(mail.outbox)
+        self.assertEqual(process_due_notifications(limit=1), 1)
+        self.assertEqual(len(mail.outbox), sent_before + 1)
+        email_message = mail.outbox[-1]
+        self.assertEqual(email_message.to, ["studio@example.com"])
+        html_message = email_message.alternatives[0][0]
+        self.assertIn("Escribir al cliente", html_message)
+        self.assertIn("https://wa.me/", html_message)
+        self.assertIn("Revisar reserva y comprobante", html_message)
+        self.assertIn(f"https://studio.example.com/gestion/agenda/?appointment={email_alert.appointment_id}", html_message)
+        self.assertIn("Adicionales:", email_message.body)
+        self.assertEqual(email_message.attachments[0].content, b"\x89PNG\r\n\x1a\nproof")
+        self.assertEqual(HttpClient().get(f"/api/v1/admin/payments/{email_alert.payload['paymentId']}/evidence").status_code, 401)
         email_alert.refresh_from_db()
         self.assertEqual(email_alert.status, NotificationDelivery.Status.SENT)
         response = MagicMock()
@@ -1003,6 +1012,17 @@ class BookingApiTests(TestCase):
         parameters = request_payload["template"]["components"][0]["parameters"]
         self.assertEqual(parameters[0]["text"], "Equipo Eusnolia")
         self.assertIn(reservation["client"]["name"], parameters[1]["text"])
+        self.assertIn("4 h", parameters[2]["text"])
+        self.assertIn("https://studio.example.com/gestion/agenda/?appointment=", parameters[3]["text"])
+
+    def test_agenda_link_preserves_appointment_for_admin_login(self):
+        appointment_id = "12345678-1234-1234-1234-123456789abc"
+        anonymous = HttpClient()
+        response = anonymous.get("/gestion/agenda/", {"appointment": appointment_id})
+        self.assertRedirects(response, f"/gestion/?appointment={appointment_id}", fetch_redirect_response=False)
+        invalid = anonymous.get("/gestion/agenda/", {"appointment": "https://evil.example/"})
+        self.assertRedirects(invalid, "/gestion/", fetch_redirect_response=False)
+        self.assertEqual(self.client.get("/gestion/agenda/", {"appointment": appointment_id}).status_code, 200)
 
     def test_outbox_deduplicates_repeated_event_enqueues(self):
         client_record = Client.objects.create(
