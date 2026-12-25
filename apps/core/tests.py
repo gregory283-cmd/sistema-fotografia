@@ -3110,6 +3110,22 @@ class BookingApiTests(TestCase):
         self.assertIsNotNone(modal.select_one(".assisted-booking-actions #assisted-booking-error"))
         self.assertIsNotNone(modal.select_one(".modal-heading #close-assisted-booking"))
 
+    def test_private_reservation_modal_is_compact_and_has_operation_actions(self):
+        from bs4 import BeautifulSoup
+
+        response = self.client.get("/gestion/agenda/")
+        self.assertEqual(response.status_code, 200)
+        soup = BeautifulSoup(response.content, "html.parser")
+        modal = soup.select_one("#appointment-detail-modal")
+        self.assertIsNotNone(modal)
+        self.assertIsNotNone(modal.select_one(".appointment-detail-grid"))
+        self.assertIsNotNone(modal.select_one(".detail-finance"))
+        self.assertIsNotNone(modal.select_one("#detail-payment-review"))
+        self.assertIsNotNone(modal.select_one("#detail-status-chip"))
+        self.assertIsNotNone(modal.select_one("#detail-photographer"))
+        self.assertIsNotNone(modal.select_one("#detail-internal-notes"))
+        self.assertIsNotNone(modal.select_one("#detail-gallery-upload-form"))
+
     def test_admin_can_create_confirmed_assisted_appointment(self):
         appointment_date = (timezone.localdate() + timedelta(days=4)).isoformat()
         payload = {

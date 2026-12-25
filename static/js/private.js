@@ -682,11 +682,11 @@
     document.getElementById("detail-datetime").textContent = `${item.date} · ${item.time}`;
     document.getElementById("detail-hours").textContent = `${item.hours} horas`;
     document.getElementById("detail-addons").textContent = item.addons?.length ? item.addons.join(", ") : "Ninguno";
-    document.getElementById("detail-total").textContent = `$${item.totalAmount} USD`;
+    document.getElementById("detail-total").textContent = `$${Number(item.totalAmount || 0).toLocaleString("es-VE", {minimumFractionDigits: 2, maximumFractionDigits: 2})} USD`;
     document.getElementById("detail-deposit-label").textContent = item.cashDueAtSession ? "Abono" : "Abono 30%";
-    document.getElementById("detail-deposit").textContent = item.cashDueAtSession ? "No aplica" : `$${item.depositAmount}`;
+    document.getElementById("detail-deposit").textContent = item.cashDueAtSession ? "No aplica" : `$${Number(item.depositAmount || 0).toLocaleString("es-VE", {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
     document.getElementById("detail-balance-label").textContent = item.cashDueAtSession ? "Pago total en efectivo" : "Saldo pendiente";
-    document.getElementById("detail-balance").textContent = `$${item.balanceDue}`;
+    document.getElementById("detail-balance").textContent = `$${Number(item.balanceDue || 0).toLocaleString("es-VE", {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
     renderPaymentReviews(item);
 
     const statusSelect = document.getElementById("detail-status");
@@ -699,6 +699,13 @@
       if (![...statusSelect.options].some(option => option.value === value)) statusSelect.add(new Option(label, value));
     }
     statusSelect.value = item.status === "PENDING_DEPOSIT" ? "PENDIENTE" : item.status;
+    const statusChip = document.getElementById("detail-status-chip");
+    if (statusChip) {
+      statusChip.textContent = statusSelect.options[statusSelect.selectedIndex]?.text || item.status;
+      statusChip.dataset.status = item.status;
+    }
+    const statusLabels = {PENDIENTE:"Pendiente de depósito", PENDIENTE_APROBACION:"Pendiente de aprobación", CONFIRMED:"Abono verificado", CONFIRMADA:"Confirmada", EN_SESION:"En sesión", EN_EDICION:"En edición", ENTREGADO:"Entregado", COMPLETED:"Completada", CANCELLED:"Cancelada", NO_SHOW:"No asistió", RECHAZADA:"Rechazada", EXPIRADA:"Expirada", LIBERADO:"Liberado"};
+    if (statusChip) statusChip.textContent = statusLabels[item.status] || item.status;
 
     const quickActions = document.getElementById("detail-quick-actions");
     const isPendingApproval = item.status === "PENDIENTE_APROBACION";

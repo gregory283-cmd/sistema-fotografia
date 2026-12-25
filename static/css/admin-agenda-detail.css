@@ -1,33 +1,48 @@
-#appointment-detail-modal.modal-backdrop.flex { align-items: flex-start; overflow-y: auto; padding: 24px; }
-#appointment-detail-modal .appointment-detail { width: min(1480px, 92vw); min-width: 0; max-width: 92vw; max-height: 90vh; overflow-y: auto; overscroll-behavior: contain; margin: auto; padding: clamp(20px, 2.4vw, 36px); }
-#appointment-detail-modal .appointment-detail-grid { display: grid; grid-template-columns: minmax(260px, .75fr) minmax(0, 1.8fr); align-items: start; gap: 22px; margin-top: 16px; }
-#appointment-detail-modal .detail-contact { display: grid; justify-items: center; align-content: start; gap: 11px; min-width: 0; padding: 24px 20px; border: 1px solid rgba(255, 255, 255, .09); border-right: 1px solid rgba(255, 255, 255, .09); border-radius: 8px; background: rgba(255, 255, 255, .025); text-align: center; }
-#appointment-detail-modal .detail-avatar { display: grid; width: 116px; height: 116px; place-items: center; overflow: hidden; margin: 0 auto 4px; border: 1px solid rgba(209, 181, 141, .36); border-radius: 50%; background: rgba(209, 181, 141, .1); color: #ead4b4; font-size: 42px; }
+#appointment-detail-modal.modal-backdrop.flex { align-items: center; overflow:hidden; padding:16px; }
+#appointment-detail-modal .appointment-detail { --detail-rule:rgba(184,203,185,.16); --detail-muted:#aebbb1; width:min(1180px,calc(100vw - 32px)); min-width:0; max-width:1180px; max-height:calc(100dvh - 32px); overflow:hidden; overscroll-behavior:contain; margin:auto; padding:0; border:1px solid rgba(232,200,133,.28); border-radius:8px; background:rgba(18,27,23,.98); box-shadow:0 24px 90px rgba(0,0,0,.45); }
+#appointment-detail-modal .detail-modal-heading-actions { display:flex; align-items:center; gap:8px; }
+#appointment-detail-modal .detail-status-chip[data-status="COMPLETED"], #appointment-detail-modal .detail-status-chip[data-status="CONFIRMED"] { border-color:rgba(112,188,148,.4); background:rgba(112,188,148,.1); color:#b9dfc7; }
+#appointment-detail-modal .detail-status-chip[data-status="CANCELLED"], #appointment-detail-modal .detail-status-chip[data-status="RECHAZADA"] { border-color:rgba(212,130,119,.4); background:rgba(212,130,119,.1); color:#e6aaa1; }
+#appointment-detail-modal .detail-status-chip { max-width:160px; min-height:28px; display:inline-flex; align-items:center; overflow:hidden; padding:6px 9px; border:1px solid rgba(232,200,133,.38); border-radius:5px; background:rgba(232,200,133,.08); color:#e8c885; font-size:10px; text-overflow:ellipsis; white-space:nowrap; }
+#appointment-detail-modal .modal-heading { flex-shrink:0; margin:0; padding:16px 20px; border-bottom:1px solid var(--detail-rule); }
+#appointment-detail-modal .modal-heading h2 { font:600 24px/1.15 'Cormorant Garamond',serif; margin:4px 0 0; }
+#appointment-detail-modal .appointment-detail-grid { display: grid; grid-template-columns:minmax(220px,.72fr) minmax(0,1.65fr); align-items:start; gap:16px; max-height:calc(100dvh - 32px - 72px); overflow-y:auto; overscroll-behavior:contain; margin:0; padding:18px 20px 20px; }
+#appointment-detail-modal .detail-contact { display:grid; justify-items:start; align-content:start; gap:8px; min-width:0; padding:16px; border:1px solid var(--detail-rule); border-radius:7px; background:rgba(255,255,255,.025); text-align:left; }
+#appointment-detail-modal .detail-avatar { display:grid; width:72px; height:72px; place-items:center; overflow:hidden; margin:0 0 4px; border:1px solid rgba(209,181,141,.36); border-radius:50%; background:rgba(209,181,141,.1); color:#ead4b4; font-size:28px; }
 #appointment-detail-modal .detail-avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
 #appointment-detail-modal .detail-contact h3 { margin: 0; color: var(--text, #f4f1ec); font-size: 20px; overflow-wrap: anywhere; }
 #appointment-detail-modal .detail-contact p { max-width: 100%; margin: 0; color: var(--muted, #a39f99); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
 #appointment-detail-modal .detail-contact .detail-whatsapp { width: 100%; min-height: 42px; justify-content: center; margin-top: 6px; }
-#appointment-detail-modal .detail-info { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: 10px; min-width: 0; }
+#appointment-detail-modal .detail-info { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); align-content:start; gap:9px; min-width:0; }
 #appointment-detail-modal .detail-row { display: grid; min-width: 0; align-content: start; gap: 6px; padding: 12px 14px; border: 1px solid rgba(255, 255, 255, .075); border-radius: 6px; background: rgba(255, 255, 255, .025); }
 #appointment-detail-modal .detail-row span { color: var(--muted, #a39f99); font-size: 11px; }
-#appointment-detail-modal .detail-row b { color: var(--text, #f4f1ec); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
-#appointment-detail-modal .detail-finance { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 2px 0; }
+#appointment-detail-modal .detail-row b { color:var(--text,#f4f1ec); font-size:12px; line-height:1.35; overflow-wrap:anywhere; }
+#appointment-detail-modal .detail-finance { display:grid; grid-column:1 / -1; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; margin:0; }
 #appointment-detail-modal .detail-finance > div { display: grid; gap: 6px; min-width: 0; padding: 13px; border: 1px solid rgba(209, 181, 141, .18); border-radius: 6px; background: rgba(209, 181, 141, .045); }
 #appointment-detail-modal .detail-finance span { color: var(--muted, #a39f99); font-size: 11px; }
-#appointment-detail-modal .detail-finance b { color: #ead4b4; font-size: 17px; overflow-wrap: anywhere; }
+#appointment-detail-modal .detail-finance b { color:#ead4b4; font-size:15px; overflow-wrap:anywhere; }
 #appointment-detail-modal .status-label,
 #appointment-detail-modal .detail-status,
 #appointment-detail-modal #detail-status-error { grid-column: 1 / -1; }
 #appointment-detail-modal .detail-status { width: 100%; min-height: 42px; }
 #appointment-detail-modal .appointment-operations,
 #appointment-detail-modal .appointment-notes,
-#appointment-detail-modal .appointment-galleries { min-width: 0; margin-top: 22px; padding-top: 20px; border-top: 1px solid rgba(255, 255, 255, .09); }
+#appointment-detail-modal .appointment-galleries { min-width:0; margin-top:12px; padding-top:12px; border-top:1px solid var(--detail-rule); }
 #appointment-detail-modal .appointment-operations h3,
 #appointment-detail-modal .appointment-galleries h3 { margin: 0 0 14px; font-size: 16px; }
-#appointment-detail-modal .appointment-operation-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-#appointment-detail-modal .appointment-galleries .gallery-upload-form { grid-template-columns: minmax(0, 1fr) minmax(180px, .7fr) auto; align-items: end; gap: 12px; }
+#appointment-detail-modal .appointment-operation-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+#appointment-detail-modal .appointment-galleries .gallery-upload-form { grid-template-columns:minmax(0,1fr) minmax(150px,.55fr) auto; align-items:end; gap:8px; }
 
+@media (max-width: 940px) {
+  #appointment-detail-modal .appointment-detail { width:min(760px,calc(100vw - 24px)); }
+  #appointment-detail-modal .appointment-detail-grid { grid-template-columns:minmax(0,1fr) minmax(0,1.35fr); }
+  #appointment-detail-modal .detail-info { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
 @media (max-width: 760px) {
+  #appointment-detail-modal.modal-backdrop.flex { align-items:flex-start; padding:8px; }
+  #appointment-detail-modal .appointment-detail { width:calc(100vw - 16px); max-width:calc(100vw - 16px); max-height:calc(100dvh - 16px); }
+  #appointment-detail-modal .appointment-detail-grid { max-height:calc(100dvh - 16px - 72px); padding:12px; }
+  #appointment-detail-modal .appointment-quick-actions { flex-wrap:wrap; margin-inline:12px; }
   #appointment-detail-modal.modal-backdrop.flex { padding: 12px; }
   #appointment-detail-modal .appointment-detail { width: 96vw; max-width: 96vw; max-height: 92vh; padding: 18px; }
   #appointment-detail-modal .appointment-detail-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
@@ -53,7 +68,7 @@
 #appointment-detail-modal .appointment-identity-strip strong { color: var(--text, #f4f1ec); font-size: 12px; }
 #appointment-detail-modal .identity-status { padding: 5px 8px; border: 1px solid rgba(255,255,255,.12); border-radius: 4px; }
 #appointment-detail-modal .identity-status.is-verified { border-color: rgba(120,196,151,.32); color: #b6e2c9; }
-#appointment-detail-modal .appointment-quick-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+#appointment-detail-modal .appointment-quick-actions { display:flex; flex-wrap:nowrap; align-items:center; gap:8px; margin:12px 20px 0; }
 #appointment-detail-modal .appointment-quick-actions .form-error { flex-basis: 100%; }
 
 #assisted-booking-modal.modal-backdrop { align-items:center; padding:16px; overflow:hidden; box-sizing:border-box; }
