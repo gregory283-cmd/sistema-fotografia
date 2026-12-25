@@ -443,9 +443,12 @@ document.querySelectorAll(".location-option").forEach(button => button.addEventL
 }));
 
 const bookingModal = document.getElementById("booking-modal");
+let bookingHoldTimer = null;
 document.getElementById("close-booking").addEventListener("click", closeBooking);
 bookingModal.addEventListener("click", event => { if (event.target === bookingModal) closeBooking(); });
 function closeBooking() {
+  if (bookingHoldTimer) window.clearInterval(bookingHoldTimer);
+  bookingHoldTimer = null;
   const proofForm = document.getElementById("payment-proof-form");
   if (!proofForm.hidden) {
     proofForm.reset();
@@ -839,6 +842,7 @@ let paymentPreviewUrl = null;
 
 const paymentPreview = document.createElement("div");
 paymentPreview.className = "payment-evidence-preview";
+paymentPreview.hidden = true;
 const paymentPreviewImage = document.createElement("img");
 paymentPreviewImage.alt = "Vista previa del comprobante de pago";
 paymentPreviewImage.hidden = true;
@@ -861,6 +865,13 @@ function configurePaymentModalLayout() {
   const evidenceLabel = paymentProofForm.querySelector(".file-upload-label");
   const submitButton = document.getElementById("payment-proof-submit");
   if (!checkoutTotal || !paymentInstructions || !bookingDescription || !modalError || !evidenceLabel || !submitButton) return;
+  const modalHeading = modalContent.querySelector(".modal-heading h2");
+  modalHeading.id = "payment-modal-title";
+  modalHeading.textContent = "Pago Móvil — Registro y confirmación de reserva";
+  modalContent.querySelector(".modal-heading p").textContent = "EUSNOLIA · ESTUDIO FOTOGRÁFICO";
+  bookingModal.setAttribute("role", "dialog");
+  bookingModal.setAttribute("aria-modal", "true");
+  bookingModal.setAttribute("aria-labelledby", modalHeading.id);
   bookingDescription.textContent = "Tu horario se retiene durante 15 minutos mientras realizas el abono. La sesión se confirma después de verificar el comprobante. Si vence la retención, vuelve a comprobar el horario antes de transferir.";
   checkoutTotal.children[1].querySelector("span").textContent = "Pagar hoy - Abono 30%";
   checkoutTotal.children[2].querySelector("span").textContent = "Pagar en la cita - Saldo 70%";
@@ -869,6 +880,12 @@ function configurePaymentModalLayout() {
   const detailsColumn = document.createElement("section");
   detailsColumn.className = "checkout-payment-details";
   detailsColumn.setAttribute("aria-label", "Datos de la reserva y del pago");
+  const fieldsSection = document.createElement("section");
+  fieldsSection.className = "payment-operation";
+  const fieldsHeading = document.createElement("h3");
+  fieldsHeading.textContent = "2. Información de la operación";
+  const fieldsDescription = document.createElement("p");
+  fieldsDescription.textContent = "Ingresa los datos del pago realizado.";
   const fields = document.createElement("div");
   fields.className = "payment-proof-fields";
   const methodLabel = document.createElement("label");
@@ -879,21 +896,39 @@ function configurePaymentModalLayout() {
   methodSelect.add(new Option("Pago Móvil", "pago_movil"));
   methodSelect.add(new Option("Transferencia bancaria", "transferencia"));
   methodLabel.append(methodSelect);
-  fields.append(methodLabel);
   const evidenceColumn = document.createElement("aside");
   evidenceColumn.className = "payment-evidence-column";
   evidenceColumn.setAttribute("aria-labelledby", "payment-evidence-title");
   const evidenceHeading = document.createElement("h3");
   evidenceHeading.id = "payment-evidence-title";
-  evidenceHeading.textContent = "Comprobante de pago";
+  evidenceHeading.textContent = "3. Comprobante de pago";
+  paymentInstructions.querySelector("h3").textContent = "1. Datos para Pago Móvil";
 
-  for (const label of [...paymentProofForm.querySelectorAll("label")]) {
+  const fieldOrder = ["senderBank", "reference", "amount", "senderPhone"];
+  const labels = [...paymentProofForm.querySelectorAll("label")].sort((first, second) => {
+    const position = label => {
+      const index = fieldOrder.indexOf(label.querySelector("[name]")?.name);
+      return index < 0 ? fieldOrder.length : index;
+    };
+    return position(first) - position(second);
+  });
+  for (const label of labels) {
     if (label !== evidenceLabel) fields.append(label);
   }
-  detailsColumn.append(checkoutTotal, paymentInstructions, bookingDescription, modalError, fields);
-  evidenceColumn.append(evidenceHeading, evidenceLabel, paymentPreview, submitButton);
+  fields.append(methodLabel);
+  const footer = document.createElement("div");
+  footer.className = "payment-modal-actions";
+  const cancel = document.createElement("button");
+  cancel.type = "button";
+  cancel.className = "payment-cancel";
+  cancel.textContent = "Cerrar";
+  cancel.addEventListener("click", closeBooking);
+  fieldsSection.append(fieldsHeading, fieldsDescription, fields);
+  detailsColumn.append(paymentInstructions, bookingDescription);
+  evidenceColumn.append(evidenceHeading, evidenceLabel, paymentPreview);
+  footer.append(modalError, cancel, submitButton);
   paymentProofForm.classList.add("checkout-modal-layout");
-  paymentProofForm.append(detailsColumn, evidenceColumn);
+  paymentProofForm.append(checkoutTotal, detailsColumn, evidenceColumn, fieldsSection, footer);
   window.lucide?.createIcons();
 }
 
@@ -918,6 +953,7 @@ function updatePaymentFileLabel() {
   paymentPreviewUrl = null;
   paymentPreviewImage.hidden = true;
   paymentPreviewPlaceholder.hidden = false;
+  paymentPreview.hidden = !(file && !isTooLarge && isSupportedImage);
   if (file && !isTooLarge && isSupportedImage) {
     paymentPreviewUrl = URL.createObjectURL(file);
     paymentPreviewImage.src = paymentPreviewUrl;
@@ -1144,6 +1180,8 @@ document.getElementById("payment-proof-form").addEventListener("submit", async e
     state.pendingReservation = null;
     state.emailVerificationToken = null;
     state.verifiedEmail = "";
+    if (bookingHoldTimer) window.clearInterval(bookingHoldTimer);
+    bookingHoldTimer = null;
     document.getElementById("wizard-next").hidden = true;
     const resume = document.getElementById("resume-payment");
     resume.hidden = true;
@@ -1256,12 +1294,29 @@ async function submitBooking(button) {
     if (!holdStatus) {
       holdStatus = document.createElement("p");
       holdStatus.id = "booking-hold-status";
-      holdStatus.setAttribute("role", "status");
+      holdStatus.setAttribute("role", "timer");
+      holdStatus.setAttribute("aria-live", "off");
       document.getElementById("pago-movil-status").after(holdStatus);
     }
-    holdStatus.textContent = state.bookingHold.expiresAt
-      ? `Horario retenido hasta las ${new Date(state.bookingHold.expiresAt).toLocaleTimeString("es-VE", {hour: "2-digit", minute: "2-digit"})}. Abono exacto: ${state.bookingHold.depositVes} VES.`
-      : "DEMO: no se bloquean horarios ni se realizan pagos.";
+    if (bookingHoldTimer) window.clearInterval(bookingHoldTimer);
+    bookingHoldTimer = null;
+    if (state.bookingHold.expiresAt && Number.isFinite(Date.parse(state.bookingHold.expiresAt))) {
+      const updateHoldTimer = () => {
+        const remaining = Math.max(0, Math.ceil((Date.parse(state.bookingHold.expiresAt) - Date.now()) / 1000));
+        const minutes = Math.floor(remaining / 60);
+        const seconds = String(remaining % 60).padStart(2, "0");
+        holdStatus.textContent = remaining ? `Horario retenido: ${minutes}:${seconds} min.` : "La retención venció. Selecciona de nuevo la fecha y hora.";
+        if (!remaining) {
+          window.clearInterval(bookingHoldTimer);
+          bookingHoldTimer = null;
+          document.getElementById("payment-proof-submit").disabled = true;
+        }
+      };
+      updateHoldTimer();
+      if (Date.parse(state.bookingHold.expiresAt) > Date.now()) bookingHoldTimer = window.setInterval(updateHoldTimer, 1000);
+    } else {
+      holdStatus.textContent = "DEMO: no se bloquean horarios ni se realizan pagos.";
+    }
     if (state.bookingHold.depositVes) formSetDepositAmount(state.bookingHold.depositVes);
     const heldSummary = state.bookingHold.summary;
     const expectedAmount = document.getElementById("pago-movil-expected-amount");
