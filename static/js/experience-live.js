@@ -1,6 +1,6 @@
 (() => {
   const EDGE_EPS = 6;
-  const WHEEL_GESTURE_GAP_MS = 160;
+  const EDGE_SETTLE_MS = 180;
   const curtain = document.getElementById('experience-entry-curtain');
   if (document.documentElement.classList.contains('exp-intro-arrive')) {
     requestAnimationFrame(() => {
@@ -97,13 +97,14 @@
   let transitioning = false;
   let transitionTimer = null;
   let edgeState = "idle";
-  let lastWheelTs = 0;
-  let wheelGestureStartedAtNextEdge = false;
+  let edgePromptTimer = null;
+  let programmaticScrollUntil = 0;
   let targetScrollTop = 0;
   let scrollRaf = null;
   let slideScrollRaf = null;
   let touchStartY = null;
   let touchStartAtBottom = false;
+  let touchStartAtTop = false;
 
   function scroller() { return slides[active]?.querySelector(".exp-copy-scroll"); }
   function setIndicator(button, visible, text, action, direction) {
@@ -124,9 +125,14 @@
     const prev = slide?.querySelector(".exp-read-status-prev");
     const isActive = index === active;
     const isLast = index === chapters.length - 1;
+    const isFirst = index === 0;
     const armedNext = isActive && edgeState === "armed-next" && !isLast;
+    const armedPrev = isActive && edgeState === "armed-prev" && !isFirst;
     if (armedNext) {
-      setIndicator(next, true, "Haz un scroll normal para continuar", true, "next");
+      setIndicator(next, true, "Haz scroll para continuar", true, "next");
+    } else if (armedPrev) {
+      setIndicator(next, false, "", false, "next");
+      setIndicator(prev, true, "Haz scroll para volver", true, "prev");
     } else if (isActive && isLast && canScroll && atBottom) {
       setIndicator(next, true, "Fin de la historia", false, "next");
     } else if (isActive && !canScroll && !isLast) {
@@ -134,8 +140,7 @@
     } else {
       setIndicator(next, isActive && canScroll && !atBottom, "Sigue leyendo ↓", false, "next");
     }
-
-    setIndicator(prev, false, "", false, "prev");
+  if (!armedPrev) setIndicator(prev, false, "", false, "prev");
   }
   function updateStatus(index) {
     const slide = slides[index];
@@ -147,19 +152,43 @@
     slide.classList.toggle("has-overflow", canScroll);
     updateIndicators(index, canScroll, atBottom);
     if (index === active) {
-      stage.querySelector(".exp-copy-col")?.classList.toggle("read-end", atBottom || edgeState === "armed-next" || !canScroll);
+      stage.querySelector(".exp-copy-col")?.classList.toggle("read-end", atBottom || edgeState !== "idle" || !canScroll);
     }
   }
   function clearEdgeState() {
+    clearTimeout(edgePromptTimer);
+    edgePromptTimer = null;
     edgeState = "idle";
-    wheelGestureStartedAtNextEdge = false;
     updateStatus(active);
   }
-  function armNextEdge() {
-    if (edgeState === "armed-next") return;
-    edgeState = "armed-next";
-    wheelGestureStartedAtNextEdge = false;
+  function armEdge(direction) {
+    const pendingState = direction > 0 ? "pending-next" : "pending-prev";
+    const armedState = direction > 0 ? "armed-next" : "armed-prev";
+    if (edgeState === pendingState || edgeState === armedState) return;
+    edgeState = pendingState;
+    deferEdgePrompt(direction);
     updateStatus(active);
+  }
+  function deferEdgePrompt(direction) {
+    const pendingState = direction > 0 ? "pending-next" : "pending-prev";
+    if (edgeState !== pendingState) return;
+    clearTimeout(edgePromptTimer);
+    edgePromptTimer = setTimeout(() => {
+      edgePromptTimer = null;
+      if (edgeState !== pendingState) return;
+      const el = scroller();
+      if (!el) return clearEdgeState();
+      const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
+      const atEdge = direction > 0
+        ? maxScroll <= 4 || el.scrollTop >= maxScroll - EDGE_EPS
+        : maxScroll <= 4 || el.scrollTop <= EDGE_EPS;
+      if (!atEdge) return clearEdgeState();
+      edgeState = armedStateFor(direction);
+      updateStatus(active);
+    }, EDGE_SETTLE_MS);
+  }
+  function armedStateFor(direction) {
+    return direction > 0 ? "armed-next" : "armed-prev";
   }
   function moveTextBy(delta) {
     const el = scroller();
@@ -194,8 +223,9 @@
     scrollRaf = null;
     slideScrollRaf = null;
     edgeState = "idle";
-    lastWheelTs = 0;
-    wheelGestureStartedAtNextEdge = false;
+    clearTimeout(edgePromptTimer);
+    edgePromptTimer = null;
+    programmaticScrollUntil = performance.now() + 120;
     if (el) {
       slideScrollRaf = requestAnimationFrame(() => {
         slideScrollRaf = requestAnimationFrame(() => {
@@ -223,12 +253,15 @@
     const scrollerElement = slide.querySelector(".exp-copy-scroll");
     scrollerElement?.addEventListener("scroll", () => {
       if (!scrollRaf) targetScrollTop = scrollerElement.scrollTop;
-      if (index === active) {
+      if (index === active && performance.now() >= programmaticScrollUntil) {
         const maxScroll = Math.max(0, scrollerElement.scrollHeight - scrollerElement.clientHeight);
         const canScroll = maxScroll > 4;
         const atBottom = canScroll && scrollerElement.scrollTop >= maxScroll - EDGE_EPS;
-        if (edgeState === "armed-next" && !atBottom) clearEdgeState();
-        else if (canScroll && atBottom && index < chapters.length - 1) armNextEdge();
+        const atTop = scrollerElement.scrollTop <= EDGE_EPS;
+        if ((edgeState === "armed-next" || edgeState === "pending-next") && !atBottom) clearEdgeState();
+        else if ((edgeState === "armed-prev" || edgeState === "pending-prev") && !atTop) clearEdgeState();
+        else if (canScroll && atBottom && index < chapters.length - 1) armEdge(1);
+        else if (canScroll && atTop && index > 0) armEdge(-1);
       }
       updateStatus(index);
     }, { passive:true });
@@ -250,14 +283,16 @@
     const atTop = el.scrollTop <= EDGE_EPS && target <= EDGE_EPS;
     const atBottom = maxScroll <= 2 || (el.scrollTop >= maxScroll - EDGE_EPS && target >= maxScroll - EDGE_EPS);
     const down = dy > 0;
-    const isNewGesture = now - lastWheelTs >= WHEEL_GESTURE_GAP_MS;
-    if (isNewGesture) wheelGestureStartedAtNextEdge = edgeState === "armed-next" && atBottom;
-    lastWheelTs = now;
 
     event.preventDefault();
     const canScroll = maxScroll > 4;
     if (down) {
-      if (edgeState === "armed-next" && !atBottom) clearEdgeState();
+      if (edgeState === "pending-next" && atBottom) {
+        deferEdgePrompt(1);
+        return;
+      }
+      if ((edgeState === "armed-next" || edgeState === "pending-next") && !atBottom) clearEdgeState();
+      if (edgeState === "armed-prev") clearEdgeState();
       if (canScroll && !atBottom) {
         moveTextBy(dy);
         return;
@@ -268,19 +303,29 @@
       }
       if (active === chapters.length - 1) return;
       if (edgeState !== "armed-next") {
-        armNextEdge();
+        armEdge(1);
         return;
       }
-      if (isNewGesture && wheelGestureStartedAtNextEdge) goToSlide(active + 1);
+      goToSlide(active + 1);
       return;
     }
 
-    if (edgeState === "armed-next") clearEdgeState();
+    if (edgeState === "pending-prev" && atTop) {
+      deferEdgePrompt(-1);
+      return;
+    }
+    if ((edgeState === "armed-next" || edgeState === "pending-next") && !atTop) clearEdgeState();
+    if ((edgeState === "armed-prev" || edgeState === "pending-prev") && !atTop) clearEdgeState();
     if (canScroll && !atTop) {
       moveTextBy(dy);
       return;
     }
-    if (active > 0) goToSlide(active - 1);
+    if (active === 0) return;
+    if (edgeState !== "armed-prev") {
+      armEdge(-1);
+      return;
+    }
+    goToSlide(active - 1);
   },{passive:false});
 
   window.addEventListener("keydown", event => {
@@ -316,6 +361,7 @@
     if (el) {
       const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
       touchStartAtBottom = maxScroll <= 4 || el.scrollTop >= maxScroll - EDGE_EPS;
+      touchStartAtTop = maxScroll <= 4 || el.scrollTop <= EDGE_EPS;
     }
   }, { passive:true });
   deck.addEventListener("touchend", event => {
@@ -330,9 +376,15 @@
     const atBottom = !canScroll || el.scrollTop >= maxScroll - EDGE_EPS;
     const atTop = !canScroll || el.scrollTop <= EDGE_EPS;
     targetScrollTop = el.scrollTop;
-    if (delta > 0 && atBottom && (!canScroll || touchStartAtBottom)) goToSlide(active + 1);
-    else if (delta < 0 && atTop) goToSlide(active - 1);
+    if (delta > 0 && atBottom) {
+      if (!canScroll || (touchStartAtBottom && edgeState === "armed-next")) goToSlide(active + 1);
+      else if (canScroll) armEdge(1);
+    } else if (delta < 0 && atTop) {
+      if (!canScroll || (touchStartAtTop && edgeState === "armed-prev")) goToSlide(active - 1);
+      else if (canScroll) armEdge(-1);
+    }
     touchStartAtBottom = false;
+    touchStartAtTop = false;
   }, { passive:true });
   slides.forEach((slide, index) => {
     slide.querySelector(".exp-read-status-next")?.addEventListener("click", () => {
