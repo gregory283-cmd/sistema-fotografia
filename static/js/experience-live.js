@@ -1,8 +1,8 @@
 (() => {
   const EDGE_EPS = 6;
-  const IDLE_GAP_MS = 280;
-  const ARM_MIN_COOLDOWN_MS = 120;
-  const CONFIRM_DELTA_MIN = 20;
+  const IDLE_GAP_MS = 160;
+  const ARM_MIN_COOLDOWN_MS = 60;
+  const CONFIRM_DELTA_MIN = 5;
   const CONFIRM_ON_SHORT_SLIDES = false;
   const curtain = document.getElementById('experience-entry-curtain');
   if (document.documentElement.classList.contains('exp-intro-arrive')) {
