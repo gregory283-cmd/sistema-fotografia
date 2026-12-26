@@ -303,7 +303,9 @@ def _send_email(delivery):
 
 
 def _send_whatsapp(delivery):
-    if getattr(settings, "WHATSAPP_DELIVERY_MODE", "link") != "cloud":
+    mode = getattr(settings, "WHATSAPP_DELIVERY_MODE", "link")
+    cloud_enabled = mode == "cloud" or (mode == "cloud_confirmations" and delivery.event_type == "payment_approved")
+    if not cloud_enabled:
         from apps.accounts.services.whatsapp_service import WhatsAppMessageBuilder, client_portal_url, send_free_whatsapp_notification
 
         appointment = delivery.appointment
@@ -329,12 +331,15 @@ def _send_whatsapp(delivery):
         return
     token = settings.WHATSAPP_ACCESS_TOKEN
     phone_number_id = settings.WHATSAPP_PHONE_NUMBER_ID
-    template_name = settings.WHATSAPP_TEMPLATE_NAME
+    confirmation = delivery.event_type == "payment_approved"
+    template_name = settings.WHATSAPP_CONFIRMATION_TEMPLATE_NAME if confirmation else settings.WHATSAPP_TEMPLATE_NAME
     if not token or not phone_number_id or not template_name:
         raise PermanentDeliveryError("WhatsApp Cloud API no está configurado.")
 
     recipient = re.sub(r"\D", "", delivery.recipient)
-    if len(recipient) < 8:
+    if recipient.startswith("0"):
+        recipient = f"58{recipient[1:]}"
+    if not re.fullmatch(r"[1-9]\d{7,14}", recipient):
         raise PermanentDeliveryError("El número de WhatsApp no es válido.")
 
     payload = delivery.payload
@@ -369,11 +374,19 @@ def _send_whatsapp(delivery):
         service_parameter,
         last_parameter,
     ]
+    if confirmation:
+        from datetime import datetime
+
+        parameters = [
+            recipient_name,
+            delivery.appointment.date.strftime("%d/%m/%Y"),
+            datetime.strptime(payload["time"], "%H:%M").strftime("%I:%M %p"),
+        ]
     components = [{
         "type": "body",
         "parameters": [{"type": "text", "text": str(value)[:1024]} for value in parameters],
     }]
-    button_index = getattr(settings, "WHATSAPP_TEMPLATE_URL_BUTTON_INDEX", "")
+    button_index = "" if confirmation else getattr(settings, "WHATSAPP_TEMPLATE_URL_BUTTON_INDEX", "")
     button_target = payload.get("adminReviewUrl") if delivery.event_type == "studio_booking_received" else portal
     if button_target and button_index:
         if not re.fullmatch(r"[0-9]", str(button_index)):
@@ -392,7 +405,7 @@ def _send_whatsapp(delivery):
         "type": "template",
         "template": {
             "name": template_name,
-            "language": {"code": settings.WHATSAPP_TEMPLATE_LANGUAGE},
+            "language": {"code": settings.WHATSAPP_CONFIRMATION_TEMPLATE_LANGUAGE if confirmation else settings.WHATSAPP_TEMPLATE_LANGUAGE},
             "components": components,
         },
     }

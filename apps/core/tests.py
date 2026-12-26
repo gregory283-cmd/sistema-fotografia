@@ -1099,6 +1099,45 @@ class BookingApiTests(TestCase):
         self.assertEqual(len(deliveries), 1)
         self.assertEqual(deliveries[0].recipient, "+584242222222")
 
+    def test_payment_approval_sends_three_parameter_whatsapp_confirmation(self):
+        reservation = self.payload()
+        reservation["client"]["notificationConsent"] = {"email": False, "whatsapp": True}
+        proof = self.submit_payment_proof(reservation, "77770005")
+        self.assertEqual(proof.status_code, 201)
+        payment_id = proof.json()["paymentId"]
+        approved = self.post_json(f"/api/v1/admin/payments/{payment_id}/review", {"decision": "approve"})
+        self.assertEqual(approved.status_code, 200)
+        delivery = NotificationDelivery.objects.get(
+            event_type="payment_approved", channel=NotificationDelivery.Channel.WHATSAPP,
+        )
+        delivery.recipient = "04121234567"
+        delivery.save(update_fields=["recipient"])
+        response = MagicMock()
+        response.__enter__.return_value.status = 200
+        with override_settings(
+            WHATSAPP_DELIVERY_MODE="cloud_confirmations", WHATSAPP_ACCESS_TOKEN="test-token",
+            WHATSAPP_PHONE_NUMBER_ID="123456789", WHATSAPP_CONFIRMATION_TEMPLATE_NAME="confirmacion_sesion",
+            WHATSAPP_CONFIRMATION_TEMPLATE_LANGUAGE="es", WHATSAPP_TEMPLATE_URL_BUTTON_INDEX="0",
+        ), patch("apps.bookings.notifications.urlopen", return_value=response) as send:
+            self.assertEqual(process_due_notifications(delivery_ids=[delivery.pk], reconcile=False), 1)
+            self.assertEqual(process_due_notifications(delivery_ids=[delivery.pk], reconcile=False), 0)
+        send.assert_called_once()
+        request = send.call_args.args[0]
+        self.assertEqual(request.full_url, "https://graph.facebook.com/v23.0/123456789/messages")
+        message = json.loads(request.data)
+        self.assertEqual(message["to"], "584121234567")
+        self.assertEqual(message["template"]["name"], "confirmacion_sesion")
+        self.assertEqual(message["template"]["language"], {"code": "es"})
+        self.assertEqual(message["template"]["components"], [{
+            "type": "body", "parameters": [
+                {"type": "text", "text": delivery.appointment.client.name},
+                {"type": "text", "text": delivery.appointment.date.strftime("%d/%m/%Y")},
+                {"type": "text", "text": "02:00 PM"},
+            ],
+        }])
+        delivery.refresh_from_db()
+        self.assertEqual(delivery.status, NotificationDelivery.Status.SENT)
+
     def test_whatsapp_service_message_includes_client_portal(self):
         reservation = self.payload()
         reservation["client"]["notificationConsent"] = {"email": False, "whatsapp": True}
@@ -1109,6 +1148,20 @@ class BookingApiTests(TestCase):
         ) as send:
             self.assertEqual(process_due_notifications(), 1)
         self.assertIn("https://studio.example.com/mi-cuenta/", send.call_args.args[1])
+
+    def test_cloud_confirmation_mode_does_not_send_other_templates(self):
+        reservation = self.payload()
+        reservation["client"]["notificationConsent"] = {"email": False, "whatsapp": True}
+        self.assertEqual(self.submit_payment_proof(reservation, "77770006").status_code, 201)
+        with override_settings(WHATSAPP_DELIVERY_MODE="cloud_confirmations"), patch(
+            "apps.accounts.services.whatsapp_service.send_free_whatsapp_notification",
+            return_value={"sent": False, "url": "https://wa.me/584121234567?text=Prueba"},
+        ), patch("apps.bookings.notifications.urlopen") as cloud:
+            self.assertEqual(process_due_notifications(), 1)
+        cloud.assert_not_called()
+        delivery = NotificationDelivery.objects.get(event_type="booking_received", channel=NotificationDelivery.Channel.WHATSAPP)
+        self.assertEqual(delivery.status, NotificationDelivery.Status.FAILED)
+        self.assertIn("whatsappUrl", delivery.payload)
 
     def test_whatsapp_client_portal_rejects_unsafe_site_url(self):
         from apps.accounts.services.whatsapp_service import client_portal_url
