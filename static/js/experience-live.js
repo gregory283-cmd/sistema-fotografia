@@ -1,6 +1,6 @@
 (() => {
   const EDGE_EPS = 6;
-  const WHEEL_GESTURE_GAP_MS = 100;
+  const WHEEL_GESTURE_GAP_MS = 280;
   const curtain = document.getElementById('experience-entry-curtain');
   if (document.documentElement.classList.contains('exp-intro-arrive')) {
     requestAnimationFrame(() => {
