@@ -1,6 +1,6 @@
 (() => {
   const EDGE_EPS = 6;
-  const EDGE_SETTLE_MS = 180;
+  const WHEEL_GESTURE_GAP_MS = 100;
   const curtain = document.getElementById('experience-entry-curtain');
   if (document.documentElement.classList.contains('exp-intro-arrive')) {
     requestAnimationFrame(() => {
@@ -97,7 +97,8 @@
   let transitioning = false;
   let transitionTimer = null;
   let edgeState = "idle";
-  let edgePromptTimer = null;
+  let edgeArmedAt = 0;
+  let lastWheelTs = 0;
   let programmaticScrollUntil = 0;
   let targetScrollTop = 0;
   let scrollRaf = null;
@@ -156,39 +157,16 @@
     }
   }
   function clearEdgeState() {
-    clearTimeout(edgePromptTimer);
-    edgePromptTimer = null;
     edgeState = "idle";
+    edgeArmedAt = 0;
     updateStatus(active);
   }
-  function armEdge(direction) {
-    const pendingState = direction > 0 ? "pending-next" : "pending-prev";
-    const armedState = direction > 0 ? "armed-next" : "armed-prev";
-    if (edgeState === pendingState || edgeState === armedState) return;
-    edgeState = pendingState;
-    deferEdgePrompt(direction);
+  function armEdge(direction, now = performance.now()) {
+    const nextState = direction > 0 ? "armed-next" : "armed-prev";
+    if (edgeState === nextState) return;
+    edgeState = nextState;
+    edgeArmedAt = now;
     updateStatus(active);
-  }
-  function deferEdgePrompt(direction) {
-    const pendingState = direction > 0 ? "pending-next" : "pending-prev";
-    if (edgeState !== pendingState) return;
-    clearTimeout(edgePromptTimer);
-    edgePromptTimer = setTimeout(() => {
-      edgePromptTimer = null;
-      if (edgeState !== pendingState) return;
-      const el = scroller();
-      if (!el) return clearEdgeState();
-      const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
-      const atEdge = direction > 0
-        ? maxScroll <= 4 || el.scrollTop >= maxScroll - EDGE_EPS
-        : maxScroll <= 4 || el.scrollTop <= EDGE_EPS;
-      if (!atEdge) return clearEdgeState();
-      edgeState = armedStateFor(direction);
-      updateStatus(active);
-    }, EDGE_SETTLE_MS);
-  }
-  function armedStateFor(direction) {
-    return direction > 0 ? "armed-next" : "armed-prev";
   }
   function moveTextBy(delta) {
     const el = scroller();
@@ -223,8 +201,8 @@
     scrollRaf = null;
     slideScrollRaf = null;
     edgeState = "idle";
-    clearTimeout(edgePromptTimer);
-    edgePromptTimer = null;
+    edgeArmedAt = 0;
+    lastWheelTs = 0;
     programmaticScrollUntil = performance.now() + 120;
     if (el) {
       slideScrollRaf = requestAnimationFrame(() => {
@@ -258,8 +236,8 @@
         const canScroll = maxScroll > 4;
         const atBottom = canScroll && scrollerElement.scrollTop >= maxScroll - EDGE_EPS;
         const atTop = scrollerElement.scrollTop <= EDGE_EPS;
-        if ((edgeState === "armed-next" || edgeState === "pending-next") && !atBottom) clearEdgeState();
-        else if ((edgeState === "armed-prev" || edgeState === "pending-prev") && !atTop) clearEdgeState();
+        if (edgeState === "armed-next" && !atBottom) clearEdgeState();
+        else if (edgeState === "armed-prev" && !atTop) clearEdgeState();
         else if (canScroll && atBottom && index < chapters.length - 1) armEdge(1);
         else if (canScroll && atTop && index > 0) armEdge(-1);
       }
@@ -278,6 +256,8 @@
     const el = scroller();
     if (!el) return;
     const now = performance.now();
+    const isNewWheelGesture = now - lastWheelTs >= WHEEL_GESTURE_GAP_MS;
+    lastWheelTs = now;
     const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
     const target = typeof targetScrollTop === "number" ? targetScrollTop : el.scrollTop;
     const atTop = el.scrollTop <= EDGE_EPS && target <= EDGE_EPS;
@@ -287,11 +267,7 @@
     event.preventDefault();
     const canScroll = maxScroll > 4;
     if (down) {
-      if (edgeState === "pending-next" && atBottom) {
-        deferEdgePrompt(1);
-        return;
-      }
-      if ((edgeState === "armed-next" || edgeState === "pending-next") && !atBottom) clearEdgeState();
+      if (edgeState === "armed-next" && !atBottom) clearEdgeState();
       if (edgeState === "armed-prev") clearEdgeState();
       if (canScroll && !atBottom) {
         moveTextBy(dy);
@@ -303,28 +279,26 @@
       }
       if (active === chapters.length - 1) return;
       if (edgeState !== "armed-next") {
-        armEdge(1);
+        armEdge(1, now);
         return;
       }
+      if (!isNewWheelGesture || now - edgeArmedAt < WHEEL_GESTURE_GAP_MS) return;
       goToSlide(active + 1);
       return;
     }
 
-    if (edgeState === "pending-prev" && atTop) {
-      deferEdgePrompt(-1);
-      return;
-    }
-    if ((edgeState === "armed-next" || edgeState === "pending-next") && !atTop) clearEdgeState();
-    if ((edgeState === "armed-prev" || edgeState === "pending-prev") && !atTop) clearEdgeState();
+    if (edgeState === "armed-next" && !atTop) clearEdgeState();
+    if (edgeState === "armed-prev" && !atTop) clearEdgeState();
     if (canScroll && !atTop) {
       moveTextBy(dy);
       return;
     }
     if (active === 0) return;
     if (edgeState !== "armed-prev") {
-      armEdge(-1);
+      armEdge(-1, now);
       return;
     }
+    if (!isNewWheelGesture || now - edgeArmedAt < WHEEL_GESTURE_GAP_MS) return;
     goToSlide(active - 1);
   },{passive:false});
 
