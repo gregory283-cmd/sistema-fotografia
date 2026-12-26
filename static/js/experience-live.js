@@ -196,9 +196,8 @@
 
     if (isNewGesture) {
       confirmAccum = 0;
-      confirmGestureEligible = now - armedAtTs >= ARM_MIN_COOLDOWN_MS;
+      confirmGestureEligible = true;
     }
-    if (!isNewGesture && !confirmGestureEligible) return;
     if (!confirmGestureEligible || now - armedAtTs < ARM_MIN_COOLDOWN_MS) return;
     confirmAccum += magnitude;
     if (confirmAccum >= CONFIRM_DELTA_MIN) goToSlide(active + direction);
