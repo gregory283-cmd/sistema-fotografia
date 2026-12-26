@@ -285,12 +285,15 @@
   });
 
   window.addEventListener("wheel", event => {
+    const dy = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaMode === 2 ? event.deltaY * innerHeight : event.deltaY;
+    if (Math.abs(dy) < 1) {
+      if (transitioning) event.preventDefault();
+      return;
+    }
     const now = performance.now();
     const isNewGesture = now - lastWheelTs >= IDLE_GAP_MS;
     lastWheelTs = now;
     if (transitioning) { event.preventDefault(); return; }
-    const dy = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaMode === 2 ? event.deltaY * innerHeight : event.deltaY;
-    if (Math.abs(dy) < 1) return;
     const el = scroller();
     if (!el) return;
     const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
