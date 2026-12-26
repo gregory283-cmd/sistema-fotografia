@@ -1,7 +1,7 @@
 (() => {
   const EDGE_EPS = 6;
   const IDLE_GAP_MS = 280;
-  const ARM_MIN_COOLDOWN_MS = 320;
+  const ARM_MIN_COOLDOWN_MS = 120;
   const CONFIRM_DELTA_MIN = 20;
   const CONFIRM_ON_SHORT_SLIDES = false;
   const curtain = document.getElementById('experience-entry-curtain');
