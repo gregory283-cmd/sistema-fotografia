@@ -820,6 +820,11 @@ def admin_settings(request):
         except Exception:
             logger.exception("ADMIN_SETTINGS_HERO_DECORATION_ERROR media_id=%s", media.pk)
     try:
+        hero_preview = _portfolio_hero_preview(portfolio_settings)
+    except Exception:
+        logger.exception("ADMIN_SETTINGS_HERO_PREVIEW_ERROR")
+        hero_preview = None
+    try:
         return render(request, "dashboard/admin_settings.html", {
         "module": "settings",
         "season_mode": active_season(portfolio_settings.season_mode),
@@ -831,7 +836,7 @@ def admin_settings(request):
         "category_saved": request.GET.get("category_saved", ""),
         "category_error": request.GET.get("category_error", ""),
         "portfolio_categories": category_queryset,
-        "hero_preview": _portfolio_hero_preview(portfolio_settings),
+        "hero_preview": hero_preview,
         "hero_page": hero_page,
         "hero_page_numbers": _pagination_numbers(hero_page),
         "hero_picker_open": "hero_page" in request.GET,
