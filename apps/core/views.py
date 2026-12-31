@@ -728,8 +728,12 @@ def admin_settings(request):
     if not has_admin_access(request.user):
         return redirect("admin_dashboard")
 
-    portfolio_settings, _ = PortfolioSettings.objects.get_or_create(pk=1)
-    category_queryset = PortfolioCategory.objects.order_by("sort_order", "name").annotate(media_count=Count("media"))
+    try:
+        portfolio_settings, _ = PortfolioSettings.objects.get_or_create(pk=1)
+        category_queryset = PortfolioCategory.objects.order_by("sort_order", "name").annotate(media_count=Count("media"))
+    except Exception:
+        logger.exception("ADMIN_SETTINGS_DB_SETUP_ERROR")
+        raise
     if request.method == "POST" and request.POST.get("category_action"):
         action = request.POST["category_action"]
         category_id = request.POST.get("category_id", "")
@@ -785,11 +789,15 @@ def admin_settings(request):
 
     data = request.POST if request.method == "POST" else None
     files = request.FILES if request.method == "POST" else None
-    settings_form = PortfolioSettingsForm(data, files, instance=portfolio_settings, prefix="settings")
-    category_data = data if data and "categories-TOTAL_FORMS" in data else None
-    category_formset = PortfolioCategoryFormSet(category_data, queryset=category_queryset, prefix="categories")
-    category_create_form = PortfolioCategoryForm()
-    category_create_form.initial["active"] = True
+    try:
+        settings_form = PortfolioSettingsForm(data, files, instance=portfolio_settings, prefix="settings")
+        category_data = data if data and "categories-TOTAL_FORMS" in data else None
+        category_formset = PortfolioCategoryFormSet(category_data, queryset=category_queryset, prefix="categories")
+        category_create_form = PortfolioCategoryForm()
+        category_create_form.initial["active"] = True
+    except Exception:
+        logger.exception("ADMIN_SETTINGS_FORM_SETUP_ERROR")
+        raise
     if request.method == "POST" and settings_form.is_valid() and (
         not category_formset.is_bound or category_formset.is_valid()
     ):
@@ -799,9 +807,13 @@ def admin_settings(request):
                 category_formset.save()
         return redirect(f"{reverse('admin-settings')}?saved=1")
 
-    hero_page = Paginator(InstagramMedia.objects.order_by("-published_at"), 36).get_page(
-        request.GET.get("hero_page", "1")
-    )
+    try:
+        hero_page = Paginator(InstagramMedia.objects.order_by("-published_at"), 36).get_page(
+            request.GET.get("hero_page", "1")
+        )
+    except Exception:
+        logger.exception("ADMIN_SETTINGS_HERO_PAGE_ERROR")
+        raise
     for media in hero_page.object_list:
         try:
             _decorate_admin_media(media)
