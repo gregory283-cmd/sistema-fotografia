@@ -803,7 +803,10 @@ def admin_settings(request):
         request.GET.get("hero_page", "1")
     )
     for media in hero_page.object_list:
-        _decorate_admin_media(media)
+        try:
+            _decorate_admin_media(media)
+        except Exception:
+            logger.exception("ADMIN_SETTINGS_HERO_DECORATION_ERROR media_id=%s", media.pk)
     try:
         return render(request, "dashboard/admin_settings.html", {
         "module": "settings",
