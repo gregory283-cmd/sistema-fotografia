@@ -3,21 +3,23 @@ import logging
 import mimetypes
 import os
 import re
+import smtplib
 from datetime import datetime, time, timedelta
 from urllib.parse import quote, urlencode, urlsplit
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from django.conf import settings
-from django.core.mail import EmailMultiAlternatives, send_mail
-from django.db import transaction
+from django.contrib.auth import get_user_model
+from django.core.mail import EmailMultiAlternatives, get_connection, send_mail
+from django.db import OperationalError, ProgrammingError, transaction
 from django.db.models import Q
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 
 
-from .models import Appointment, NotificationDelivery
+from .models import Appointment, NotificationDelivery, StudioNotificationSettings
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +52,208 @@ class PermanentDeliveryError(Exception):
     pass
 
 
+def get_studio_notification_settings():
+    try:
+        return StudioNotificationSettings.objects.filter(pk=1).first()
+    except (ProgrammingError, OperationalError):
+        return None
+
+
+def effective_whatsapp_delivery_mode():
+    record = get_studio_notification_settings()
+    if record and record.whatsapp_delivery_mode:
+        return record.whatsapp_delivery_mode
+    return getattr(settings, "WHATSAPP_DELIVERY_MODE", "link")
+
+
+def resolve_registered_admin_contacts(preferred_user=None):
+    from apps.accounts.models import Client
+    from apps.accounts.services.whatsapp_service import normalize_whatsapp_phone
+
+    email = ""
+    whatsapp = ""
+    if preferred_user is not None and getattr(preferred_user, "is_authenticated", False):
+        candidate_email = (getattr(preferred_user, "email", "") or "").strip()
+        if "@" in candidate_email:
+            email = candidate_email
+        linked_client = Client.objects.filter(user=preferred_user).only("telefono_whatsapp", "phone", "email").first()
+        if linked_client:
+            if not email and "@" in (linked_client.email or ""):
+                email = linked_client.email.strip()
+            whatsapp = normalize_whatsapp_phone(linked_client.telefono_whatsapp or linked_client.phone)
+
+    if not email:
+        user_model = get_user_model()
+        admin_email = (
+            user_model.objects.filter(is_active=True, is_staff=True)
+            .exclude(email="")
+            .filter(Q(is_superuser=True) | Q(staff_account__role="admin"))
+            .order_by("-is_superuser", "pk")
+            .values_list("email", flat=True)
+            .first()
+        )
+        if admin_email and "@" in admin_email:
+            email = admin_email.strip()
+
+    if not email:
+        client_admin_email = (
+            Client.objects.filter(role=Client.Role.ADMIN)
+            .exclude(email="")
+            .order_by("created_at")
+            .values_list("email", flat=True)
+            .first()
+        )
+        if client_admin_email and "@" in client_admin_email:
+            email = client_admin_email.strip()
+
+    if not email:
+        smtp_user = (getattr(settings, "EMAIL_HOST_USER", "") or "").strip()
+        if "@" in smtp_user:
+            email = smtp_user
+
+    if not whatsapp:
+        admin_clients = Client.objects.filter(
+            Q(role=Client.Role.ADMIN) | Q(user__is_superuser=True) | Q(user__staff_account__role="admin")
+        ).order_by("created_at")
+        for admin_client in admin_clients:
+            candidate_wa = normalize_whatsapp_phone(admin_client.telefono_whatsapp or admin_client.phone)
+            if candidate_wa:
+                whatsapp = candidate_wa
+                break
+
+    if not whatsapp:
+        whatsapp = normalize_whatsapp_phone(getattr(settings, "WA_PHONE", ""))
+
+    return {"email": email, "whatsapp": whatsapp}
+
+
+def get_studio_alert_destinations(preferred_user=None):
+    from apps.accounts.services.whatsapp_service import normalize_whatsapp_phone
+
+    record = get_studio_notification_settings()
+    env_email = (getattr(settings, "BOOKING_ALERT_EMAIL", "") or "").strip()
+    env_whatsapp = normalize_whatsapp_phone(getattr(settings, "BOOKING_ALERT_WHATSAPP", ""))
+    registered = resolve_registered_admin_contacts(preferred_user=preferred_user)
+    auto_fallback = bool(getattr(settings, "STUDIO_ALERT_FALLBACK_ADMIN_USER", False))
+
+    fallback_email = env_email or (registered["email"] if auto_fallback else "")
+    fallback_whatsapp = env_whatsapp or (registered["whatsapp"] if auto_fallback else "")
+
+    if record:
+        configured_email = record.booking_alert_email.strip()
+        configured_whatsapp = normalize_whatsapp_phone(record.booking_alert_whatsapp)
+        resolved_email = configured_email or fallback_email
+        resolved_whatsapp = configured_whatsapp or fallback_whatsapp
+        email_source = "panel" if configured_email else ("env" if env_email else ("account" if resolved_email else "none"))
+        whatsapp_source = "panel" if configured_whatsapp else ("env" if env_whatsapp else ("account" if resolved_whatsapp else "none"))
+        return {
+            "email": resolved_email if record.email_alerts_enabled else "",
+            "whatsapp": resolved_whatsapp if record.whatsapp_alerts_enabled else "",
+            "configured_email": configured_email,
+            "configured_whatsapp": configured_whatsapp,
+            "resolved_email": resolved_email,
+            "resolved_whatsapp": resolved_whatsapp,
+            "suggested_email": registered["email"] or env_email,
+            "suggested_whatsapp": registered["whatsapp"] or env_whatsapp,
+            "email_enabled": record.email_alerts_enabled,
+            "whatsapp_enabled": record.whatsapp_alerts_enabled,
+            "email_source": email_source,
+            "whatsapp_source": whatsapp_source,
+            "whatsapp_delivery_mode": record.whatsapp_delivery_mode,
+            "effective_whatsapp_mode": record.whatsapp_delivery_mode or getattr(settings, "WHATSAPP_DELIVERY_MODE", "link"),
+            "notify_on_public_booking": record.notify_on_public_booking,
+            "notify_on_admin_booking": record.notify_on_admin_booking,
+            "has_saved_settings": True,
+            "updated_at": record.updated_at.isoformat() if record.updated_at else None,
+        }
+
+    email_source = "env" if env_email else ("account" if fallback_email else "none")
+    whatsapp_source = "env" if env_whatsapp else ("account" if fallback_whatsapp else "none")
+    return {
+        "email": fallback_email,
+        "whatsapp": fallback_whatsapp,
+        "configured_email": "",
+        "configured_whatsapp": "",
+        "resolved_email": fallback_email,
+        "resolved_whatsapp": fallback_whatsapp,
+        "suggested_email": registered["email"] or env_email,
+        "suggested_whatsapp": registered["whatsapp"] or env_whatsapp,
+        "email_enabled": True,
+        "whatsapp_enabled": True,
+        "email_source": email_source,
+        "whatsapp_source": whatsapp_source,
+        "whatsapp_delivery_mode": "",
+        "effective_whatsapp_mode": getattr(settings, "WHATSAPP_DELIVERY_MODE", "link"),
+        "notify_on_public_booking": True,
+        "notify_on_admin_booking": False,
+        "has_saved_settings": False,
+        "updated_at": None,
+    }
+
+
+def get_notification_channels_health():
+    email_backend = getattr(settings, "EMAIL_BACKEND", "")
+    if email_backend == "anymail.backends.resend.EmailBackend":
+        email_ready = bool(getattr(settings, "ANYMAIL", {}).get("RESEND_API_KEY"))
+        email_provider = "Resend HTTPS"
+    elif email_backend == "anymail.backends.brevo.EmailBackend":
+        email_ready = bool(getattr(settings, "ANYMAIL", {}).get("BREVO_API_KEY"))
+        email_provider = "Brevo HTTPS"
+    elif email_backend.endswith(".console.EmailBackend"):
+        email_ready = True
+        email_provider = "Consola local (desarrollo)"
+    elif email_backend.endswith(".locmem.EmailBackend"):
+        email_ready = True
+        email_provider = "Memoria local (pruebas)"
+    elif email_backend.endswith(".smtp.EmailBackend"):
+        email_ready = bool(getattr(settings, "EMAIL_HOST", ""))
+        email_provider = f"SMTP ({settings.EMAIL_HOST})" if email_ready else "SMTP sin servidor configurado"
+    else:
+        email_ready = bool(email_backend)
+        email_provider = email_backend or "Sin configurar"
+
+    effective_wa_mode = effective_whatsapp_delivery_mode()
+    cloud_configured = bool(
+        getattr(settings, "WHATSAPP_ACCESS_TOKEN", "")
+        and getattr(settings, "WHATSAPP_PHONE_NUMBER_ID", "")
+        and getattr(settings, "WHATSAPP_TEMPLATE_NAME", "")
+    )
+    free_service_configured = bool(
+        getattr(settings, "WHATSAPP_FREE_SERVICE_URL", "").strip()
+        and getattr(settings, "WHATSAPP_FREE_SERVICE_TOKEN", "")
+    )
+    if effective_wa_mode == "cloud":
+        wa_ready = cloud_configured
+        wa_provider = "WhatsApp Cloud API (Meta)" if cloud_configured else "Cloud API seleccionada (faltan credenciales Meta)"
+    elif effective_wa_mode == "cloud_confirmations":
+        wa_ready = cloud_configured or free_service_configured
+        wa_provider = "Cloud API (confirmaciones) + servicio/enlace"
+    else:
+        wa_ready = True
+        wa_provider = "Microservicio WhatsApp automático" if free_service_configured else "Enlace directo wa.me (envío manual)"
+
+    return {
+        "email": {
+            "ready": email_ready,
+            "provider": email_provider,
+            "fromEmail": getattr(settings, "DEFAULT_FROM_EMAIL", ""),
+        },
+        "whatsapp": {
+            "ready": wa_ready,
+            "automatic": (effective_wa_mode == "cloud" and cloud_configured) or (effective_wa_mode != "cloud" and free_service_configured),
+            "provider": wa_provider,
+            "mode": effective_wa_mode,
+            "cloudConfigured": cloud_configured,
+            "freeServiceConfigured": free_service_configured,
+        },
+        "syncEnabled": bool(getattr(settings, "NOTIFICATIONS_SYNC", True)),
+    }
+
+
 def _snapshot(appointment, event_type, extra):
+    from apps.catalog.services import convert_ves_to_cop
+
+    balance_ves = appointment.balance_due_ves
     return {
         "eventType": event_type,
         "clientName": appointment.client.name,
@@ -62,6 +265,8 @@ def _snapshot(appointment, event_type, extra):
         "totalAmount": appointment.total_amount,
         "depositAmount": float(appointment.deposit_usd) if appointment.deposit_usd is not None else appointment.deposit_amount,
         "balanceDue": float(appointment.balance_due_usd) if appointment.balance_due_usd is not None else appointment.balance_due,
+        "balanceDueVes": str(balance_ves) if balance_ves is not None else None,
+        "balanceDueCop": str(convert_ves_to_cop(balance_ves)) if balance_ves is not None else None,
         "cashDueAtSession": appointment.cash_due_at_session,
         **extra,
     }
@@ -109,18 +314,27 @@ def enqueue_notification(appointment, event_type, idempotency_key, extra=None, s
 def enqueue_studio_booking_alert(appointment, payment):
     from apps.catalog.models import AddOn
 
+    destinations = get_studio_alert_destinations()
+    is_admin_booking = appointment.booking_source == Appointment.BookingSource.ADMIN
+    if is_admin_booking and not destinations["notify_on_admin_booking"]:
+        return []
+    if not is_admin_booking and not destinations["notify_on_public_booking"]:
+        return []
+
     alert_id = payment.pk if payment else f"request:{appointment.pk}"
     recipients = (
-        (NotificationDelivery.Channel.EMAIL, settings.BOOKING_ALERT_EMAIL),
-        (NotificationDelivery.Channel.WHATSAPP, settings.BOOKING_ALERT_WHATSAPP),
+        (NotificationDelivery.Channel.EMAIL, destinations["email"]),
+        (NotificationDelivery.Channel.WHATSAPP, destinations["whatsapp"]),
     )
+    client_phone = appointment.client.telefono_whatsapp or appointment.client.phone
     addon_names = dict(AddOn.objects.filter(pk__in=appointment.addon_ids).values_list("pk", "name"))
     payload = _snapshot(appointment, "studio_booking_received", {
         "paymentId": str(payment.pk) if payment else None,
         "paymentReference": payment.transaction_ref if payment else "",
         "reportedAmount": str(payment.reported_amount) if payment else "",
         "clientEmail": appointment.client.email,
-        "clientPhone": appointment.client.phone,
+        "clientPhone": client_phone,
+        "bookingSource": appointment.booking_source,
         "hours": appointment.selected_hours,
         "addons": [addon_names.get(addon_id, addon_id) for addon_id in appointment.addon_ids],
         "locationDetail": appointment.location_detail,
@@ -135,7 +349,7 @@ def enqueue_studio_booking_alert(appointment, payment):
         if not recipient:
             continue
         delivery, created = NotificationDelivery.objects.get_or_create(
-                idempotency_key=f"studio-booking:{alert_id}:{channel}",
+            idempotency_key=f"studio-booking:{alert_id}:{channel}",
             channel=channel,
             defaults={
                 "appointment": appointment,
@@ -183,11 +397,14 @@ def _schedule_synchronous_delivery(deliveries):
 
 
 def _contact_link(delivery):
+    from apps.accounts.services.whatsapp_service import normalize_whatsapp_digits
+
     studio = delivery.event_type == "studio_booking_received"
     payload = delivery.payload
-    phone = payload.get("clientPhone") if studio else settings.BOOKING_ALERT_WHATSAPP
-    digits = re.sub(r"\D", "", phone or "")
-    if not 8 <= len(digits) <= 15:
+    studio_phone = get_studio_alert_destinations()["resolved_whatsapp"] or getattr(settings, "WA_PHONE", "")
+    phone = payload.get("clientPhone") if studio else studio_phone
+    digits = normalize_whatsapp_digits(phone)
+    if not digits:
         return ""
     greeting = "Hola, te escribimos de Eusnolia Fotografía" if studio else "Hola, Eusnolia. Tengo una consulta"
     message = f"{greeting} sobre la sesión de {payload['service']} del {payload['date']} a las {payload['time']}."
@@ -265,13 +482,93 @@ def _message(delivery):
         f"Ubicación: {payload['location']}",
         f"Total pendiente: {payload['balanceDue']} USD" if payload.get("cashDueAtSession") else f"Saldo pendiente: {payload['balanceDue']} USD",
     ]
+    if payload.get("cashDueAtSession") and payload.get("balanceDueVes") and payload.get("balanceDueCop"):
+        lines.extend([
+            f"Saldo en VES: {payload['balanceDueVes']} Bs.",
+            f"Monto a llevar en efectivo: {payload['balanceDueCop']} COP",
+        ])
     if event_type in {"gallery_ready", "gallery_expiring"} and payload.get("galleryUrl"):
         lines.extend(["", f"Accede a tu galería: {payload['galleryUrl']}"])
     return label, "\n".join(line for line in lines if line is not None)
 
 
+def _retry_email_via_ssl_465(subject, body, recipient, html, attachments=()):
+    if not getattr(settings, "EMAIL_BACKEND", "").endswith(".smtp.EmailBackend"):
+        return 0
+    if not getattr(settings, "EMAIL_HOST", "") or getattr(settings, "EMAIL_USE_SSL", False):
+        return 0
+    if int(getattr(settings, "EMAIL_PORT", 587)) != 587:
+        return 0
+    raw_pwd = getattr(settings, "EMAIL_HOST_PASSWORD", "") or ""
+    compact_pwd = re.sub(r"\s+", "", raw_pwd)
+    password = compact_pwd if "gmail.com" in settings.EMAIL_HOST.lower() and len(compact_pwd) == 16 else raw_pwd
+    conn = get_connection(
+        backend=settings.EMAIL_BACKEND,
+        host=settings.EMAIL_HOST,
+        port=465,
+        username=settings.EMAIL_HOST_USER,
+        password=password,
+        use_tls=False,
+        use_ssl=True,
+        timeout=getattr(settings, "EMAIL_TIMEOUT", 10),
+    )
+    msg = EmailMultiAlternatives(subject, body, settings.DEFAULT_FROM_EMAIL, [recipient], connection=conn)
+    if html:
+        msg.attach_alternative(html, "text/html")
+    for filename, content, mimetype in attachments:
+        msg.attach(filename, content, mimetype)
+    return msg.send(fail_silently=False)
+
+
+def _format_smtp_error(error):
+    raw_pwd = getattr(settings, "EMAIL_HOST_PASSWORD", "") or ""
+    compact_len = len(re.sub(r"\s+", "", raw_pwd))
+    is_gmail = "gmail.com" in (getattr(settings, "EMAIL_HOST", "") or "").lower()
+    pwd_hint = ""
+    if is_gmail and compact_len and compact_len != 16:
+        pwd_hint = " Revisa EMAIL_HOST_PASSWORD en .env: para Gmail debe ser una sola Contraseña de aplicación de 16 letras."
+    if isinstance(error, smtplib.SMTPAuthenticationError):
+        return f"Gmail/SMTP rechazó el usuario o contraseña (código {error.smtp_code}).{pwd_hint}"
+    if isinstance(error, (smtplib.SMTPServerDisconnected, TimeoutError, ConnectionError, OSError)):
+        return (
+            "El servidor cerró la conexión SMTP (puertos 587/465 bloqueados por la red o por Render gratuito, "
+            f"o credenciales inválidas).{pwd_hint}"
+        )
+    return f"{str(error)[:260]}{pwd_hint}"
+
+
+def _format_whatsapp_http_error(error):
+    meta_detail = ""
+    code = getattr(error, "code", None)
+    try:
+        body_bytes = error.read() if hasattr(error, "read") else b""
+        if body_bytes:
+            parsed = json.loads(body_bytes.decode("utf-8", errors="ignore"))
+            err_obj = parsed.get("error", {}) if isinstance(parsed, dict) else {}
+            meta_msg = err_obj.get("message", "")
+            meta_code = err_obj.get("code")
+            if meta_code == 132001:
+                return (
+                    f"La plantilla '{settings.WHATSAPP_TEMPLATE_NAME}' no existe o aún no está aprobada en Meta "
+                    f"(idioma '{settings.WHATSAPP_TEMPLATE_LANGUAGE}'). Cambia el modo a 'Microservicio local o enlace manual' mientras Meta la aprueba."
+                )
+            if meta_code == 131030:
+                return "El número destino no está en la lista de números de prueba autorizados en tu app de Meta Developers."
+            if meta_msg:
+                meta_detail = f" ({meta_msg[:140]})"
+    except Exception:
+        pass
+    if code == 401:
+        return (
+            "Token de WhatsApp Cloud API vencido o inválido (HTTP 401). Los tokens temporales de Meta duran 24 h: "
+            "genera uno nuevo en Meta Developers y actualiza WHATSAPP_ACCESS_TOKEN en .env, o elige 'Microservicio local o enlace manual'."
+        )
+    return f"{str(error)[:220]}{meta_detail}"
+
+
 def _send_email(delivery):
     subject, body = _message(delivery)
+    full_subject = f"{subject} · Eusnolia Fotografía"
     contact = _contact_link(delivery)
     html = render_to_string("booking_email.html", {
         "subject": subject, "body": body, "contact": contact,
@@ -280,49 +577,93 @@ def _send_email(delivery):
     })
     if contact:
         body += f"\n\nWhatsApp: {contact}"
+    attachments = []
     if delivery.event_type == "studio_booking_received" and delivery.payload.get("paymentId"):
-        payment = delivery.appointment.payments.get(pk=delivery.payload["paymentId"])
-        if not payment.evidence:
-            raise RuntimeError("El comprobante no está disponible para la alerta del estudio.")
-        message = EmailMultiAlternatives(f"{subject} · Eusnolia Fotografía", body, settings.DEFAULT_FROM_EMAIL, [delivery.recipient])
+        payment = delivery.appointment.payments.filter(pk=delivery.payload["paymentId"]).first()
+        message = EmailMultiAlternatives(full_subject, body, settings.DEFAULT_FROM_EMAIL, [delivery.recipient])
         message.attach_alternative(html, "text/html")
-        with payment.evidence.open("rb") as evidence:
-            content = evidence.read(5 * 1024 * 1024 + 1)
-        if len(content) > 5 * 1024 * 1024:
-            raise RuntimeError("El comprobante supera el tamaño permitido.")
-        filename = os.path.basename(payment.evidence.name)
-        message.attach(filename, content, mimetypes.guess_type(filename)[0] or "application/octet-stream")
-        sent = message.send(fail_silently=False)
+        if payment and payment.evidence:
+            try:
+                with payment.evidence.open("rb") as evidence:
+                    content = evidence.read(5 * 1024 * 1024 + 1)
+                if len(content) <= 5 * 1024 * 1024:
+                    filename = os.path.basename(payment.evidence.name)
+                    mimetype = mimetypes.guess_type(filename)[0] or "application/octet-stream"
+                    attachments.append((filename, content, mimetype))
+                    message.attach(filename, content, mimetype)
+                else:
+                    logger.warning("Comprobante %s supera 5 MB; se envía alerta sin adjunto.", payment.pk)
+            except OSError:
+                logger.warning("No se pudo adjuntar el comprobante %s en la alerta al estudio.", payment.pk, exc_info=True)
+        try:
+            sent = message.send(fail_silently=False)
+        except (smtplib.SMTPServerDisconnected, TimeoutError, OSError):
+            sent = _retry_email_via_ssl_465(full_subject, body, delivery.recipient, html, attachments)
+            if not sent:
+                raise
     else:
-        sent = send_mail(
-            f"{subject} · Eusnolia Fotografía", body, settings.DEFAULT_FROM_EMAIL,
-            [delivery.recipient], html_message=html, fail_silently=False,
-        )
+        try:
+            sent = send_mail(
+                full_subject, body, settings.DEFAULT_FROM_EMAIL,
+                [delivery.recipient], html_message=html, fail_silently=False,
+            )
+        except (smtplib.SMTPServerDisconnected, TimeoutError, OSError):
+            sent = _retry_email_via_ssl_465(full_subject, body, delivery.recipient, html)
+            if not sent:
+                raise
     if not sent:
         raise RuntimeError("El servidor de correo no aceptó el mensaje.")
 
 
+def build_whatsapp_text_for_delivery(delivery):
+    from apps.accounts.services.whatsapp_service import WhatsAppMessageBuilder, client_portal_url
+
+    appointment = delivery.appointment
+    if delivery.event_type == "payment_approved":
+        text = WhatsAppMessageBuilder.confirmation(appointment)
+    elif delivery.event_type == "reminder_24h":
+        text = WhatsAppMessageBuilder.reminder(appointment)
+    elif delivery.event_type == "gallery_ready":
+        text = WhatsAppMessageBuilder.gallery_ready(
+            delivery.payload["clientName"], delivery.payload.get("galleryUrl", ""), delivery.payload.get("pin"),
+        )
+    else:
+        title, body = _message(delivery)
+        text = f"*{title} · Eusnolia Fotografía*\n{body}" if delivery.event_type == "studio_booking_received" else f"{title}\n{body}"
+    portal = client_portal_url()
+    if delivery.event_type != "studio_booking_received" and portal and portal not in text:
+        text += f"\n\nVer mi cuenta: {portal}"
+    return text
+
+
+def build_whatsapp_fallback_url(delivery):
+    from apps.accounts.services.whatsapp_service import WhatsAppMessageBuilder
+
+    try:
+        return WhatsAppMessageBuilder.link(delivery.recipient, build_whatsapp_text_for_delivery(delivery))
+    except ValueError:
+        return ""
+
+
+def _store_whatsapp_fallback_url(delivery):
+    fallback_url = build_whatsapp_fallback_url(delivery)
+    if fallback_url and delivery.payload.get("whatsappUrl") != fallback_url:
+        delivery.payload["whatsappUrl"] = fallback_url
+        delivery.save(update_fields=["payload"])
+    return fallback_url
+
+
 def _send_whatsapp(delivery):
-    mode = getattr(settings, "WHATSAPP_DELIVERY_MODE", "link")
+    from apps.accounts.services.whatsapp_service import (
+        client_portal_url,
+        normalize_whatsapp_digits,
+        send_free_whatsapp_notification,
+    )
+
+    mode = effective_whatsapp_delivery_mode()
     cloud_enabled = mode == "cloud" or (mode == "cloud_confirmations" and delivery.event_type == "payment_approved")
     if not cloud_enabled:
-        from apps.accounts.services.whatsapp_service import WhatsAppMessageBuilder, client_portal_url, send_free_whatsapp_notification
-
-        appointment = delivery.appointment
-        if delivery.event_type == "payment_approved":
-            text = WhatsAppMessageBuilder.confirmation(appointment)
-        elif delivery.event_type == "reminder_24h":
-            text = WhatsAppMessageBuilder.reminder(appointment)
-        elif delivery.event_type == "gallery_ready":
-            text = WhatsAppMessageBuilder.gallery_ready(
-                delivery.payload["clientName"], delivery.payload.get("galleryUrl", ""), delivery.payload.get("pin"),
-            )
-        else:
-            title, body = _message(delivery)
-            text = f"{title}\n{body}"
-        portal = client_portal_url()
-        if delivery.event_type != "studio_booking_received" and portal and portal not in text:
-            text += f"\n\nVer mi cuenta: {portal}"
+        text = build_whatsapp_text_for_delivery(delivery)
         result = send_free_whatsapp_notification(delivery.recipient, text, delivery.idempotency_key)
         if not result["sent"]:
             delivery.payload["whatsappUrl"] = result["url"]
@@ -334,12 +675,11 @@ def _send_whatsapp(delivery):
     confirmation = delivery.event_type == "payment_approved"
     template_name = settings.WHATSAPP_CONFIRMATION_TEMPLATE_NAME if confirmation else settings.WHATSAPP_TEMPLATE_NAME
     if not token or not phone_number_id or not template_name:
+        _store_whatsapp_fallback_url(delivery)
         raise PermanentDeliveryError("WhatsApp Cloud API no está configurado.")
 
-    recipient = re.sub(r"\D", "", delivery.recipient)
-    if recipient.startswith("0"):
-        recipient = f"58{recipient[1:]}"
-    if not re.fullmatch(r"[1-9]\d{7,14}", recipient):
+    recipient = normalize_whatsapp_digits(delivery.recipient)
+    if not recipient:
         raise PermanentDeliveryError("El número de WhatsApp no es válido.")
 
     payload = delivery.payload
@@ -347,7 +687,9 @@ def _send_whatsapp(delivery):
     recipient_name = payload["clientName"]
     if delivery.event_type == "studio_booking_received":
         recipient_name = "Equipo Eusnolia"
-        action = "Revisar comprobante" if payload.get("paymentId") else "Revisar solicitud en efectivo"
+        action = "Revisar comprobante" if payload.get("paymentId") else "Revisar nueva reserva"
+        if not payload.get("paymentId") and payload.get("cashDueAtSession"):
+            action = "Revisar solicitud en efectivo"
         title = f"{action}: {payload['clientName']} · {payload.get('clientPhone', '')}"
     elif delivery.event_type in REMINDER_DETAILS:
         title = f"{title}. {REMINDER_DETAILS[delivery.event_type]}"
@@ -358,7 +700,6 @@ def _send_whatsapp(delivery):
     )
     if delivery.event_type == "studio_booking_received" and payload.get("adminReviewUrl"):
         last_parameter += f" · Revisar: {payload['adminReviewUrl']}"
-    from apps.accounts.services.whatsapp_service import client_portal_url
 
     portal = client_portal_url() if delivery.event_type != "studio_booking_received" else ""
     if portal and portal not in last_parameter:
@@ -375,8 +716,6 @@ def _send_whatsapp(delivery):
         last_parameter,
     ]
     if confirmation:
-        from datetime import datetime
-
         parameters = [
             recipient_name,
             delivery.appointment.date.strftime("%d/%m/%Y"),
@@ -390,6 +729,7 @@ def _send_whatsapp(delivery):
     button_target = payload.get("adminReviewUrl") if delivery.event_type == "studio_booking_received" else portal
     if button_target and button_index:
         if not re.fullmatch(r"[0-9]", str(button_index)):
+            _store_whatsapp_fallback_url(delivery)
             raise PermanentDeliveryError("Índice de botón WhatsApp inválido.")
         target_parts = urlsplit(button_target)
         button_path = target_parts.path.lstrip("/")
@@ -419,12 +759,16 @@ def _send_whatsapp(delivery):
     try:
         with urlopen(request, timeout=settings.EMAIL_TIMEOUT) as response:
             if response.status >= 300:
+                _store_whatsapp_fallback_url(delivery)
                 raise RuntimeError(f"WhatsApp Cloud API respondió HTTP {response.status}.")
     except HTTPError as error:
+        _store_whatsapp_fallback_url(delivery)
+        friendly = _format_whatsapp_http_error(error)
         if 400 <= error.code < 500 and error.code != 429:
-            raise PermanentDeliveryError(f"WhatsApp Cloud API rechazó el mensaje (HTTP {error.code}).") from error
-        raise RuntimeError(f"WhatsApp Cloud API respondió HTTP {error.code}.") from error
+            raise PermanentDeliveryError(f"WhatsApp Cloud API rechazó el mensaje (HTTP {error.code}): {friendly}") from error
+        raise RuntimeError(f"WhatsApp Cloud API respondió HTTP {error.code}: {friendly}") from error
     except URLError as error:
+        _store_whatsapp_fallback_url(delivery)
         raise RuntimeError("No se pudo conectar con WhatsApp Cloud API.") from error
 
 
@@ -501,6 +845,213 @@ def retry_failed_notifications():
         next_attempt_at=timezone.now(),
         last_error="",
     )
+
+
+def retry_single_notification(delivery_id):
+    delivery = NotificationDelivery.objects.filter(pk=delivery_id).first()
+    if not delivery:
+        return None
+    NotificationDelivery.objects.filter(pk=delivery.pk).update(
+        status=NotificationDelivery.Status.QUEUED,
+        attempt_count=0,
+        next_attempt_at=timezone.now(),
+        last_error="",
+    )
+    process_due_notifications(limit=1, delivery_ids=(delivery.pk,), reconcile=False)
+    delivery.refresh_from_db()
+    return delivery
+
+
+def send_studio_test_notification(channel="both", email_override="", whatsapp_override="", preferred_user=None):
+    from apps.accounts.services.whatsapp_service import (
+        WhatsAppMessageBuilder,
+        normalize_whatsapp_digits,
+        normalize_whatsapp_phone,
+        send_free_whatsapp_notification,
+    )
+
+    destinations = get_studio_alert_destinations(preferred_user=preferred_user)
+    target_email = (email_override or "").strip() or destinations["resolved_email"] or destinations["suggested_email"]
+    raw_whatsapp = (whatsapp_override or "").strip() or destinations["resolved_whatsapp"] or destinations["suggested_whatsapp"]
+    target_whatsapp = normalize_whatsapp_phone(raw_whatsapp)
+    now_label = timezone.localtime().strftime("%d/%m/%Y %I:%M %p")
+    results = {}
+
+    if channel in {"both", "email"}:
+        if not target_email:
+            results["email"] = {"ok": False, "recipient": "", "detail": "No hay un correo de destino configurado."}
+        else:
+            subject = "Prueba de alerta de nueva reserva"
+            body = "\n".join([
+                "Esta es una prueba de notificaciones del panel administrativo de Eusnolia Fotografía.",
+                "",
+                f"Fecha de prueba: {now_label}",
+                f"Correo registrado: {target_email}",
+                f"WhatsApp registrado: {target_whatsapp or 'No configurado'}",
+                "",
+                "Cuando un cliente registre una nueva reserva o envíe su comprobante, recibirás la alerta completa por este canal.",
+            ])
+            html = render_to_string("booking_email.html", {
+                "subject": subject,
+                "body": body,
+                "contact": "",
+                "studio": True,
+                "admin_review_url": "",
+            })
+            full_subject = f"{subject} · Eusnolia Fotografía"
+            try:
+                try:
+                    sent = send_mail(
+                        full_subject,
+                        body,
+                        settings.DEFAULT_FROM_EMAIL,
+                        [target_email],
+                        html_message=html,
+                        fail_silently=False,
+                    )
+                except (smtplib.SMTPServerDisconnected, TimeoutError, OSError):
+                    sent = _retry_email_via_ssl_465(full_subject, body, target_email, html)
+                    if not sent:
+                        raise
+                if not sent:
+                    raise RuntimeError("El servidor de correo no aceptó el mensaje.")
+                results["email"] = {
+                    "ok": True,
+                    "recipient": target_email,
+                    "detail": f"Correo de prueba enviado a {target_email}.",
+                }
+            except Exception as error:
+                logger.warning("Fallo en correo de prueba al estudio: %s", error)
+                results["email"] = {
+                    "ok": False,
+                    "recipient": target_email,
+                    "detail": _format_smtp_error(error),
+                }
+
+    if channel in {"both", "whatsapp"}:
+        if not target_whatsapp:
+            results["whatsapp"] = {
+                "ok": False,
+                "recipient": "",
+                "mode": effective_whatsapp_delivery_mode(),
+                "detail": "No hay un número de WhatsApp válido configurado.",
+                "whatsappUrl": "",
+            }
+        else:
+            test_text = (
+                "*Prueba de alerta de nueva reserva · Eusnolia Fotografía*\n"
+                f"Fecha: {now_label}\n"
+                f"Destino: {target_whatsapp}\n"
+                "Las notificaciones de nuevas reservas llegarán a este número de WhatsApp."
+            )
+            whatsapp_url = ""
+            try:
+                whatsapp_url = WhatsAppMessageBuilder.link(target_whatsapp, test_text)
+            except ValueError:
+                whatsapp_url = ""
+            mode = effective_whatsapp_delivery_mode()
+            if mode == "cloud":
+                token = settings.WHATSAPP_ACCESS_TOKEN
+                phone_number_id = settings.WHATSAPP_PHONE_NUMBER_ID
+                template_name = settings.WHATSAPP_TEMPLATE_NAME
+                digits = normalize_whatsapp_digits(target_whatsapp)
+                if not token or not phone_number_id or not template_name or not digits:
+                    results["whatsapp"] = {
+                        "ok": False,
+                        "recipient": target_whatsapp,
+                        "mode": "cloud",
+                        "detail": "Faltan credenciales o plantilla de WhatsApp Cloud API. Puedes verificar con el enlace directo.",
+                        "whatsappUrl": whatsapp_url,
+                    }
+                else:
+                    message = {
+                        "messaging_product": "whatsapp",
+                        "to": digits,
+                        "type": "template",
+                        "template": {
+                            "name": template_name,
+                            "language": {"code": settings.WHATSAPP_TEMPLATE_LANGUAGE},
+                            "components": [{
+                                "type": "body",
+                                "parameters": [
+                                    {"type": "text", "text": "Equipo Eusnolia"},
+                                    {"type": "text", "text": "Prueba de alerta de nueva reserva"},
+                                    {"type": "text", "text": "Sesión de prueba · 1 h"},
+                                    {"type": "text", "text": f"Verificación del panel · {now_label}"},
+                                ],
+                            }],
+                        },
+                    }
+                    api_url = f"https://graph.facebook.com/{settings.WHATSAPP_API_VERSION}/{phone_number_id}/messages"
+                    req = Request(
+                        api_url,
+                        data=json.dumps(message).encode(),
+                        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+                        method="POST",
+                    )
+                    try:
+                        with urlopen(req, timeout=settings.EMAIL_TIMEOUT) as resp:
+                            if resp.status >= 300:
+                                raise RuntimeError(f"WhatsApp Cloud API respondió HTTP {resp.status}.")
+                        results["whatsapp"] = {
+                            "ok": True,
+                            "recipient": target_whatsapp,
+                            "mode": "cloud",
+                            "detail": f"Mensaje de prueba enviado por WhatsApp Cloud API a {target_whatsapp}.",
+                            "whatsappUrl": whatsapp_url,
+                        }
+                    except HTTPError as error:
+                        logger.warning("Fallo HTTP en WhatsApp Cloud API de prueba: %s", error)
+                        results["whatsapp"] = {
+                            "ok": False,
+                            "recipient": target_whatsapp,
+                            "mode": "cloud",
+                            "detail": _format_whatsapp_http_error(error),
+                            "whatsappUrl": whatsapp_url,
+                        }
+                    except Exception as error:
+                        logger.warning("Fallo en WhatsApp Cloud API de prueba: %s", error)
+                        results["whatsapp"] = {
+                            "ok": False,
+                            "recipient": target_whatsapp,
+                            "mode": "cloud",
+                            "detail": f"{str(error)[:240]} (enlace directo disponible).",
+                            "whatsappUrl": whatsapp_url,
+                        }
+            else:
+                try:
+                    free_result = send_free_whatsapp_notification(
+                        target_whatsapp,
+                        test_text,
+                        idempotency_key=f"studio-test:{timezone.now().timestamp()}",
+                    )
+                    if free_result.get("sent"):
+                        results["whatsapp"] = {
+                            "ok": True,
+                            "recipient": target_whatsapp,
+                            "mode": "service",
+                            "detail": f"Mensaje enviado automáticamente por el microservicio a {target_whatsapp}.",
+                            "whatsappUrl": free_result.get("url", whatsapp_url),
+                        }
+                    else:
+                        results["whatsapp"] = {
+                            "ok": True,
+                            "manual": True,
+                            "recipient": target_whatsapp,
+                            "mode": "link",
+                            "detail": "Enlace directo de WhatsApp preparado para verificar el número registrado.",
+                            "whatsappUrl": free_result.get("url", whatsapp_url),
+                        }
+                except Exception as error:
+                    results["whatsapp"] = {
+                        "ok": False,
+                        "recipient": target_whatsapp,
+                        "mode": mode,
+                        "detail": str(error)[:240],
+                        "whatsappUrl": whatsapp_url,
+                    }
+
+    return results
 
 
 def _session_start(appointment):
@@ -682,7 +1233,12 @@ def _delivery_is_current(delivery):
         return False
     if delivery.event_type == "studio_booking_received":
         if not delivery.payload.get("paymentId"):
-            return appointment.status == Appointment.Status.PENDING_APPROVAL
+            return appointment.status not in {
+                Appointment.Status.CANCELLED,
+                Appointment.Status.RELEASED,
+                Appointment.Status.REJECTED,
+                Appointment.Status.EXPIRED,
+            }
         return appointment.payments.filter(pk=delivery.payload.get("paymentId")).exists()
     consent_at = (
         appointment.client.email_notifications_consented_at

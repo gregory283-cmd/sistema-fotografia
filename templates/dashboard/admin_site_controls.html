@@ -8,14 +8,51 @@
     <header class="admin-section-heading"><div><p class="admin-eyebrow">Precios internacionales</p><h2>Tasa de cambio BCV</h2><p>El cotizador calcula el abono en VES y mantiene el total y el saldo en USD.</p></div></header>
     <div class="workspace-currency-grid">
       <article class="workspace-currency-current"><i data-lucide="badge-dollar-sign" aria-hidden="true"></i><div><span>Última tasa publicada</span><strong>{% if bcv_current_rate %}{{ bcv_current_rate.rate }} Bs. VES{% else %}Sin sincronizar{% endif %}</strong><small>{% if bcv_current_rate %}Fecha publicada {{ bcv_current_rate.value_date|date:'d/m/Y' }}{% else %}Usa una tasa manual si está configurada{% endif %}</small></div></article>
-      <article class="workspace-currency-update"><i data-lucide="clock-3" aria-hidden="true"></i><div><span>Última consulta</span><strong>{% if bcv_current_rate %}{{ bcv_current_rate.fetched_at|date:'d/m/Y H:i' }}{% else %}Pendiente{% endif %}</strong><small>Sincronización automática diaria</small></div></article>
-      <article class="workspace-currency-source"><i data-lucide="shield-check" aria-hidden="true"></i><div><span>Estado</span><strong>{% if bcv_current_rate %}Tasa disponible{% else %}Requiere revisión{% endif %}</strong><small>{% if bcv_current_rate %}Banco Central de Venezuela{% else %}Configura o sincroniza la tasa{% endif %}</small></div></article>
+      <article class="workspace-currency-update"><i data-lucide="clock-3" aria-hidden="true"></i><div><span>Última actualización</span><strong>{% if bcv_current_rate %}{% if bcv_current_rate.updated_at %}{{ bcv_current_rate.updated_at|date:'d/m/Y H:i' }}{% else %}{{ bcv_current_rate.fetched_at|date:'d/m/Y H:i' }}{% endif %}{% else %}Pendiente{% endif %}</strong><small>Sincronización automática</small></div></article>
+      <article class="workspace-currency-source"><i data-lucide="shield-check" aria-hidden="true"></i><div><span>Estado</span><strong>{% if bcv_current_rate %}Tasa disponible{% else %}Requiere revisión{% endif %}</strong><small>{% if bcv_current_rate %}{{ bcv_current_rate.source }}{% else %}Configura o sincroniza la tasa{% endif %}</small></div></article>
     </div>
   </section>
   <section class="admin-module-section">
     <header class="admin-section-heading"><div><p class="admin-eyebrow">Agenda pública</p><h2>Reserva y margen</h2><p>Configura el flujo rápido y el tiempo de descanso o traslado entre sesiones.</p></div></header>
+    <label>{{ portfolio_settings_form.cop_per_ves.label }}{{ portfolio_settings_form.cop_per_ves }}<small>Ejemplo: 27.000 Bs. VES × 3 = 81.000 COP</small></label>
     <label>{{ portfolio_settings_form.booking_buffer_minutes.label }}{{ portfolio_settings_form.booking_buffer_minutes }}</label>
     <label>{{ portfolio_settings_form.booking_wizard_layout.label }}{{ portfolio_settings_form.booking_wizard_layout }}</label>
+  </section>
+  <section class="admin-module-section workspace-currency-section">
+    <header class="admin-section-heading">
+      <div>
+        <p class="admin-eyebrow">Alertas operativas</p>
+        <h2>Notificaciones de nuevas reservas</h2>
+        <p>Recibe avisos automáticos en el correo y número de WhatsApp registrados cuando ingrese una nueva reserva o comprobante.</p>
+      </div>
+      <a class="today-button" href="{% url 'admin-notifications' %}"><i data-lucide="bell-ring"></i><span>Configurar y probar</span></a>
+    </header>
+    <div class="workspace-currency-grid">
+      <article>
+        <i data-lucide="mail" aria-hidden="true"></i>
+        <div>
+          <span>Correo de alertas</span>
+          <strong>{% if studio_notification_destinations.email %}{{ studio_notification_destinations.email }}{% elif not studio_notification_destinations.email_enabled %}Desactivado{% else %}Sin configurar{% endif %}</strong>
+          <small>{% if studio_notification_destinations.email %}Activo para nuevas reservas{% else %}Registra un correo en Notificaciones{% endif %}</small>
+        </div>
+      </article>
+      <article>
+        <i data-lucide="message-circle" aria-hidden="true"></i>
+        <div>
+          <span>WhatsApp de alertas</span>
+          <strong>{% if studio_notification_destinations.whatsapp %}{{ studio_notification_destinations.whatsapp }}{% elif not studio_notification_destinations.whatsapp_enabled %}Desactivado{% else %}Sin configurar{% endif %}</strong>
+          <small>{% if studio_notification_destinations.whatsapp %}Activo para nuevas reservas{% else %}Registra un WhatsApp en Notificaciones{% endif %}</small>
+        </div>
+      </article>
+      <article>
+        <i data-lucide="bell-check" aria-hidden="true"></i>
+        <div>
+          <span>Bandeja y pruebas</span>
+          <strong>Centro de notificaciones</strong>
+          <small>Revisa el historial, reintenta envíos o haz una prueba inmediata</small>
+        </div>
+      </article>
+    </div>
   </section>
   <section class="admin-module-section admin-season-section">
     <header class="admin-section-heading"><div><p class="admin-eyebrow">Apariencia del sitio</p><h2>Temporadas</h2><p>Elige una ambientación para el sitio y el panel administrativo.</p></div></header>

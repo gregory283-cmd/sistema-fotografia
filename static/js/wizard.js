@@ -39,8 +39,9 @@
       document.getElementById("summary-deposit-ves").textContent = `${ves(amounts.deposit_30_ves)} Bs. VES`;
       document.getElementById("summary-balance-usd").textContent = `$${ves(amounts.balance_70_usd)} USD`;
       document.getElementById("summary-balance-ves").textContent = `${ves(amounts.balance_70_ves)} Bs. VES`;
+      document.getElementById("summary-balance-cop").textContent = `${ves(amounts.balance_70_cop)} COP`;
       document.getElementById("modal-deposit").textContent = `$${amounts.deposit_30_usd} USD`;
-      document.getElementById("modal-balance").textContent = `$${amounts.balance_70_usd} USD / ${ves(amounts.balance_70_ves)} VES`;
+      document.getElementById("modal-balance").textContent = `$${amounts.balance_70_usd} USD / ${ves(amounts.balance_70_ves)} VES / ${ves(amounts.balance_70_cop)} COP`;
       const depositVes = document.getElementById("modal-deposit-ves");
       if (depositVes) depositVes.textContent = `${ves(amounts.deposit_30_ves)} VES`;
       let modalRate = document.getElementById("modal-bcv-rate");
@@ -56,7 +57,7 @@
       if (version === summaryVersion) {
         rateLabel.textContent = error instanceof TypeError ? "No se pudo conectar para consultar la tasa de cambio." : error.message || "No se pudo consultar la tasa de cambio.";
         document.getElementById("booking-rate-freshness").textContent = "";
-        ["summary-total-ves", "summary-total-ves-payment", "summary-deposit-ves", "summary-balance-ves"].forEach(id => {
+        ["summary-total-ves", "summary-total-ves-payment", "summary-deposit-ves", "summary-balance-ves", "summary-balance-cop"].forEach(id => {
           document.getElementById(id).textContent = "—";
         });
         ["modal-bcv-rate", "modal-deposit-ves", "modal-balance"].forEach(id => {

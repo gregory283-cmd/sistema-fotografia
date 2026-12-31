@@ -184,6 +184,31 @@ class BCVRateSelectionTests(TestCase):
             self.assertEqual(BCVRate.get_current_rate(), Decimal("949.2226"))
             fetch.assert_called_once_with()
 
+    def test_current_rate_cache_expires_after_five_minutes(self):
+        from apps.catalog.models import BCVRate
+
+        record = BCVRate.objects.create(rate="949.2226")
+        with patch("apps.catalog.models.cache.set", wraps=cache.set) as set_cache:
+            self.assertEqual(BCVRate.get_current_rate(), Decimal("949.2226"))
+        set_cache.assert_called_once_with(f"bcv:current:{timezone.localdate()}", record, 300)
+
+    @override_settings(BCV_AUTO_SYNC=True)
+    def test_recent_scheduled_sync_avoids_another_network_request(self):
+        from apps.catalog.models import BCVRate
+
+        BCVExchangeRate.objects.create(rate="949.2226", value_date=timezone.localdate())
+        with patch("apps.catalog.services.fetch_bcv_rate") as fetch:
+            self.assertEqual(BCVRate.get_current_rate(), Decimal("949.2226"))
+            fetch.assert_not_called()
+
+    def test_today_manual_rate_takes_precedence_over_synchronized_rate(self):
+        from apps.catalog.models import BCVRate
+
+        BCVExchangeRate.objects.create(rate="949.2226", value_date=timezone.localdate() + timedelta(days=3))
+        manual = BCVRate.objects.create(rate="950.0000", is_manual=True, source="manual")
+        self.assertEqual(BCVRate.get_latest_record(), manual)
+        self.assertEqual(BCVRate.get_current_rate(), Decimal("950.0000"))
+
     @patch("apps.bookings.bcv.requests.get")
     def test_bcv_failure_uses_public_official_api(self, request):
         import requests
@@ -241,6 +266,26 @@ class BCVRateSelectionTests(TestCase):
         self.assertEqual(str(pago_movil_ves_rate()), "949.2226")
         self.assertEqual(Decimal(str(old.rate)), Decimal("948.9664"))
 
+    def test_newer_legacy_rate_is_used_for_booking_and_cache(self):
+        from apps.catalog.models import BCVRate
+
+        today = timezone.localdate()
+        BCVRate.objects.create(rate="948.9664", value_date=today - timedelta(days=2), source="bcv.org.ve")
+        latest = BCVExchangeRate.objects.create(rate="949.2226", value_date=today + timedelta(days=3), source="bcv.org.ve")
+        self.assertEqual(BCVRate.get_current_rate(), Decimal("949.2226"))
+        self.assertEqual(BCVRate.get_current_rate(), Decimal("949.2226"))
+        response = self.client.get("/api/v1/bookings/summary", {"serviceId": "editorial", "selectedHours": 1})
+        self.assertEqual(response.json()["bcv_rate"], "949.2226")
+        self.assertEqual(response.json()["rate_date"], latest.value_date.isoformat())
+
+    def test_newer_alternative_rate_is_not_hidden_by_older_official_rate(self):
+        from apps.catalog.models import BCVRate
+
+        today = timezone.localdate()
+        BCVRate.objects.create(rate="948.9664", value_date=today - timedelta(days=2), source="bcv.org.ve")
+        latest = BCVExchangeRate.objects.create(rate="949.2226", value_date=today, source="ve.dolarapi.com")
+        self.assertEqual(BCVRate.get_latest_record(), latest)
+
     def test_older_fallback_does_not_replace_latest_published_rate(self):
         from apps.catalog.models import BCVRate
         from apps.catalog.services import fetch_bcv_rate
@@ -280,6 +325,15 @@ class BCVRateSelectionTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["value_date"], "2026-12-28")
         sync.assert_called_once_with()
+
+    @override_settings(CRON_SECRET_TOKEN="test-cron")
+    @patch("apps.core.views.sync_bcv_rate")
+    def test_sync_endpoint_accepts_authenticated_post_without_csrf_cookie(self, sync):
+        sync.return_value = BCVExchangeRate(value_date=timezone.localdate(), rate="123.4567")
+        client = HttpClient(enforce_csrf_checks=True)
+        self.assertEqual(client.post("/api/tasks/sync-bcv/", HTTP_AUTHORIZATION="Bearer test-cron").status_code, 200)
+        self.assertEqual(client.get("/api/tasks/sync-bcv/", HTTP_AUTHORIZATION="Bearer test-cron").status_code, 405)
+        self.assertEqual(client.post("/api/tasks/sync-bcv/").status_code, 403)
 
 
 @override_settings(
@@ -323,6 +377,7 @@ class BookingApiTests(TestCase):
         routes = {
             "pagos": ("/gestion/pagos/", "admin-payments-module"),
             "agenda": ("/gestion/agenda/", "master-calendar-panel"),
+            "notificaciones": ("/gestion/notificaciones/", "admin-notifications-module"),
             "albumes": ("/gestion/albumes/", "admin-albums-layout"),
             "experiencia": ("/gestion/experiencia/", "experience-editor-form"),
             "ajustes": ("/gestion/ajustes/", "admin-settings-form"),
@@ -387,6 +442,22 @@ class BookingApiTests(TestCase):
         self.assertEqual(refreshed["operations"]["payments_to_review"], 0)
         self.assertEqual(refreshed["monthlyIncome"], 45.30)
 
+    def test_admin_views_agree_on_newest_published_bcv_rate(self):
+        from apps.catalog.models import BCVRate
+
+        today = timezone.localdate()
+        BCVRate.objects.create(rate="948.9664", value_date=today - timedelta(days=2), source="bcv.org.ve")
+        latest = BCVExchangeRate.objects.create(rate=Decimal("949.2226"), value_date=today + timedelta(days=3), source="bcv.org.ve")
+        summary = self.client.get("/gestion/resumen/")
+        settings_response = self.client.get("/gestion/ajustes/")
+        payments = self.client.get("/gestion/pagos/")
+        metrics = self.client.get("/api/v1/admin/kpis").json()
+        self.assertEqual(summary.context["summary_bcv_rate"].rate, latest.rate)
+        self.assertEqual(summary.context["admin_bcv_rate"].rate, latest.rate)
+        self.assertEqual(settings_response.context["bcv_current_rate"].rate, latest.rate)
+        self.assertEqual(payments.context["admin_bcv_rate"].rate, latest.rate)
+        self.assertEqual(metrics["bcv"]["rate"], "949.2226")
+
     def test_summary_displays_operational_counts(self):
         client_record = Client.objects.create(name="Cliente", email="operations@example.com")
         appointment = Appointment.objects.create(
@@ -413,7 +484,7 @@ class BookingApiTests(TestCase):
         response = self.client.get("/gestion/ajustes/")
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Tasa de cambio BCV")
-        self.assertEqual(str(response.context["bcv_current_rate"].rate), "123.4567")
+        self.assertEqual(str(response.context["bcv_current_rate"].rate), "234.5678")
         self.assertEqual(str(response.context["bcv_future_rate"].rate), "234.5678")
 
     def test_payment_keeps_bcv_rate_after_later_update(self):
@@ -454,6 +525,13 @@ class BookingApiTests(TestCase):
         self.assertEqual(body["balance_70_usd"], "105.00")
         self.assertEqual(body["bcv_rate"], "123.4567")
         self.assertTrue(body["rate_is_manual"])
+
+    def test_ves_balance_is_converted_to_configured_cop_rate(self):
+        from apps.catalog.models import PortfolioSettings
+        from apps.catalog.services import convert_ves_to_cop
+
+        PortfolioSettings.objects.update_or_create(pk=1, defaults={"cop_per_ves": "3.0000"})
+        self.assertEqual(str(convert_ves_to_cop("27000")), "81000.00")
 
     def test_existing_deposit_requires_owner_and_csrf(self):
         self.client.logout()
@@ -1878,29 +1956,67 @@ class BookingApiTests(TestCase):
         self.assertEqual(self.client.get("/api/v1/client/dashboard").status_code, 200)
 
     def test_admin_kpis_include_real_monthly_appointments_and_payments(self):
+        from apps.galleries.models import Gallery
+        from apps.catalog.models import BCVRate
+
         client_record = Client.objects.create(name="Cliente real", email="real-kpi@example.com")
+        now = timezone.now()
+        BCVRate.objects.create(rate="949.2226", value_date=timezone.localdate())
         appointment = Appointment.objects.create(
             client=client_record,
             service=Service.objects.get(pk="portrait"),
             date=timezone.localdate(),
             time_slot="15:00",
             selected_hours=1,
+            status=Appointment.Status.CONFIRMED,
             total_amount=100,
             deposit_amount=30,
             balance_due=70,
+            deposit_paid_at=now,
         )
         Payment.objects.create(
             appointment=appointment,
             amount=45,
             status=Payment.Status.SUCCEEDED,
-            reviewed_at=timezone.now(),
+            reviewed_at=now,
+        )
+        completed = Appointment.objects.create(
+            client=client_record,
+            service=Service.objects.get(pk="portrait"),
+            date=timezone.localdate() - timedelta(days=1),
+            time_slot="16:00",
+            selected_hours=1,
+            status=Appointment.Status.COMPLETED,
+            total_amount=100,
+            deposit_amount=30,
+            balance_due=70,
+            deposit_paid_at=now,
+        )
+        Payment.objects.create(
+            appointment=completed,
+            amount=30,
+            payment_type=Payment.Type.DEPOSIT,
+            status=Payment.Status.SUCCEEDED,
+            reviewed_at=now - timedelta(days=40),
+        )
+        Gallery.objects.create(
+            appointment=appointment,
+            client=client_record,
+            client_name=client_record.name,
+            access_pin="1234",
+            expires_at=now + timedelta(days=3),
         )
 
         metrics = self.client.get("/api/v1/admin/kpis").json()
 
         self.assertEqual(metrics["monthlyIncome"], 45)
         self.assertEqual(metrics["monthlySeries"][-1]["income"], 45)
-        self.assertEqual(metrics["monthlySeries"][-1]["appointments"], 1)
+        self.assertEqual(metrics["monthlySeries"][-1]["appointments"], 2)
+        self.assertEqual([item["count"] for item in metrics["bookingFunnel"]["items"]], [2, 2, 2, 1])
+        self.assertEqual(metrics["upcomingSessions"]["count"], 1)
+        self.assertEqual(metrics["upcomingSessions"]["items"][0]["action"], "Abrir cita")
+        self.assertEqual(metrics["galleryFollowup"]["pendingCount"], 1)
+        self.assertEqual(metrics["galleryFollowup"]["expiringCount"], 1)
 
     def test_admin_dashboard_renders_operation_modules_and_instagram_portfolio(self):
         post = InstagramMedia.objects.create(
@@ -1937,6 +2053,10 @@ class BookingApiTests(TestCase):
         portfolio = self.client.get("/gestion/portafolio/")
         pricing = self.client.get("/gestion/presupuesto/")
         self.assertContains(summary, "Resumen del estudio")
+        self.assertContains(summary, 'id="admin-booking-funnel"')
+        self.assertContains(summary, 'id="admin-upcoming-sessions"')
+        self.assertContains(summary, 'id="admin-gallery-pending"')
+        self.assertContains(summary, 'id="admin-gallery-expiring"')
         self.assertContains(payments, "Revisión e historial de pagos")
         self.assertContains(agenda, "Calendario de sesiones")
         self.assertContains(albums, "Publicar en el espacio del cliente")

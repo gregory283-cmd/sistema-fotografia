@@ -1,4 +1,5 @@
 import json
+from decimal import Decimal
 from pathlib import Path
 
 from django import forms
@@ -64,12 +65,13 @@ class PortfolioSettingsForm(forms.ModelForm):
     class Meta:
         model = PortfolioSettings
         fields = [
-            "season_mode", "cop_per_usd", "booking_buffer_minutes", "booking_wizard_layout",
+            "season_mode", "cop_per_usd", "cop_per_ves", "booking_buffer_minutes", "booking_wizard_layout",
             "hero_media", "hero_media_index", "hero_video_sequence", "hero_image", "hero_video", "hero_alt",
         ]
         labels = {
             "season_mode": "Modo estacional",
             "cop_per_usd": "Pesos colombianos por dólar estadounidense",
+            "cop_per_ves": "Pesos colombianos por bolívar (VES)",
             "booking_buffer_minutes": "Margen entre sesiones",
             "booking_wizard_layout": "Diseño del flujo de reservas",
             "hero_media": "Medio de Instagram",
@@ -81,6 +83,7 @@ class PortfolioSettingsForm(forms.ModelForm):
         }
         widgets = {
             "cop_per_usd": forms.NumberInput(attrs={"min": 1, "max": 10000000, "step": 1, "inputmode": "numeric"}),
+            "cop_per_ves": forms.NumberInput(attrs={"min": 0.0001, "max": 10000000, "step": 0.0001, "inputmode": "decimal"}),
             "hero_image": forms.FileInput(attrs={"accept": "image/*"}),
             "hero_video": forms.FileInput(attrs={"accept": "video/mp4,video/webm"}),
         }
@@ -90,6 +93,7 @@ class PortfolioSettingsForm(forms.ModelForm):
         self.fields["season_mode"].required = False
         self.fields["cop_per_usd"].required = False
         self.initial.setdefault("cop_per_usd", self.instance.cop_per_usd or 3500)
+        self.initial.setdefault("cop_per_ves", self.instance.cop_per_ves or Decimal("3.0000"))
         self.initial.setdefault("season_mode", self.instance.season_mode or PortfolioSettings.SeasonMode.AUTOMATIC)
         hero_media_field = self.fields["hero_media"]
         if isinstance(hero_media_field, forms.ModelChoiceField):
@@ -127,6 +131,9 @@ class PortfolioSettingsForm(forms.ModelForm):
 
     def clean_cop_per_usd(self):
         return self.cleaned_data.get("cop_per_usd") or self.instance.cop_per_usd or 3500
+
+    def clean_cop_per_ves(self):
+        return self.cleaned_data.get("cop_per_ves") or self.instance.cop_per_ves or Decimal("3.0000")
 
     def clean(self):
         cleaned_data = super().clean()

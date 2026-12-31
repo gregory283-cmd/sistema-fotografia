@@ -8,6 +8,7 @@ from django.utils import timezone
 from .models import AddOn, BCVRate, PortfolioSettings, Service
 
 DEFAULT_COP_PER_USD = 3500
+DEFAULT_COP_PER_VES = Decimal("3.0000")
 
 
 class BookingPaymentAmounts(TypedDict):
@@ -61,7 +62,7 @@ def fetch_bcv_rate():
 
         cache.delete(f"bcv:current:{timezone.localdate()}")
         cache.delete(f"bcv:current:{timezone.localdate()}:sync")
-        cache.set(f"bcv:current:{timezone.localdate()}", record, 12 * 60 * 60)
+        cache.set(f"bcv:current:{timezone.localdate()}", record, 5 * 60)
         return record
 
 
@@ -95,16 +96,33 @@ def get_cop_per_usd():
     return settings_record.cop_per_usd if settings_record else DEFAULT_COP_PER_USD
 
 
+def get_cop_per_ves():
+    settings_record = PortfolioSettings.objects.filter(pk=1).only("cop_per_ves").first()
+    return settings_record.cop_per_ves if settings_record and settings_record.cop_per_ves else DEFAULT_COP_PER_VES
+
+
+def convert_ves_to_cop(balance_ves):
+    try:
+        ves = Decimal(str(balance_ves))
+        cop_per_ves = get_cop_per_ves()
+        if ves.is_finite() and ves >= 0:
+            return (ves * cop_per_ves).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    except (InvalidOperation, TypeError):
+        pass
+    return Decimal("0.00")
+
 def get_booking_configuration():
     record = PortfolioSettings.objects.filter(pk=1).only(
         "booking_buffer_minutes",
         "booking_wizard_layout",
         "cop_per_usd",
+        "cop_per_ves",
     ).first()
     return {
         "bufferMinutes": record.booking_buffer_minutes if record else 0,
         "wizardLayout": record.booking_wizard_layout if record else "three",
         "copPerUsd": record.cop_per_usd if record else DEFAULT_COP_PER_USD,
+        "copPerVes": str(record.cop_per_ves if record else DEFAULT_COP_PER_VES),
     }
 
 

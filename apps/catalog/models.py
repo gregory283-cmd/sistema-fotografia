@@ -26,17 +26,17 @@ class BCVRate(models.Model):
     def get_latest_record(cls):
         from apps.bookings.models import BCVExchangeRate
 
-        catalog = cls.objects.filter(source__icontains="bcv.org.ve").order_by("-value_date", "-updated_at").first()
-        if not catalog:
-            catalog = cls.objects.filter(is_manual=True).order_by("-value_date", "-updated_at").first()
-        legacy = BCVExchangeRate.objects.filter(source__icontains="bcv.org.ve").order_by("-value_date", "-fetched_at").first()
-        if not legacy:
-            legacy = BCVExchangeRate.objects.filter(source__icontains="dolarapi").order_by("-value_date", "-fetched_at").first()
-        if catalog and legacy:
-            catalog_key = (catalog.value_date, catalog.updated_at)
-            legacy_key = (legacy.value_date, legacy.fetched_at)
-            return catalog if catalog_key >= legacy_key else legacy
-        return catalog or legacy
+        manual = cls.objects.filter(date=timezone.localdate(), is_manual=True).first()
+        if manual:
+            return manual
+        catalog = cls.objects.order_by("-value_date", "-updated_at").first()
+        legacy = BCVExchangeRate.objects.order_by("-value_date", "-fetched_at").first()
+        candidates = [record for record in (catalog, legacy) if record]
+        return max(candidates, key=lambda record: (
+            record.value_date,
+            "bcv.org.ve" in record.source.lower(),
+            getattr(record, "updated_at", None) or record.fetched_at,
+        ), default=None)
 
     @classmethod
     def clear_current_cache(cls):
@@ -57,8 +57,11 @@ class BCVRate(models.Model):
             if latest != current or latest_updated != current_updated:
                 current = None
         if current is None:
-            cls.clear_current_cache()
-            if getattr(settings, "BCV_AUTO_SYNC", True):
+            cache.delete(key)
+            from apps.bookings.models import BCVExchangeRate
+
+            recently_checked = BCVExchangeRate.objects.filter(fetched_at__gte=timezone.now() - timedelta(minutes=5)).exists()
+            if getattr(settings, "BCV_AUTO_SYNC", True) and not recently_checked:
                 if cache.add(f"{key}:sync", True, 60):
                     try:
                         fetch_bcv_rate()
@@ -66,12 +69,10 @@ class BCVRate(models.Model):
                         logger.error("No hay tasa BCV del dia; se conserva el ultimo registro verificable.")
             current = cls.get_latest_record()
             if current:
-                from apps.bookings.models import BCVExchangeRate
-
                 if isinstance(current, BCVExchangeRate) and current.value_date < timezone.localdate() - timedelta(days=10):
                     current = None
                 else:
-                    cache.set(key, current, 12 * 60 * 60)
+                    cache.set(key, current, 5 * 60)
         return current.rate if current else None
 
     def save(self, *args, **kwargs):
@@ -140,6 +141,12 @@ class PortfolioSettings(models.Model):
     cop_per_usd = models.PositiveIntegerField(
         default=3500,
         validators=[MinValueValidator(1), MaxValueValidator(10000000)],
+    )
+    cop_per_ves = models.DecimalField(
+        max_digits=10,
+        decimal_places=4,
+        default=Decimal("3.0000"),
+        validators=[MinValueValidator(Decimal("0.0001")), MaxValueValidator(Decimal("10000000"))],
     )
     booking_buffer_minutes = models.PositiveSmallIntegerField(default=0)
     booking_wizard_layout = models.CharField(

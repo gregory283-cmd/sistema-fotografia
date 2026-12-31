@@ -3,10 +3,15 @@ import mimetypes
 import re
 from decimal import Decimal, InvalidOperation
 from datetime import datetime, timedelta
+from urllib.parse import urlencode
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
 from django.db import OperationalError, transaction
+from django.db.models import Q
 from django.http import FileResponse, JsonResponse
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt, csrf_protect
 from django.views.decorators.http import require_GET, require_POST
@@ -14,11 +19,11 @@ from django.views.decorators.http import require_GET, require_POST
 from apps.accounts.auth import admin_required
 from apps.accounts.models import Client
 from apps.accounts.security import consume_hourly_cache_limit, is_disposable_email
-from .models import Appointment, AppointmentAuditLog, BCVExchangeRate, Payment
+from .models import Appointment, AppointmentAuditLog, BCVExchangeRate, NotificationDelivery, Payment, StudioNotificationSettings
 from apps.catalog.services import calculate_pricing
 from apps.catalog.services import get_booking_amounts
 from apps.catalog.models import BCVRate
-from apps.accounts.services.whatsapp_service import WhatsAppMessageBuilder
+from apps.accounts.services.whatsapp_service import WhatsAppMessageBuilder, normalize_whatsapp_phone
 from apps.core.http import api_error, json_payload
 
 from .constants import BOOKING_TIME_SLOTS, PUBLIC_TIME_SLOTS
@@ -33,6 +38,15 @@ from .services import (
     reserve_booking_slot,
     submit_payment_proof,
 )
+from .notifications import (
+    EVENT_LABELS,
+    get_notification_channels_health,
+    get_studio_alert_destinations,
+    process_due_notifications,
+    retry_failed_notifications,
+    retry_single_notification,
+    send_studio_test_notification,
+)
 
 
 def _requested_hours(value):
@@ -46,19 +60,214 @@ def _requested_hours(value):
 
 
 def _booking_summary_data(amounts):
-    current = BCVRate.objects.first()
-    legacy_rate = BCVExchangeRate.objects.first() if not current else None
-    value_date = current.value_date if current else legacy_rate.value_date if legacy_rate else None
+    from apps.catalog.services import convert_ves_to_cop
+    current = BCVRate.get_latest_record()
+    value_date = current.value_date if current else None
     return {
         "total_usd": str(amounts["total_usd"]), "total_ves": str(amounts["total_ves"]),
         "deposit_30_usd": str(amounts["deposit_usd"]), "deposit_30_ves": str(amounts["deposit_ves"]),
         "balance_70_usd": str(amounts["balance_usd"]), "balance_70_ves": str(amounts["balance_ves"]),
+        "balance_70_cop": str(convert_ves_to_cop(amounts["balance_ves"])),
         "bcv_rate": str(amounts["tasa_aplicada"]),
         "rate_date": value_date.isoformat() if value_date else None,
-        "rate_source": current.source if current else legacy_rate.source if legacy_rate else "configured",
-        "rate_is_manual": bool(current and current.is_manual),
+        "rate_source": current.source if current else "configured",
+        "rate_is_manual": bool(current and getattr(current, "is_manual", False)),
         "rate_is_today": value_date == timezone.localdate(),
     }
+
+
+def _notification_settings_payload(user=None):
+    destinations = get_studio_alert_destinations(preferred_user=user)
+    record = StudioNotificationSettings.objects.filter(pk=1).first()
+    return {
+        "emailEnabled": destinations["email_enabled"],
+        "whatsappEnabled": destinations["whatsapp_enabled"],
+        "configuredEmail": destinations["configured_email"],
+        "configuredWhatsapp": destinations["configured_whatsapp"],
+        "email": destinations["email"],
+        "whatsapp": destinations["whatsapp"],
+        "resolvedEmail": destinations["resolved_email"],
+        "resolvedWhatsapp": destinations["resolved_whatsapp"],
+        "suggestedEmail": destinations["suggested_email"],
+        "suggestedWhatsapp": destinations["suggested_whatsapp"],
+        "whatsappDeliveryMode": record.whatsapp_delivery_mode if record else "",
+        "notifyOnPublicBooking": destinations["notify_on_public_booking"],
+        "notifyOnAdminBooking": destinations["notify_on_admin_booking"],
+    }
+
+
+@require_GET
+@admin_required
+def admin_notifications(request):
+    deliveries = NotificationDelivery.objects.select_related("appointment__client", "appointment__service")
+    query = request.GET.get("search", "").strip()[:120]
+    audience = request.GET.get("audience", "")
+    channel = request.GET.get("channel", "")
+    status_filter = request.GET.get("status", "")
+
+    if audience not in {"", "studio", "client"}:
+        return JsonResponse({"error": "Filtro de destinatario no válido."}, status=400)
+    if channel not in {"", *NotificationDelivery.Channel.values}:
+        return JsonResponse({"error": "Filtro de canal no válido."}, status=400)
+    if status_filter not in {"", "attention", "queued", "sent", "failed", "cancelled"}:
+        return JsonResponse({"error": "Filtro de estado no válido."}, status=400)
+
+    if audience == "studio":
+        deliveries = deliveries.filter(event_type="studio_booking_received")
+    elif audience == "client":
+        deliveries = deliveries.exclude(event_type="studio_booking_received")
+    if channel:
+        deliveries = deliveries.filter(channel=channel)
+    if status_filter in {"attention", "failed"}:
+        deliveries = deliveries.filter(status=NotificationDelivery.Status.FAILED)
+    elif status_filter == "queued":
+        deliveries = deliveries.filter(status__in=[NotificationDelivery.Status.QUEUED, NotificationDelivery.Status.SENDING])
+    elif status_filter:
+        deliveries = deliveries.filter(status=status_filter)
+    if query:
+        deliveries = deliveries.filter(
+            Q(recipient__icontains=query)
+            | Q(event_type__icontains=query)
+            | Q(payload__clientName__icontains=query)
+            | Q(payload__clientEmail__icontains=query)
+            | Q(appointment__service__title__icontains=query)
+        )
+
+    now = timezone.now()
+    all_deliveries = NotificationDelivery.objects.all()
+    counts = {
+        "sent": all_deliveries.filter(status=NotificationDelivery.Status.SENT).count(),
+        "queued": all_deliveries.filter(status__in=[NotificationDelivery.Status.QUEUED, NotificationDelivery.Status.SENDING]).count(),
+        "attention": all_deliveries.filter(status=NotificationDelivery.Status.FAILED).count(),
+        "overdue": all_deliveries.filter(
+            status=NotificationDelivery.Status.QUEUED,
+            next_attempt_at__lte=now - timedelta(minutes=10),
+        ).count(),
+    }
+    items = []
+    for delivery in deliveries.order_by("-created_at")[:100]:
+        appointment = delivery.appointment
+        payload = delivery.payload if isinstance(delivery.payload, dict) else {}
+        items.append({
+            "id": delivery.pk,
+            "audience": "studio" if delivery.event_type == "studio_booking_received" else "client",
+            "audienceLabel": "Estudio" if delivery.event_type == "studio_booking_received" else "Cliente",
+            "channel": delivery.channel,
+            "channelLabel": delivery.get_channel_display(),
+            "status": delivery.status,
+            "statusLabel": delivery.get_status_display(),
+            "eventLabel": EVENT_LABELS.get(delivery.event_type, "Actualización de sesión"),
+            "clientName": payload.get("clientName") or appointment.client.name,
+            "recipient": delivery.recipient,
+            "serviceName": appointment.service.title,
+            "appointmentDate": appointment.date.isoformat(),
+            "appointmentTime": appointment.time_slot,
+            "createdAt": delivery.created_at.isoformat(),
+            "nextAttemptAt": delivery.next_attempt_at.isoformat() if delivery.status == NotificationDelivery.Status.QUEUED else None,
+            "sentAt": delivery.sent_at.isoformat() if delivery.sent_at else None,
+            "lastError": delivery.last_error,
+            "manualActionRequired": delivery.status == NotificationDelivery.Status.FAILED and bool(payload.get("whatsappUrl")),
+            "whatsappUrl": payload.get("whatsappUrl", ""),
+            "agendaUrl": f"{reverse('admin-agenda')}?{urlencode({'appointment': str(appointment.pk)})}",
+        })
+
+    return JsonResponse({
+        "settings": _notification_settings_payload(request.user),
+        "health": get_notification_channels_health(),
+        "counts": counts,
+        "items": items,
+    })
+
+
+@csrf_protect
+@require_POST
+@admin_required
+def save_admin_notification_settings(request):
+    from apps.core.http import json_payload
+
+    payload = json_payload(request)
+    if payload is None:
+        return JsonResponse({"error": "Datos de configuración no válidos."}, status=400)
+    email = str(payload.get("bookingAlertEmail", "")).strip()
+    raw_whatsapp = str(payload.get("bookingAlertWhatsapp", "")).strip()
+    whatsapp = normalize_whatsapp_phone(raw_whatsapp)
+    mode = str(payload.get("whatsappDeliveryMode", "")).strip()
+    valid_modes = {value for value, _label in StudioNotificationSettings._meta.get_field("whatsapp_delivery_mode").choices}
+    if email:
+        try:
+            validate_email(email)
+        except ValidationError:
+            return JsonResponse({"error": "Ingresa un correo electrónico válido."}, status=400)
+    if raw_whatsapp and not whatsapp:
+        return JsonResponse({"error": "Ingresa un número de WhatsApp válido con código de país."}, status=400)
+    if mode not in valid_modes:
+        return JsonResponse({"error": "El modo de WhatsApp seleccionado no es válido."}, status=400)
+
+    boolean_fields = {
+        "email_alerts_enabled": "emailAlertsEnabled",
+        "whatsapp_alerts_enabled": "whatsappAlertsEnabled",
+        "notify_on_public_booking": "notifyOnPublicBooking",
+        "notify_on_admin_booking": "notifyOnAdminBooking",
+    }
+    if any(not isinstance(payload.get(key), bool) for key in boolean_fields.values()):
+        return JsonResponse({"error": "Revisa las opciones de notificación seleccionadas."}, status=400)
+
+    record, _created = StudioNotificationSettings.objects.get_or_create(pk=1)
+    record.booking_alert_email = email
+    record.booking_alert_whatsapp = whatsapp
+    record.whatsapp_delivery_mode = mode
+    record.updated_by = request.user
+    for field, key in boolean_fields.items():
+        setattr(record, field, payload[key])
+    record.save()
+    return JsonResponse({
+        "settings": _notification_settings_payload(request.user),
+        "health": get_notification_channels_health(),
+    })
+
+
+@csrf_protect
+@require_POST
+@admin_required
+def test_admin_notifications(request):
+    from apps.core.http import json_payload
+
+    payload = json_payload(request)
+    if payload is None or payload.get("channel") not in {"both", "email", "whatsapp"}:
+        return JsonResponse({"error": "Selecciona un canal de prueba válido."}, status=400)
+    results = send_studio_test_notification(
+        channel=payload["channel"],
+        email_override=str(payload.get("email", "")),
+        whatsapp_override=str(payload.get("whatsapp", "")),
+        preferred_user=request.user,
+    )
+    return JsonResponse({"results": results})
+
+
+@csrf_protect
+@require_POST
+@admin_required
+def process_admin_notifications(request):
+    return JsonResponse({"processed": process_due_notifications()})
+
+
+@csrf_protect
+@require_POST
+@admin_required
+def retry_admin_notifications(request):
+    requeued = retry_failed_notifications()
+    processed = process_due_notifications() if requeued else 0
+    return JsonResponse({"requeued": requeued, "processed": processed})
+
+
+@csrf_protect
+@require_POST
+@admin_required
+def retry_admin_notification(request, delivery_id):
+    delivery = retry_single_notification(delivery_id)
+    if delivery is None:
+        return JsonResponse({"error": "Notificación no encontrada."}, status=404)
+    return JsonResponse({"success": delivery.status == NotificationDelivery.Status.SENT})
 
 
 @require_GET
@@ -138,11 +347,14 @@ def hold_booking_slot(request):
 
 
 def _studio_whatsapp_link(appointment, payment):
+    from .notifications import get_studio_alert_destinations
+
     if appointment.is_demo:
         return ""
+    studio_phone = get_studio_alert_destinations()["resolved_whatsapp"] or getattr(settings, "WA_PHONE", "")
     try:
         return WhatsAppMessageBuilder.link(
-            settings.BOOKING_ALERT_WHATSAPP,
+            studio_phone,
             WhatsAppMessageBuilder.pre_reservation(appointment, payment),
         )
     except ValueError:
@@ -293,10 +505,7 @@ def submit_cash_booking(request):
             "whatsappPhone": trusted_client.telefono_whatsapp or str(submitted_client.get("phone", "")).strip(),
             "cedula": trusted_client.cedula or str(submitted_client.get("cedula", "")).strip().upper(),
             "whatsappVerified": trusted_client.whatsapp_verificado,
-            "notificationConsent": {
-                "email": bool(trusted_client.email_notifications_consented_at),
-                "whatsapp": bool(trusted_client.whatsapp_notifications_consented_at),
-            },
+            "notificationConsent": trusted_client.effective_notification_preferences(),
         }
         reservation = {**reservation, "client": client_data}
     else:
@@ -485,17 +694,14 @@ def submit_payment(request):
     trusted_client = None
     if request.user.is_authenticated:
         trusted_client = Client.objects.filter(user=request.user, role=Client.Role.CLIENT).first()
-        if trusted_client and not trusted_client.phone.strip():
+        if trusted_client and not (trusted_client.telefono_whatsapp or trusted_client.phone).strip():
             return api_error("Completa tu número de WhatsApp en Mi cuenta antes de reservar.", 403)
     if trusted_client:
-        notification_consent = {
-            "email": bool(trusted_client.email_notifications_consented_at),
-            "whatsapp": bool(trusted_client.whatsapp_notifications_consented_at),
-        }
+        notification_consent = trusted_client.effective_notification_preferences()
         client_data = {
             "name": trusted_client.name,
             "email": trusted_client.email,
-            "phone": trusted_client.phone,
+            "phone": (trusted_client.telefono_whatsapp or trusted_client.phone).strip(),
             "notificationConsent": notification_consent,
         }
     else:
