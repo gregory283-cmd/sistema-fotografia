@@ -614,6 +614,8 @@ class BookingApiTests(TestCase):
 
         response = self.client.get("/reservar/")
         self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="payment-label">Pago Móvil / Transferencia en Bs (VES)</span>')
+        self.assertNotContains(response, "Bolívares")
         soup = BeautifulSoup(response.content, "html.parser")
         columns = soup.select(".booking-summary-columns > section")
         self.assertEqual(len(columns), 2)

@@ -504,6 +504,12 @@ html[data-theme="light"] .booking-page #booking.booking-section :is(.booking-tot
 html[data-theme="light"] .booking-page #booking.booking-section :is(.booking-spec-list dt, .booking-payment-method, .booking-rate-detail p, .booking-pay-balance strong) { color: var(--text); }
 html[data-theme="light"] .booking-page #booking.booking-section :is(.agenda-duration-picker button, .agenda-location-picker button:not([aria-pressed="true"]), .wizard-calendar-toolbar button) { color: var(--text); }
 html[data-theme="light"] .booking-page #booking.booking-section .booking-summary-cover span { color: #fff; }
+html[data-theme="light"] .booking-page #booking.booking-section .agenda-location-picker .location-option.active svg { color: #292516; stroke: #292516; opacity: 1; }
+html[data-theme="light"] .booking-page #booking.booking-section .booking-pay-balance .booking-cash-usd { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0 0; padding-top: 8px; border-top: 1px solid var(--rule); color: var(--text); font-size: 11px; font-weight: 600; line-height: 1.3; }
+html[data-theme="light"] .booking-page #booking.booking-section .booking-pay-balance .booking-cash-usd strong { color: #765338; font-size: 18px; line-height: 1.1; white-space: nowrap; }
+.booking-page #booking.booking-section .agenda-location-picker .location-option.active svg { color: #292516; stroke: #292516; opacity: 1; }
+.booking-page #booking.booking-section .booking-pay-balance .booking-cash-usd { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0 0; padding-top: 8px; border-top: 1px solid rgba(242,208,107,.35); color: #f7e7b8; font-size: 11px; font-weight: 600; line-height: 1.3; }
+.booking-page #booking.booking-section .booking-pay-balance .booking-cash-usd strong { color: #f2d06b; font-size: 18px; line-height: 1.1; white-space: nowrap; }
 html[data-theme="light"] .booking-page #booking-modal .modal { background: #f5f5ef; border-color: var(--line); color: var(--text); }
 html[data-theme="light"] .booking-page #booking-modal :is(.checkout-total > div, .payment-instructions, .file-upload-zone) { background: #ebece5; border-color: var(--line); color: var(--text); }
 html[data-theme="light"] .booking-page #booking-modal :is(.checkout-total span, .payment-instructions p, .payment-instructions dt, .payment-instructions dd, .payment-proof-form label, .file-upload-copy strong, .file-upload-copy small, .file-upload-action) { color: var(--text); }

@@ -266,7 +266,7 @@ function calculateQuote() {
   const depositVes = formatVesDeposit(depositUsd, state.vesPerUsdRaw);
   document.getElementById("modal-total").textContent = `$${state.total} USD`;
   const modalDeposit = document.getElementById("modal-deposit");
-  modalDeposit.textContent = depositVes ? `${depositVes} Bolívares` : "Tasa en bolívares no disponible";
+  modalDeposit.textContent = depositVes ? `${depositVes} Bs` : "Tasa VES no disponible";
   let modalDepositVes = document.getElementById("modal-deposit-ves");
   if (!modalDepositVes) {
     modalDepositVes = document.createElement("strong");
@@ -294,7 +294,7 @@ function calculateQuote() {
   const ves = document.getElementById("summary-deposit-ves");
   if (ves) {
     ves.hidden = false;
-    ves.textContent = depositVes ? `${depositVes} Bolívares` : "Tasa en bolívares no disponible";
+    ves.textContent = depositVes ? `${depositVes} Bs` : "Tasa VES no disponible";
   }
   document.getElementById("mobile-wizard-total").textContent = `$${state.total} USD`;
 
@@ -1070,7 +1070,7 @@ async function loadPaymentMode() {
       status.hidden = true;
       document.getElementById("deposit-policy").hidden = false;
       document.getElementById("payment-deposit").hidden = false;
-      document.getElementById("payment-label").textContent = result.demo ? "Pago Móvil / Transferencia en VES · DEMO" : "Pago Móvil / Transferencia en Bolívares (VES)";
+      document.getElementById("payment-label").textContent = result.demo ? "Pago Móvil / Transferencia en VES · DEMO" : "Pago Móvil / Transferencia en Bs (VES)";
     }
     calculateQuote();
   } catch {
@@ -1207,7 +1207,7 @@ document.getElementById("payment-proof-form").addEventListener("submit", async e
   }
   const reportedAmount = parseBsAmount(form.elements.amount.value);
   if (reportedAmount === null) {
-    message.textContent = "Ingresa un monto válido en bolívares.";
+    message.textContent = "Ingresa un monto válido en Bs.";
     return;
   }
   payload.set("amount", reportedAmount.toFixed(2));
