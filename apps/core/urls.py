@@ -12,6 +12,7 @@ urlpatterns = [
     path("gestion/pagos/", views.admin_payments, name="admin-payments"),
     path("gestion/agenda/", views.admin_agenda, name="admin-agenda"),
     path("gestion/albumes/", views.admin_albums, name="admin-albums"),
+    path("gestion/notificaciones/", views.admin_notifications_page, name="admin-notifications"),
     path("gestion/experiencia/", views.admin_experience, name="admin-experience"),
     path("gestion/ajustes/", views.admin_settings, name="admin-settings"),
     path("gestion/portafolio/", views.admin_portfolio, name="admin-portfolio"),
