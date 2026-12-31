@@ -28,6 +28,7 @@ from apps.accounts.auth import admin_required, has_admin_access
 from apps.accounts.models import AdminPasskey, Client, EmailVerification
 from apps.bookings.models import Appointment, BCVExchangeRate, NotificationDelivery, Payment
 from apps.bookings.bcv import BCVRateError
+from apps.bookings.notifications import get_notification_channels_health, get_studio_alert_destinations
 from apps.catalog.models import BCVRate
 from apps.catalog.services import fetch_bcv_rate as sync_bcv_rate
 from apps.galleries.models import Gallery, GalleryImage
@@ -632,7 +633,7 @@ def _admin_module(request, module, template):
         from apps.dashboard.views import get_operational_counts
 
         context.update(get_operational_counts())
-        context["summary_bcv_rate"] = BCVRate.objects.first() or BCVExchangeRate.objects.first()
+        context["summary_bcv_rate"] = BCVRate.get_latest_record()
         if not context["summary_bcv_rate"]:
             try:
                 from apps.catalog.services import fetch_bcv_rate
@@ -665,6 +666,27 @@ def admin_agenda(request):
 
 def admin_albums(request):
     return _admin_module(request, "albums", "dashboard/admin_albums.html")
+
+
+def admin_notifications_page(request):
+    if not has_admin_access(request.user):
+        return redirect("admin_dashboard")
+
+    deliveries = NotificationDelivery.objects.all()
+    return render(request, "dashboard/admin_notifications.html", {
+        "module": "notifications",
+        "studio_notification_destinations": get_studio_alert_destinations(request.user),
+        "notification_channels_health": get_notification_channels_health(),
+        "notifications_sent": deliveries.filter(status=NotificationDelivery.Status.SENT).count(),
+        "notifications_queued": deliveries.filter(
+            status__in=[NotificationDelivery.Status.QUEUED, NotificationDelivery.Status.SENDING],
+        ).count(),
+        "notifications_attention": deliveries.filter(status=NotificationDelivery.Status.FAILED).count(),
+        "notifications_overdue": deliveries.filter(
+            status=NotificationDelivery.Status.QUEUED,
+            next_attempt_at__lte=timezone.now() - timedelta(minutes=10),
+        ).count(),
+    })
 
 
 def admin_experience(request):
@@ -782,7 +804,8 @@ def admin_settings(request):
     )
     for media in hero_page.object_list:
         _decorate_admin_media(media)
-    return render(request, "dashboard/admin_settings.html", {
+    try:
+        return render(request, "dashboard/admin_settings.html", {
         "module": "settings",
         "season_mode": active_season(portfolio_settings.season_mode),
         "configured_season_mode": portfolio_settings.season_mode,
@@ -805,6 +828,9 @@ def admin_settings(request):
         "bcv_future_rate": BCVExchangeRate.objects.filter(value_date__gt=timezone.localdate()).order_by("value_date").first() if BCVExchangeRate.objects.filter(value_date__gt=timezone.localdate()).exists() else None,
         "bcv_oldest_accepted_date": timezone.localdate() - timedelta(days=10),
     })
+    except Exception:
+        logger.exception("ADMIN_SETTINGS_RENDER_ERROR")
+        raise
 
 
 def admin_portfolio(request):
@@ -1082,8 +1108,6 @@ def dispatch_notifications_task(request):
     return JsonResponse({"ok": True, "notifications_processed": process_due_notifications()})
 
 
-@csrf_exempt
-@require_http_methods(["POST"])
 @require_GET
 @admin_required
 def bcv_status(request):
@@ -1099,6 +1123,8 @@ def bcv_status(request):
     })
 
 
+@csrf_exempt
+@require_http_methods(["POST"])
 def sync_bcv_task(request):
     if not request.headers.get("Authorization", "").lower().startswith("bearer ") or not _cron_authorized(request):
         return JsonResponse({"ok": False, "error": "Forbidden"}, status=403)
