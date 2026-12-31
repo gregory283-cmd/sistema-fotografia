@@ -13,17 +13,12 @@
     </div>
     <label class="admin-cop-ves-rate-label"><span>Tasa manual fronteriza: COP por 1 VES</span>{{ portfolio_settings_form.cop_per_ves }}<small>Ejemplo: 27.000 Bs. VES × 3 = 81.000 COP</small></label>
   </section>
-  <section class="admin-module-section">
+  <section class="admin-module-section admin-booking-settings-section">
     <header class="admin-section-heading"><div><p class="admin-eyebrow">Agenda pública</p><h2>Reserva y margen</h2><p>Configura el flujo rápido y el tiempo de descanso o traslado entre sesiones.</p></div></header>
-    <div class="admin-cop-ves-rate-block">
-      <label for="{{ portfolio_settings_form.cop_per_ves.id_for_label }}">
-        <b>Tasa manual fronteriza: COP por 1 VES</b>
-        {{ portfolio_settings_form.cop_per_ves }}
-      </label>
-      <small>Bolívares convertidos a pesos colombianos para el pago del 70% el día de la cita.</small>
+    <div class="admin-booking-settings-grid">
+      <label><span>{{ portfolio_settings_form.booking_buffer_minutes.label }}</span>{{ portfolio_settings_form.booking_buffer_minutes }}<small>Tiempo mínimo entre el final y el inicio de otra sesión.</small></label>
+      <label><span>{{ portfolio_settings_form.booking_wizard_layout.label }}</span>{{ portfolio_settings_form.booking_wizard_layout }}<small>Elige la extensión del flujo de reserva público.</small></label>
     </div>
-    <label>{{ portfolio_settings_form.booking_buffer_minutes.label }}{{ portfolio_settings_form.booking_buffer_minutes }}</label>
-    <label>{{ portfolio_settings_form.booking_wizard_layout.label }}{{ portfolio_settings_form.booking_wizard_layout }}</label>
   </section>
   <section class="admin-module-section workspace-currency-section">
     <header class="admin-section-heading">

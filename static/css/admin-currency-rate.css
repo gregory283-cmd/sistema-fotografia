@@ -8,10 +8,12 @@
 .admin-currency-rate-section .admin-cop-ves-rate-label input { width: 180px; }
 .admin-currency-rate-section .admin-cop-ves-rate-label small { color: var(--muted, #a39f99); font-size: 11px; }
 @media (max-width: 760px) { .admin-currency-rate-section .admin-cop-ves-rate-label { grid-template-columns: 1fr; } .admin-currency-rate-section .admin-cop-ves-rate-label input { width: 100%; } }
-.admin-cop-ves-rate-block { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; margin: 2px 0 14px; padding: 15px; border: 1px solid #a98d5f; border-radius: 5px; background: rgba(207,175,111,.08); }
-.admin-cop-ves-rate-block label { display: grid; grid-template-columns: minmax(220px, 1fr) 180px; align-items: center; gap: 12px; }
-.admin-cop-ves-rate-block label b { color: var(--text, #f4f1ec); font-size: 13px; }
-.admin-cop-ves-rate-block input { width: 180px; min-height: 42px; padding: 8px 11px; border: 1px solid var(--line, rgba(255,255,255,.12)); border-radius: 5px; background: rgba(255,255,255,.035); color: var(--text, #f4f1ec); font: inherit; font-variant-numeric: tabular-nums; }
-.admin-cop-ves-rate-block > small { color: var(--muted, #a39f99); font-size: 11px; }
-@media (max-width: 760px) { .admin-cop-ves-rate-block label { grid-template-columns: 1fr; } .admin-cop-ves-rate-block input { width: 100%; } }
+.admin-booking-settings-section { display: grid; gap: 14px; }
+.admin-booking-settings-section .admin-section-heading { margin-bottom: 0; }
+.admin-booking-settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.admin-booking-settings-grid label { display: grid; align-content: start; gap: 7px; min-width: 0; padding: 14px 16px; border: 1px solid var(--line, rgba(255,255,255,.12)); border-radius: 5px; background: rgba(255,255,255,.025); color: var(--text, #f4f1ec); font-size: 12px; }
+.admin-booking-settings-grid label > span { min-height: 32px; align-content: end; font-size: 12px; font-weight: 600; }
+.admin-booking-settings-grid input[type="number"], .admin-booking-settings-grid select { width: 100%; min-height: 42px; padding: 8px 11px; border: 1px solid var(--line, rgba(255,255,255,.12)); border-radius: 5px; background: rgba(255,255,255,.035); color: var(--text, #f4f1ec); font: 12px inherit; }
+.admin-booking-settings-grid small { min-height: 32px; color: var(--muted, #a39f99); font-size: 10px; line-height: 1.45; }
+@media (max-width: 760px) { .admin-booking-settings-grid { grid-template-columns: 1fr; } }
 .admin-currency-rate-section input[type="number"]:focus { border-color: #8fb8aa; outline: 2px solid rgba(143,184,170,.18); }
