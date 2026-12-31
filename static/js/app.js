@@ -266,18 +266,14 @@ function calculateQuote() {
   const depositVes = formatVesDeposit(depositUsd, state.vesPerUsdRaw);
   document.getElementById("modal-total").textContent = `$${state.total} USD`;
   const modalDeposit = document.getElementById("modal-deposit");
-  modalDeposit.textContent = `$${depositUsd} USD`;
+  modalDeposit.textContent = depositVes ? `${depositVes} Bolívares` : "Tasa en bolívares no disponible";
   let modalDepositVes = document.getElementById("modal-deposit-ves");
   if (!modalDepositVes) {
     modalDepositVes = document.createElement("strong");
     modalDepositVes.id = "modal-deposit-ves";
     modalDeposit.insertAdjacentElement("afterend", modalDepositVes);
   }
-  modalDepositVes.hidden = false;
-  modalDepositVes.textContent = depositVes
-    ? `Bs. ${depositVes}`
-    : "Tasa en bolívares no disponible";
-  document.getElementById("modal-balance").textContent = `$${balanceUsd} USD`;
+  modalDepositVes.hidden = true;
   document.getElementById("hours-display").textContent = `${state.hours} ${state.hours === 1 ? "Hora" : "Horas"}`;
   document.getElementById("hours-less").disabled = state.hours <= state.baseHours;
   document.getElementById("hours-more").disabled = state.hours >= 8;
@@ -295,13 +291,11 @@ function calculateQuote() {
   document.getElementById("season-row").hidden = state.total === subtotal;
   document.getElementById("season-cost").textContent = `$${state.total - subtotal} USD`;
   document.getElementById("total-price").textContent = `$${state.total} USD`;
-  document.getElementById("summary-deposit-usd").textContent = `$${depositUsd} USD`;
   const ves = document.getElementById("summary-deposit-ves");
-  ves.hidden = false;
-  ves.textContent = depositVes
-    ? `Bs. ${depositVes}`
-    : "Tasa en bolívares no disponible";
-  document.getElementById("summary-balance-usd").textContent = `$${balanceUsd} USD`;
+  if (ves) {
+    ves.hidden = false;
+    ves.textContent = depositVes ? `${depositVes} Bolívares` : "Tasa en bolívares no disponible";
+  }
   document.getElementById("mobile-wizard-total").textContent = `$${state.total} USD`;
 
   updateWhatsAppLink(addons);
