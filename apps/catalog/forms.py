@@ -71,7 +71,7 @@ class PortfolioSettingsForm(forms.ModelForm):
         labels = {
             "season_mode": "Modo estacional",
             "cop_per_usd": "Pesos colombianos por dólar estadounidense",
-            "cop_per_ves": "Pesos colombianos por bolívar (VES)",
+            "cop_per_ves": "Tasa manual fronteriza: pesos colombianos por 1 VES",
             "booking_buffer_minutes": "Margen entre sesiones",
             "booking_wizard_layout": "Diseño del flujo de reservas",
             "hero_media": "Medio de Instagram",
