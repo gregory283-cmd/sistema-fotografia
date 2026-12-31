@@ -275,3 +275,36 @@ class NotificationDelivery(models.Model):
             name="book_notify_idempotency_channel_uniq",
         )]
         indexes = [models.Index(fields=["status", "next_attempt_at"], name="book_notify_state_sched_idx")]
+
+
+class StudioNotificationSettings(models.Model):
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    booking_alert_email = models.EmailField(max_length=254, blank=True, default="")
+    booking_alert_whatsapp = models.CharField(max_length=24, blank=True, default="")
+    email_alerts_enabled = models.BooleanField(default=True)
+    whatsapp_alerts_enabled = models.BooleanField(default=True)
+    whatsapp_delivery_mode = models.CharField(
+        max_length=24,
+        choices=[
+            ("", "Automático según credenciales del servidor"),
+            ("cloud", "WhatsApp Cloud API (Meta)"),
+            ("cloud_confirmations", "Cloud API solo confirmaciones + servicio/enlace"),
+            ("link", "Microservicio local o enlace manual"),
+        ],
+        blank=True,
+        default="",
+    )
+    notify_on_public_booking = models.BooleanField(default=True)
+    notify_on_admin_booking = models.BooleanField(default=False)
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="updated_notification_settings",
+        null=True,
+        blank=True,
+    )
+
+    class Meta:
+        verbose_name = "configuración de notificaciones del estudio"
+        verbose_name_plural = "configuración de notificaciones del estudio"
