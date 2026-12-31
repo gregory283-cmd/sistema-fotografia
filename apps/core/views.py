@@ -725,18 +725,6 @@ def admin_experience(request):
 
 
 def admin_settings(request):
-    try:
-        return _admin_settings_impl(request)
-    except Exception as error:
-        logger.exception("ADMIN_SETTINGS_EXCEPTION %s", type(error).__name__)
-        return HttpResponse(
-            f"ADMIN_SETTINGS_EXCEPTION: {type(error).__name__}: {error}",
-            status=500,
-            content_type="text/plain; charset=utf-8",
-        )
-
-
-def _admin_settings_impl(request):
     if not has_admin_access(request.user):
         return redirect("admin_dashboard")
 
