@@ -39,9 +39,9 @@
       rateLabel.textContent = label;
       document.getElementById("booking-rate-freshness").textContent = `${amounts.rate_is_manual ? "Tasa manual" : amounts.rate_source.includes("bcv.org.ve") ? "Última tasa publicada" : amounts.rate_source === "configured" ? "DEMO / tasa configurada" : "Fuente alternativa"} · ${formatIsoDate(amounts.rate_date)}`;
       document.getElementById("total-price").textContent = `$${new Intl.NumberFormat("es-VE", {maximumFractionDigits: 2}).format(Number(amounts.total_usd))} USD`;
-      document.getElementById("summary-deposit-ves").textContent = `${ves(amounts.deposit_30_ves)} Bolívares`;
+      document.getElementById("summary-deposit-ves").textContent = `${ves(amounts.deposit_30_ves)} Bs`;
       document.getElementById("summary-balance-cop").textContent = `${cop(amounts.balance_70_cop)} COP`;
-      document.getElementById("modal-deposit").textContent = `${ves(amounts.deposit_30_ves)} Bolívares`;
+      document.getElementById("modal-deposit").textContent = `${ves(amounts.deposit_30_ves)} Bs`;
       document.getElementById("modal-balance").textContent = `${cop(amounts.balance_70_cop)} COP en efectivo`;
       const depositVes = document.getElementById("modal-deposit-ves");
       if (depositVes) depositVes.textContent = `${ves(amounts.deposit_30_ves)} VES`;
