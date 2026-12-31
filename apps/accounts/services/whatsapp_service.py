@@ -10,6 +10,20 @@ from django.urls import reverse
 logger = logging.getLogger(__name__)
 
 
+def normalize_whatsapp_digits(phone):
+    digits = re.sub(r"\D", "", str(phone or ""))
+    if digits.startswith("0") and len(digits) == 11:
+        digits = f"58{digits[1:]}"
+    if not re.fullmatch(r"[1-9][0-9]{6,14}", digits):
+        return ""
+    return digits
+
+
+def normalize_whatsapp_phone(phone):
+    digits = normalize_whatsapp_digits(phone)
+    return f"+{digits}" if digits else ""
+
+
 def client_portal_url():
     base = (settings.PUBLIC_SITE_URL or os.getenv("RENDER_EXTERNAL_URL", "")).rstrip("/")
     parsed = urlsplit(base)
@@ -23,8 +37,8 @@ def client_portal_url():
 class WhatsAppMessageBuilder:
     @staticmethod
     def link(phone, text):
-        digits = re.sub(r"\D", "", str(phone or ""))
-        if not re.fullmatch(r"[1-9][0-9]{6,14}", digits):
+        digits = normalize_whatsapp_digits(phone)
+        if not digits:
             raise ValueError("Numero WhatsApp internacional no valido.")
         return f"https://wa.me/{digits}?text={quote(text, safe='')}"
 
@@ -73,7 +87,10 @@ class WhatsAppMessageBuilder:
 
 
 def send_free_whatsapp_notification(phone, text, idempotency_key=None):
-    link = WhatsAppMessageBuilder.link(phone, text)
+    digits = normalize_whatsapp_digits(phone)
+    if not digits:
+        raise ValueError("Numero WhatsApp internacional no valido.")
+    link = WhatsAppMessageBuilder.link(digits, text)
     url = getattr(settings, "WHATSAPP_FREE_SERVICE_URL", "").rstrip("/")
     token = getattr(settings, "WHATSAPP_FREE_SERVICE_TOKEN", "")
     if not url or not token:
@@ -81,7 +98,7 @@ def send_free_whatsapp_notification(phone, text, idempotency_key=None):
     try:
         response = requests.post(
             f"{url}/send-message", headers={"Authorization": f"Bearer {token}"},
-            json={"phone": re.sub(r"\D", "", phone), "text": text, "idempotencyKey": idempotency_key},
+            json={"phone": digits, "text": text, "idempotencyKey": idempotency_key},
             timeout=(3, 20), allow_redirects=False,
         )
         response.raise_for_status()
