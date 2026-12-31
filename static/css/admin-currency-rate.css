@@ -8,4 +8,10 @@
 .admin-currency-rate-section .admin-cop-ves-rate-label input { width: 180px; }
 .admin-currency-rate-section .admin-cop-ves-rate-label small { color: var(--muted, #a39f99); font-size: 11px; }
 @media (max-width: 760px) { .admin-currency-rate-section .admin-cop-ves-rate-label { grid-template-columns: 1fr; } .admin-currency-rate-section .admin-cop-ves-rate-label input { width: 100%; } }
+.admin-cop-ves-rate-block { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; margin: 2px 0 14px; padding: 15px; border: 1px solid #a98d5f; border-radius: 5px; background: rgba(207,175,111,.08); }
+.admin-cop-ves-rate-block label { display: grid; grid-template-columns: minmax(220px, 1fr) 180px; align-items: center; gap: 12px; }
+.admin-cop-ves-rate-block label b { color: var(--text, #f4f1ec); font-size: 13px; }
+.admin-cop-ves-rate-block input { width: 180px; min-height: 42px; padding: 8px 11px; border: 1px solid var(--line, rgba(255,255,255,.12)); border-radius: 5px; background: rgba(255,255,255,.035); color: var(--text, #f4f1ec); font: inherit; font-variant-numeric: tabular-nums; }
+.admin-cop-ves-rate-block > small { color: var(--muted, #a39f99); font-size: 11px; }
+@media (max-width: 760px) { .admin-cop-ves-rate-block label { grid-template-columns: 1fr; } .admin-cop-ves-rate-block input { width: 100%; } }
 .admin-currency-rate-section input[type="number"]:focus { border-color: #8fb8aa; outline: 2px solid rgba(143,184,170,.18); }

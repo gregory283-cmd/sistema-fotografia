@@ -15,6 +15,13 @@
   </section>
   <section class="admin-module-section">
     <header class="admin-section-heading"><div><p class="admin-eyebrow">Agenda pública</p><h2>Reserva y margen</h2><p>Configura el flujo rápido y el tiempo de descanso o traslado entre sesiones.</p></div></header>
+    <div class="admin-cop-ves-rate-block">
+      <label for="{{ portfolio_settings_form.cop_per_ves.id_for_label }}">
+        <b>Tasa manual fronteriza: COP por 1 VES</b>
+        {{ portfolio_settings_form.cop_per_ves }}
+      </label>
+      <small>Bolívares convertidos a pesos colombianos para el pago del 70% el día de la cita.</small>
+    </div>
     <label>{{ portfolio_settings_form.booking_buffer_minutes.label }}{{ portfolio_settings_form.booking_buffer_minutes }}</label>
     <label>{{ portfolio_settings_form.booking_wizard_layout.label }}{{ portfolio_settings_form.booking_wizard_layout }}</label>
   </section>
