@@ -113,6 +113,17 @@ def convert_ves_to_cop(balance_ves):
         pass
     return Decimal("0.00")
 
+
+def convert_cop_to_usd(amount_cop):
+    try:
+        cop = Decimal(str(amount_cop))
+        cop_per_usd = Decimal(str(get_cop_per_usd()))
+        if cop.is_finite() and cop >= 0 and cop_per_usd.is_finite() and cop_per_usd > 0:
+            return (cop / cop_per_usd).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    except (InvalidOperation, TypeError):
+        pass
+    return Decimal("0.00")
+
 def get_booking_configuration():
     record = PortfolioSettings.objects.filter(pk=1).only(
         "booking_buffer_minutes",

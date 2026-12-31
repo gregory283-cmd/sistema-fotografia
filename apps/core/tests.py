@@ -515,9 +515,12 @@ class BookingApiTests(TestCase):
         self.assertEqual(str(payment.expected_amount_ves), "45.05")
 
     def test_booking_summary_uses_catalog_price_and_decimal_rate(self):
-        from apps.catalog.models import BCVRate
+        from apps.catalog.models import BCVRate, PortfolioSettings
 
         cache.clear()
+        PortfolioSettings.objects.update_or_create(
+            pk=1, defaults={"cop_per_ves": "3.0000", "cop_per_usd": 3400},
+        )
         BCVRate.objects.create(rate="123.4567", source="manual", is_manual=True)
         response = self.client.get("/api/v1/bookings/summary", {"serviceId": "portrait", "selectedHours": 1, "total_usd": "1"})
         self.assertEqual(response.status_code, 200)
@@ -525,6 +528,8 @@ class BookingApiTests(TestCase):
         self.assertEqual(body["total_usd"], "150.00")
         self.assertEqual(body["deposit_30_usd"], "45.00")
         self.assertEqual(body["balance_70_usd"], "105.00")
+        self.assertEqual(body["balance_70_cop"], "38900")
+        self.assertEqual(body["balance_70_cash_usd"], "11.44")
         self.assertEqual(body["bcv_rate"], "123.4567")
         self.assertTrue(body["rate_is_manual"])
 
@@ -613,6 +618,7 @@ class BookingApiTests(TestCase):
         columns = soup.select(".booking-summary-columns > section")
         self.assertEqual(len(columns), 2)
         self.assertIsNotNone(columns[1].select_one("#wizard-next"))
+        self.assertIsNotNone(columns[1].select_one("#summary-balance-usd"))
         self.assertIsNotNone(columns[0].select_one("#summary-total-ves"))
         self.assertNotRegex(soup.select_one("#booking").get_text(), r"\bCOP\b")
 

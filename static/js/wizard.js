@@ -29,6 +29,7 @@
       if (version !== summaryVersion) return;
       const ves = value => new Intl.NumberFormat("es-VE", {minimumFractionDigits: 2, maximumFractionDigits: 2}).format(Number(value));
       const cop = value => new Intl.NumberFormat("es-CO", {maximumFractionDigits: 0}).format(Number(value));
+      const usd = value => new Intl.NumberFormat("es-VE", {minimumFractionDigits: 2, maximumFractionDigits: 2}).format(Number(value));
       const formatIsoDate = value => {
         if (!/^\d{4}-\d{2}-\d{2}$/.test(value || "")) return value || "sin fecha oficial";
         const [year, month, day] = value.split("-");
@@ -41,8 +42,10 @@
       document.getElementById("total-price").textContent = `$${new Intl.NumberFormat("es-VE", {maximumFractionDigits: 2}).format(Number(amounts.total_usd))} USD`;
       document.getElementById("summary-deposit-ves").textContent = `${ves(amounts.deposit_30_ves)} Bs`;
       document.getElementById("summary-balance-cop").textContent = `${cop(amounts.balance_70_cop)} COP`;
+      const cashUsd = amounts.balance_70_cash_usd == null ? "No disponible" : `$${usd(amounts.balance_70_cash_usd)}`;
+      document.getElementById("summary-balance-usd").textContent = cashUsd;
       document.getElementById("modal-deposit").textContent = `${ves(amounts.deposit_30_ves)} Bs`;
-      document.getElementById("modal-balance").textContent = `${cop(amounts.balance_70_cop)} COP en efectivo`;
+      document.getElementById("modal-balance").textContent = `${cop(amounts.balance_70_cop)} COP · ${cashUsd} USD en efectivo`;
       const depositVes = document.getElementById("modal-deposit-ves");
       if (depositVes) depositVes.textContent = `${ves(amounts.deposit_30_ves)} VES`;
       let modalRate = document.getElementById("modal-bcv-rate");
@@ -58,7 +61,7 @@
       if (version === summaryVersion) {
         rateLabel.textContent = error instanceof TypeError ? "No se pudo conectar para consultar la tasa de cambio." : error.message || "No se pudo consultar la tasa de cambio.";
         document.getElementById("booking-rate-freshness").textContent = "";
-        ["summary-deposit-ves", "summary-balance-cop"].forEach(id => {
+        ["summary-deposit-ves", "summary-balance-cop", "summary-balance-usd"].forEach(id => {
           document.getElementById(id).textContent = "—";
         });
         ["modal-bcv-rate", "modal-deposit-ves", "modal-balance"].forEach(id => {

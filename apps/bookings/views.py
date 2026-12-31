@@ -60,14 +60,16 @@ def _requested_hours(value):
 
 
 def _booking_summary_data(amounts):
-    from apps.catalog.services import convert_ves_to_cop
+    from apps.catalog.services import convert_cop_to_usd, convert_ves_to_cop
     current = BCVRate.get_latest_record()
     value_date = current.value_date if current else None
+    balance_cop = convert_ves_to_cop(amounts["balance_ves"])
     return {
         "total_usd": str(amounts["total_usd"]), "total_ves": str(amounts["total_ves"]),
         "deposit_30_usd": str(amounts["deposit_usd"]), "deposit_30_ves": str(amounts["deposit_ves"]),
         "balance_70_usd": str(amounts["balance_usd"]), "balance_70_ves": str(amounts["balance_ves"]),
-        "balance_70_cop": str(convert_ves_to_cop(amounts["balance_ves"])).split(".")[0],
+        "balance_70_cop": str(balance_cop).split(".")[0],
+        "balance_70_cash_usd": str(convert_cop_to_usd(balance_cop)),
         "bcv_rate": str(amounts["tasa_aplicada"]),
         "rate_date": value_date.isoformat() if value_date else None,
         "rate_source": current.source if current else "configured",
