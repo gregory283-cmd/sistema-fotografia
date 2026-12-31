@@ -1,4 +1,23 @@
 services:
+  - type: cron
+    name: fotografia-bcv-rate-sync
+    runtime: python
+    plan: starter
+    schedule: "*/5 * * * *"
+    buildCommand: pip install -r requirements.txt
+    startCommand: python manage.py sync_bcv_rate
+    envVars:
+      - key: DJANGO_SECRET_KEY
+        sync: false
+      - key: DEBUG
+        value: "False"
+      - key: DATABASE_URL
+        sync: false
+      - key: BCV_AUTO_SYNC
+        value: "True"
+      - key: BCV_USE_SYSTEM_CA
+        value: "True"
+
   - type: web
     name: fotografia
     runtime: python
@@ -21,6 +40,8 @@ services:
       - key: EMAIL_BACKEND
         sync: false
       - key: RESEND_API_KEY
+        sync: false
+      - key: BREVO_API_KEY
         sync: false
       - key: EMAIL_HOST
         sync: false
