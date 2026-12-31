@@ -35,11 +35,11 @@
       document.getElementById("summary-total-ves").textContent = `${ves(amounts.total_ves)} Bs. VES`;
       document.getElementById("summary-total-ves-payment").textContent = `${ves(amounts.total_ves)} Bs. VES`;
       document.getElementById("total-price").textContent = `$${new Intl.NumberFormat("es-VE", {maximumFractionDigits: 2}).format(Number(amounts.total_usd))} USD`;
-      document.getElementById("summary-deposit-usd").textContent = `$${ves(amounts.deposit_30_usd)} USD`;
       document.getElementById("summary-deposit-ves").textContent = `${ves(amounts.deposit_30_ves)} Bs. VES`;
-      document.getElementById("summary-balance-usd").textContent = `$${ves(amounts.balance_70_usd)} USD`;
-      document.getElementById("summary-balance-ves").textContent = `${ves(amounts.balance_70_ves)} Bs. VES`;
+      document.getElementById("summary-deposit-usd").textContent = `Equivale a $${ves(amounts.deposit_30_usd)} USD`;
       document.getElementById("summary-balance-cop").textContent = `${ves(amounts.balance_70_cop)} COP`;
+      document.getElementById("summary-balance-usd").textContent = `Equivale a $${ves(amounts.balance_70_usd)} USD`;
+      document.getElementById("summary-balance-ves").textContent = `${ves(amounts.balance_70_ves)} Bs. VES`;
       document.getElementById("modal-deposit").textContent = `$${amounts.deposit_30_usd} USD`;
       document.getElementById("modal-balance").textContent = `$${amounts.balance_70_usd} USD / ${ves(amounts.balance_70_ves)} VES / ${ves(amounts.balance_70_cop)} COP`;
       const depositVes = document.getElementById("modal-deposit-ves");

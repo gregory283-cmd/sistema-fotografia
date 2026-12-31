@@ -52,15 +52,22 @@
 .booking-page #booking.booking-section .booking-total strong { color:#f2d06b; font-size:17px; }
 .booking-page #booking.booking-section .booking-total small { font-size:10px; margin-top:4px; }
 .booking-page #booking.booking-section .booking-pay-today,
-.booking-page #booking.booking-section .booking-pay-balance { display:grid; gap:5px; margin-top:12px; padding:12px 10px; border:1px solid var(--booking-rule); border-radius:6px; background:rgba(255,255,255,.025); }
+.booking-page #booking.booking-section .booking-pay-balance { display:grid; gap:6px; margin-top:12px; padding:14px; border-radius:6px; }
+.booking-page #booking.booking-section .booking-pay-today { grid-template-columns:minmax(0,1fr) auto; align-items:center; border:1px solid rgba(242,208,107,.42); background:linear-gradient(135deg,rgba(242,208,107,.16),rgba(212,175,55,.06)); }
+.booking-page #booking.booking-section .booking-pay-balance { border:1px solid rgba(210,218,205,.18); background:rgba(255,255,255,.025); }
 .booking-page #booking.booking-section .booking-pay-today > span,
-.booking-page #booking.booking-section .booking-pay-balance > span { font-size:10px; text-transform:uppercase; color:#e8c885; }
-.booking-page #booking.booking-section .booking-pay-today strong { color:#f2d06b; font-size:22px; }
-.booking-page #booking.booking-section .booking-pay-balance strong { color:#f7f4eb; font-size:15px; }
+.booking-page #booking.booking-section .booking-pay-balance > span { grid-column:1/-1; font-size:10px; text-transform:uppercase; color:#e8c885; }
+.booking-page #booking.booking-section .booking-pay-today strong { grid-row:2; color:#f2d06b; font-size:24px; line-height:1; }
+.booking-page #booking.booking-section .booking-pay-today small { grid-row:2; grid-column:2; align-self:end; color:#d9d6c9; font-size:11px; text-align:right; }
+.booking-page #booking.booking-section .booking-pay-today p { grid-column:1/-1; color:#f7f4eb; }
+.booking-page #booking.booking-section .booking-pay-balance strong { color:#f2d06b; font-size:21px; line-height:1.1; }
+.booking-page #booking.booking-section .booking-pay-balance > small { color:#d9d6c9; }
 .booking-page #booking.booking-section .booking-pay-today small,
 .booking-page #booking.booking-section .booking-pay-balance small,
 .booking-page #booking.booking-section .booking-pay-today p,
 .booking-page #booking.booking-section .booking-pay-balance p { font-size:10px; margin:0; line-height:1.4; }
+.booking-page #booking.booking-section .booking-cash-ves-reference { display:flex; align-items:center; justify-content:space-between; gap:8px; padding-top:7px; border-top:1px solid var(--booking-rule); }
+.booking-page #booking.booking-section .booking-cash-ves-reference b { color:#c7c7b9; font-size:10px; font-weight:500; }
 .booking-page #booking.booking-section .booking-payment-method { display:flex; gap:5px; font-size:10px; color:#c7c7b9; margin:12px 0; }
 .booking-page #booking.booking-section .booking-payment-method svg { width:13px; height:13px; flex-shrink:0; }
 .booking-page #booking.booking-section .booking-actions { margin-top:12px; }
