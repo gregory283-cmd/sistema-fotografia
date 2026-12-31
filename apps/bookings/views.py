@@ -67,7 +67,7 @@ def _booking_summary_data(amounts):
         "total_usd": str(amounts["total_usd"]), "total_ves": str(amounts["total_ves"]),
         "deposit_30_usd": str(amounts["deposit_usd"]), "deposit_30_ves": str(amounts["deposit_ves"]),
         "balance_70_usd": str(amounts["balance_usd"]), "balance_70_ves": str(amounts["balance_ves"]),
-        "balance_70_cop": str(convert_ves_to_cop(amounts["balance_ves"])),
+        "balance_70_cop": str(convert_ves_to_cop(amounts["balance_ves"])).split(".")[0],
         "bcv_rate": str(amounts["tasa_aplicada"]),
         "rate_date": value_date.isoformat() if value_date else None,
         "rate_source": current.source if current else "configured",

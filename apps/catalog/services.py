@@ -106,7 +106,9 @@ def convert_ves_to_cop(balance_ves):
         ves = Decimal(str(balance_ves))
         cop_per_ves = get_cop_per_ves()
         if ves.is_finite() and ves >= 0:
-            return (ves * cop_per_ves).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            exact_cop = ves * cop_per_ves
+            rounded_cop = (exact_cop / Decimal("100")).quantize(Decimal("1"), rounding=ROUND_HALF_UP) * Decimal("100")
+            return rounded_cop.quantize(Decimal("1"), rounding=ROUND_HALF_UP)
     except (InvalidOperation, TypeError):
         pass
     return Decimal("0.00")

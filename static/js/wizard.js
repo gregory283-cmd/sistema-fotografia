@@ -28,20 +28,21 @@
       const amounts = heldSummary || await readJsonResponse(response, "consultar la tasa de cambio");
       if (version !== summaryVersion) return;
       const ves = value => new Intl.NumberFormat("es-VE", {minimumFractionDigits: 2, maximumFractionDigits: 2}).format(Number(value));
+      const cop = value => new Intl.NumberFormat("es-CO", {maximumFractionDigits: 0}).format(Number(value));
+      const formatIsoDate = value => {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(value || "")) return value || "sin fecha oficial";
+        const [year, month, day] = value.split("-");
+        return `${day}/${month}/${year}`;
+      };
       const displayedRate = new Intl.NumberFormat("es-VE", {minimumFractionDigits: 2, maximumFractionDigits: 4}).format(Number(amounts.bcv_rate));
       const label = `1 USD = ${displayedRate} Bs. VES`;
       rateLabel.textContent = label;
-      document.getElementById("booking-rate-freshness").textContent = `${amounts.rate_is_manual ? "Tasa manual" : amounts.rate_source.includes("bcv.org.ve") ? "Última tasa publicada" : amounts.rate_source === "configured" ? "DEMO / tasa configurada" : "Fuente alternativa"} · ${amounts.rate_date || "sin fecha oficial"}`;
-      document.getElementById("summary-total-ves").textContent = `${ves(amounts.total_ves)} Bs. VES`;
-      document.getElementById("summary-total-ves-payment").textContent = `${ves(amounts.total_ves)} Bs. VES`;
+      document.getElementById("booking-rate-freshness").textContent = `${amounts.rate_is_manual ? "Tasa manual" : amounts.rate_source.includes("bcv.org.ve") ? "Última tasa publicada" : amounts.rate_source === "configured" ? "DEMO / tasa configurada" : "Fuente alternativa"} · ${formatIsoDate(amounts.rate_date)}`;
       document.getElementById("total-price").textContent = `$${new Intl.NumberFormat("es-VE", {maximumFractionDigits: 2}).format(Number(amounts.total_usd))} USD`;
-      document.getElementById("summary-deposit-ves").textContent = `${ves(amounts.deposit_30_ves)} Bs. VES`;
-      document.getElementById("summary-deposit-usd").textContent = `Equivale a $${ves(amounts.deposit_30_usd)} USD`;
-      document.getElementById("summary-balance-cop").textContent = `${ves(amounts.balance_70_cop)} COP`;
-      document.getElementById("summary-balance-usd").textContent = `Equivale a $${ves(amounts.balance_70_usd)} USD`;
-      document.getElementById("summary-balance-ves").textContent = `${ves(amounts.balance_70_ves)} Bs. VES`;
-      document.getElementById("modal-deposit").textContent = `$${amounts.deposit_30_usd} USD`;
-      document.getElementById("modal-balance").textContent = `$${amounts.balance_70_usd} USD / ${ves(amounts.balance_70_ves)} VES / ${ves(amounts.balance_70_cop)} COP`;
+      document.getElementById("summary-deposit-ves").textContent = `${ves(amounts.deposit_30_ves)} Bolívares`;
+      document.getElementById("summary-balance-cop").textContent = `${cop(amounts.balance_70_cop)} COP`;
+      document.getElementById("modal-deposit").textContent = `${ves(amounts.deposit_30_ves)} Bolívares`;
+      document.getElementById("modal-balance").textContent = `${cop(amounts.balance_70_cop)} COP en efectivo`;
       const depositVes = document.getElementById("modal-deposit-ves");
       if (depositVes) depositVes.textContent = `${ves(amounts.deposit_30_ves)} VES`;
       let modalRate = document.getElementById("modal-bcv-rate");
@@ -57,7 +58,7 @@
       if (version === summaryVersion) {
         rateLabel.textContent = error instanceof TypeError ? "No se pudo conectar para consultar la tasa de cambio." : error.message || "No se pudo consultar la tasa de cambio.";
         document.getElementById("booking-rate-freshness").textContent = "";
-        ["summary-total-ves", "summary-total-ves-payment", "summary-deposit-ves", "summary-balance-ves", "summary-balance-cop"].forEach(id => {
+        ["summary-deposit-ves", "summary-balance-cop"].forEach(id => {
           document.getElementById(id).textContent = "—";
         });
         ["modal-bcv-rate", "modal-deposit-ves", "modal-balance"].forEach(id => {
@@ -259,9 +260,12 @@
       timeSummary.textContent = "Elige un día disponible";
       return;
     }
-    const dateLabel = parseDate(state.selectedDate).toLocaleDateString("es-ES", {
-      weekday:"short", day:"numeric", month:"short", year:"numeric",
-    });
+    const dateLabel = (() => {
+      const date = parseDate(state.selectedDate);
+      const day = String(date.getDate()).padStart(2, "0");
+      const month = String(date.getMonth() + 1).padStart(2, "0");
+      return `${day}/${month}/${date.getFullYear()}`;
+    })();
     if (!state.selectedTime) {
       dateSummary.textContent = dateLabel;
       timeSummary.textContent = "Falta elegir horario";
@@ -367,13 +371,15 @@
 
   function showWizardDay(date, day) {
     const count = day.slots.filter(slot => slot.available).length;
-    document.getElementById("wizard-selected-date").textContent = parseDate(date).toLocaleDateString("es-ES", {weekday:"long", day:"numeric", month:"short"});
+    const picked = parseDate(date);
+    document.getElementById("wizard-selected-date").textContent = `${String(picked.getDate()).padStart(2, "0")}/${String(picked.getMonth() + 1).padStart(2, "0")}/${picked.getFullYear()}`;
     document.getElementById("wizard-day-status").textContent = count === 1 ? "1 horario disponible" : `${count} horarios disponibles`;
     renderSlotOptions("wizard-time-slots", day);
   }
 
   function showPublicDay(date, day) {
-    document.getElementById("public-selected-date").textContent = new Date(`${date}T12:00:00`).toLocaleDateString("es-ES", { weekday:"long", day:"numeric", month:"long", year:"numeric" });
+    const selected = new Date(`${date}T12:00:00`);
+    document.getElementById("public-selected-date").textContent = `${String(selected.getDate()).padStart(2, "0")}/${String(selected.getMonth() + 1).padStart(2, "0")}/${selected.getFullYear()}`;
     renderOccupiedRanges("public-occupied-ranges", day);
     renderReadOnlySlots("public-calendar-slots", day);
   }

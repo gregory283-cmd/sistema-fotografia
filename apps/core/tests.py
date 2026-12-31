@@ -533,7 +533,8 @@ class BookingApiTests(TestCase):
         from apps.catalog.services import convert_ves_to_cop
 
         PortfolioSettings.objects.update_or_create(pk=1, defaults={"cop_per_ves": "3.0000"})
-        self.assertEqual(str(convert_ves_to_cop("27000")), "81000.00")
+        self.assertEqual(str(convert_ves_to_cop("27000")), "81000")
+        self.assertEqual(str(convert_ves_to_cop("53236.23")), "159700")
 
     def test_existing_deposit_requires_owner_and_csrf(self):
         self.client.logout()
