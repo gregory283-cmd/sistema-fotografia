@@ -391,7 +391,9 @@ class BookingApiTests(TestCase):
                 content = response.content.decode()
                 self.assertIn(marker, content)
                 self.assertIn('admin-workspace', content)
-                self.assertNotRegex(content, r"\bCOP\b")
+                if name == "ajustes":
+                    self.assertIn('Tasa manual fronteriza: COP por 1 VES', content)
+                    self.assertIn('settings-cop_per_ves', content)
 
     def test_admin_navigation_switch_is_only_shown_to_admins(self):
         admin_home = self.client.get("/")
@@ -2101,6 +2103,7 @@ class BookingApiTests(TestCase):
         response = self.client.post("/gestion/ajustes/", {
             "settings-season_mode": "christmas",
             "settings-cop_per_usd": "4200",
+            "settings-cop_per_ves": "3.0000",
             "settings-booking_buffer_minutes": "0",
             "settings-booking_wizard_layout": "three",
             "settings-hero_media": "",
