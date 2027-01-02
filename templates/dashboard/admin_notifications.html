@@ -1,0 +1,55 @@
+{% extends 'dashboard/admin_base.html' %}
+{% load static %}
+{% block title %}Notificaciones{% endblock %}
+{% block page_heading %}Notificaciones del sistema{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/admin-notifications.css' %}?v=20270102-1">{% endblock %}
+{% block header_actions %}
+  <button id="admin-notifications-process" class="today-button" type="button"><i data-lucide="play" aria-hidden="true"></i><span>Procesar cola</span></button>
+  <button id="admin-notifications-refresh" class="today-button" type="button"><i data-lucide="refresh-cw" aria-hidden="true"></i><span>Actualizar</span></button>
+{% endblock %}
+{% block module_content %}
+  <section class="workspace-stats" aria-label="Indicadores de notificaciones">
+    <article class="workspace-stat"><span><i data-lucide="send"></i>Enviadas</span><strong data-notif-stat="sent">{{ notifications_sent|default:0 }}</strong><small>Entregas confirmadas por el proveedor</small></article>
+    <article class="workspace-stat"><span><i data-lucide="clock-3"></i>En cola / programadas</span><strong data-notif-stat="queued">{{ notifications_queued|default:0 }}</strong><small data-notif-stat="overdueHint">{% if notifications_overdue %}{{ notifications_overdue }} con retraso mayor a 10 min{% else %}Recordatorios y avisos pendientes{% endif %}</small></article>
+    <article class="workspace-stat"><span><i data-lucide="triangle-alert"></i>Requieren atención</span><strong data-notif-stat="attention">{{ notifications_attention|default:0 }}</strong><small>Fallidas o enlaces manuales pendientes</small></article>
+    <article class="workspace-stat"><span><i data-lucide="bell-ring"></i>Canales de nuevas reservas</span><strong data-notif-stat="channels">{% if studio_notification_destinations.email and studio_notification_destinations.whatsapp %}Correo + WhatsApp{% elif studio_notification_destinations.email %}Solo correo{% elif studio_notification_destinations.whatsapp %}Solo WhatsApp{% else %}Sin destino{% endif %}</strong><small data-notif-stat="channelsDetail">Alertas automáticas al estudio</small></article>
+  </section>
+
+  <section class="admin-module-section admin-notifications-config" id="admin-notifications-module">
+    <header class="admin-section-heading">
+      <div><p class="admin-eyebrow">Destinos del estudio</p><h2>Alertas de nuevas reservas (Correo y WhatsApp)</h2><p>Configura los destinos y los canales para avisos automáticos al recibirse una reserva o un comprobante.</p></div>
+      <div class="notif-health-badges" aria-label="Estado de proveedores">
+        <span class="notif-health-pill{% if notification_channels_health.email.ready %} is-ready{% else %} is-warn{% endif %}" id="notif-health-email"><i data-lucide="mail" aria-hidden="true"></i><span>Correo: {{ notification_channels_health.email.provider }}</span></span>
+        <span class="notif-health-pill{% if notification_channels_health.whatsapp.ready %} is-ready{% else %} is-warn{% endif %}" id="notif-health-whatsapp"><i data-lucide="message-circle" aria-hidden="true"></i><span>WhatsApp: {{ notification_channels_health.whatsapp.provider }}</span></span>
+      </div>
+    </header>
+    <form id="admin-notification-settings-form" class="notif-settings-form" novalidate>
+      <div class="notif-channels-grid">
+        <article class="notif-channel-card">
+          <header class="notif-channel-card-header"><div><h3><i data-lucide="mail" aria-hidden="true"></i>Notificación por correo</h3><p>Incluye resumen de la sesión, datos del cliente y enlace a la agenda.</p></div><label class="notif-switch"><input id="notif-email-enabled" type="checkbox" {% if studio_notification_destinations.email_enabled %}checked{% endif %}><span>Activo</span></label></header>
+          <label class="notif-field-label" for="notif-alert-email"><span>Correo del estudio</span><input id="notif-alert-email" class="client-field" type="email" autocomplete="email" placeholder="{{ studio_notification_destinations.suggested_email|default:'estudio@ejemplo.com' }}" value="{{ studio_notification_destinations.configured_email|default:studio_notification_destinations.resolved_email }}"></label>
+          <div class="notif-field-assist"><small id="notif-email-source-hint">{% if studio_notification_destinations.resolved_email %}Destino activo: <strong>{{ studio_notification_destinations.resolved_email }}</strong>{% else %}Ingresa el correo que recibirá los avisos.{% endif %}</small><button type="button" class="notif-inline-action" id="notif-use-suggested-email" {% if not studio_notification_destinations.suggested_email %}hidden{% endif %}>Usar registrado ({{ studio_notification_destinations.suggested_email }})</button></div>
+        </article>
+        <article class="notif-channel-card">
+          <header class="notif-channel-card-header"><div><h3><i data-lucide="message-circle" aria-hidden="true"></i>Notificación por WhatsApp</h3><p>Las plantillas aprobadas por Meta se usan en mensajes automáticos; el enlace manual queda como respaldo.</p></div><label class="notif-switch"><input id="notif-whatsapp-enabled" type="checkbox" {% if studio_notification_destinations.whatsapp_enabled %}checked{% endif %}><span>Activo</span></label></header>
+          <label class="notif-field-label" for="notif-alert-whatsapp"><span>WhatsApp del estudio (formato internacional)</span><input id="notif-alert-whatsapp" class="client-field" type="tel" autocomplete="tel" placeholder="{{ studio_notification_destinations.suggested_whatsapp|default:'+584141234567' }}" value="{{ studio_notification_destinations.configured_whatsapp|default:studio_notification_destinations.resolved_whatsapp }}"></label>
+          <div class="notif-field-assist"><small id="notif-whatsapp-source-hint">{% if studio_notification_destinations.resolved_whatsapp %}Destino activo: <strong>{{ studio_notification_destinations.resolved_whatsapp }}</strong>{% else %}Ingresa el número del estudio con prefijo internacional.{% endif %}</small><button type="button" class="notif-inline-action" id="notif-use-suggested-whatsapp" {% if not studio_notification_destinations.suggested_whatsapp %}hidden{% endif %}>Usar registrado ({{ studio_notification_destinations.suggested_whatsapp }})</button></div>
+        </article>
+      </div>
+      <div class="notif-options-row">
+        <label class="notif-field-label notif-mode-select" for="notif-whatsapp-mode"><span>Modo de WhatsApp</span><select id="notif-whatsapp-mode" class="client-field"><option value="" {% if not studio_notification_destinations.whatsapp_delivery_mode %}selected{% endif %}>Automático según configuración del servidor</option><option value="cloud" {% if studio_notification_destinations.whatsapp_delivery_mode == 'cloud' %}selected{% endif %}>Cloud API para todos los eventos</option><option value="cloud_confirmations" {% if studio_notification_destinations.whatsapp_delivery_mode == 'cloud_confirmations' %}selected{% endif %}>Cloud API para confirmaciones; enlace para otros avisos</option><option value="link" {% if studio_notification_destinations.whatsapp_delivery_mode == 'link' %}selected{% endif %}>Microservicio o enlace manual</option></select></label>
+        <fieldset class="notif-triggers-fieldset"><legend>Avisos al estudio</legend><label class="notif-checkbox"><input id="notif-public-booking" type="checkbox" {% if studio_notification_destinations.notify_on_public_booking %}checked{% endif %}><span>Nuevas reservas públicas y comprobantes</span></label><label class="notif-checkbox"><input id="notif-admin-booking" type="checkbox" {% if studio_notification_destinations.notify_on_admin_booking %}checked{% endif %}><span>Reservas creadas desde administración</span></label></fieldset>
+      </div>
+      <div class="notif-actions-bar"><div class="notif-test-buttons"><button type="button" class="today-button" id="notif-test-both"><i data-lucide="send" aria-hidden="true"></i><span>Probar correo + WhatsApp</span></button><button type="button" class="today-button" id="notif-test-email"><i data-lucide="mail-check" aria-hidden="true"></i><span>Probar correo</span></button><button type="button" class="today-button" id="notif-test-whatsapp"><i data-lucide="message-square-share" aria-hidden="true"></i><span>Probar WhatsApp</span></button></div><button type="submit" class="primary-button" id="notif-save-settings"><i data-lucide="save" aria-hidden="true"></i><span>Guardar configuración</span></button></div>
+      <p id="notif-settings-message" class="admin-module-message" role="status" aria-live="polite"></p><p id="notif-settings-error" class="admin-module-error" role="alert" aria-live="polite"></p><div id="notif-test-results" class="notif-test-results" hidden aria-live="polite"></div>
+    </form>
+  </section>
+
+  <section class="admin-module-section admin-notifications-history">
+    <header class="admin-section-heading"><div><p class="admin-eyebrow">Cola e historial</p><h2>Entregas de correo y WhatsApp</h2><p>Consulta estados, reintenta fallos y abre el enlace manual cuando el proveedor no acepte un envío.</p></div><button type="button" class="today-button" id="admin-notifications-retry-failed"><i data-lucide="rotate-ccw" aria-hidden="true"></i><span>Reintentar fallidas</span></button></header>
+    <div class="workspace-toolbar notif-filters-toolbar"><label class="notif-search-box"><i data-lucide="search" aria-hidden="true"></i><input id="notif-filter-search" type="search" placeholder="Buscar destinatario, cliente o sesión" aria-label="Buscar notificaciones"></label><div class="notif-filter-selects"><select id="notif-filter-audience" class="client-field" aria-label="Filtrar destinatario"><option value="">Todos</option><option value="studio">Estudio</option><option value="client">Clientes</option></select><select id="notif-filter-channel" class="client-field" aria-label="Filtrar canal"><option value="">Todos los canales</option><option value="email">Correo</option><option value="whatsapp">WhatsApp</option></select><select id="notif-filter-status" class="client-field" aria-label="Filtrar estado"><option value="">Todos los estados</option><option value="attention">Requieren atención</option><option value="queued">En cola</option><option value="sent">Enviadas</option><option value="failed">Fallidas</option><option value="cancelled">Canceladas</option></select></div></div>
+    <p id="notif-history-message" class="admin-module-message" role="status" aria-live="polite"></p><p id="notif-history-error" class="admin-module-error" role="alert" aria-live="polite"></p>
+    <div id="notif-delivery-list" class="notif-delivery-list" aria-live="polite"><p class="workspace-empty">Cargando notificaciones…</p></div>
+  </section>
+{% endblock %}
+{% block extra_scripts %}<script src="{% static 'js/admin-notifications.js' %}?v=20270102-1" defer></script>{% endblock %}
