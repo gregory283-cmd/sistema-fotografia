@@ -7,13 +7,12 @@ permissions: {}
 concurrency: bcv-rate
 jobs:
   sync:
-    if: vars.BOOKING_SITE_URL != ''
     runs-on: ubuntu-latest
     timeout-minutes: 4
     steps:
       - name: Fetch official BCV rate
         env:
-          SITE_URL: ${{ vars.BOOKING_SITE_URL }}
+          SITE_URL: ${{ vars.BOOKING_SITE_URL || 'https://fotografia-pm2g.onrender.com' }}
           CRON_TOKEN: ${{ secrets.CRON_SECRET_TOKEN }}
         shell: bash
         run: |

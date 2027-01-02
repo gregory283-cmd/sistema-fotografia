@@ -4,6 +4,7 @@ import ssl
 from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from html.parser import HTMLParser
+from pathlib import Path
 
 import requests
 import truststore
@@ -16,6 +17,7 @@ from urllib3.util.retry import Retry
 from .models import BCVExchangeRate
 
 logger = logging.getLogger(__name__)
+_BCV_CA_BUNDLE = Path(__file__).resolve().parent / "certs" / "sectigo-public-server-authentication-ca-ov-r36.pem"
 
 
 class BCVRateError(ValueError):
@@ -35,7 +37,7 @@ def _official_response():
     options = {
         "timeout": (5, 15), "allow_redirects": False,
         "headers": {"User-Agent": "Mozilla/5.0 (compatible; Eusnolia/1.0)", "Accept": "text/html,application/xhtml+xml", "Accept-Language": "es-VE,es;q=0.9"},
-        "verify": getattr(settings, "BCV_CA_BUNDLE", "") or True,
+        "verify": getattr(settings, "BCV_CA_BUNDLE", "") or str(_BCV_CA_BUNDLE),
     }
     try:
         response = requests.get(url, **options)
